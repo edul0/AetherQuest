@@ -105,3 +105,4 @@ export function applyCombatResourceChange(dados: Record<string, any> | null | un
     resource: nextResource,
   };
 }
+

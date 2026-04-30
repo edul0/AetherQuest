@@ -1,7 +1,8 @@
 "use client";
 import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/src/lib/supabase";
+import { supabase, withFreshSession } from "@/src/lib/supabase";
+import { applyCombatResourceChange, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
 import { Token, FichaVTTSnapshot } from "@/src/lib/types";
 import {
   X,
@@ -39,54 +40,93 @@ function HPBar({ current, max, label, color }: { current: number; max: number; l
 function DamageControl({
   value,
   onChange,
-  onDamage,
-  onHeal,
+  reduction,
+  onReductionChange,
+  target,
+  onTargetChange,
+  onApply,
   disabled,
 }: {
   value: number;
   onChange: (v: number) => void;
-  onDamage: () => void;
-  onHeal: () => void;
+  reduction: number;
+  onReductionChange: (v: number) => void;
+  target: CombatResourceKey;
+  onTargetChange: (v: CombatResourceKey) => void;
+  onApply: (operation: CombatOperation) => void;
   disabled: boolean;
 }) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="flex flex-1 items-center overflow-hidden rounded-lg" style={{ background: "#0a0f18", border: "1px solid #1a2b4c" }}>
-        <button onClick={() => onChange(Math.max(1, value - 1))} className="px-2 py-2 text-[#6b7b94] transition-colors hover:text-[#4ad9d9]">
-          <ChevronLeft size={12} />
-        </button>
-        <input
-          type="number"
-          value={value}
-          min={1}
-          onChange={(e) => onChange(Math.max(1, parseInt(e.target.value) || 1))}
-          className="w-0 flex-1 bg-transparent text-center text-sm font-black text-white outline-none"
-          style={{ fontFamily: "monospace" }}
-        />
-        <button onClick={() => onChange(value + 1)} className="px-2 py-2 text-[#6b7b94] transition-colors hover:text-[#4ad9d9]">
-          <ChevronRight size={12} />
-        </button>
+    <div className="space-y-2">
+      <div className="grid grid-cols-3 gap-1.5">
+        {(["vida", "sanidade", "pe"] as CombatResourceKey[]).map((entry) => (
+          <button
+            key={entry}
+            type="button"
+            onClick={() => onTargetChange(entry)}
+            className={`rounded-lg border px-2 py-2 text-[9px] font-black uppercase tracking-[0.16em] transition-all ${
+              target === entry
+                ? "border-[rgba(74,217,217,0.55)] bg-[rgba(74,217,217,0.16)] text-[var(--aq-accent)]"
+                : "border-[#1a2b4c] bg-[#0a0f18] text-[#8b9bb4] hover:border-[rgba(74,217,217,0.3)]"
+            }`}
+          >
+            {entry === "pe" ? "PE" : entry}
+          </button>
+        ))}
       </div>
 
-      <button
-        onClick={onDamage}
-        disabled={disabled}
-        className="flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[10px] font-black uppercase text-red-300 transition-all hover:bg-red-500/20 disabled:opacity-40"
-        title="Aplicar dano"
-      >
-        <Skull size={11} />
-        <span>DMG</span>
-      </button>
+      <div className="grid grid-cols-[1fr_86px] gap-2">
+        <div className="flex items-center overflow-hidden rounded-lg" style={{ background: "#0a0f18", border: "1px solid #1a2b4c" }}>
+          <button onClick={() => onChange(Math.max(1, value - 1))} className="px-2 py-2 text-[#6b7b94] transition-colors hover:text-[#4ad9d9]">
+            <ChevronLeft size={12} />
+          </button>
+          <input
+            type="number"
+            value={value}
+            min={1}
+            onChange={(e) => onChange(Math.max(1, parseInt(e.target.value, 10) || 1))}
+            className="w-0 flex-1 bg-transparent text-center text-sm font-black text-white outline-none"
+            style={{ fontFamily: "monospace" }}
+            aria-label="Quantidade"
+          />
+          <button onClick={() => onChange(value + 1)} className="px-2 py-2 text-[#6b7b94] transition-colors hover:text-[#4ad9d9]">
+            <ChevronRight size={12} />
+          </button>
+        </div>
 
-      <button
-        onClick={onHeal}
-        disabled={disabled}
-        className="flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase text-emerald-300 transition-all hover:bg-emerald-500/20 disabled:opacity-40"
-        title="Curar"
-      >
-        <Heart size={11} />
-        <span>CUR</span>
-      </button>
+        <input
+          type="number"
+          min={0}
+          value={reduction}
+          onChange={(e) => onReductionChange(Math.max(0, parseInt(e.target.value, 10) || 0))}
+          className="rounded-lg bg-[#0a0f18] px-2 text-center text-xs font-black text-amber-100 outline-none"
+          style={{ border: "1px solid rgba(245,158,11,0.28)", fontFamily: "monospace" }}
+          aria-label="Reducao"
+          title="Reducao/resistencia contra dano"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          onClick={() => onApply("damage")}
+          disabled={disabled}
+          className="flex items-center justify-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-red-300 transition-all hover:bg-red-500/20 disabled:opacity-40"
+          title="Aplicar dano"
+        >
+          <Skull size={11} />
+          Dano
+        </button>
+
+        <button
+          onClick={() => onApply("heal")}
+          disabled={disabled}
+          className="flex items-center justify-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-emerald-300 transition-all hover:bg-emerald-500/20 disabled:opacity-40"
+          title="Curar"
+        >
+          <Heart size={11} />
+          Curar
+        </button>
+      </div>
     </div>
   );
 }
@@ -104,6 +144,9 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
   const [fichasList, setFichasList] = useState<any[]>([]);
   const [showVincular, setShowVincular] = useState(false);
   const [danoValor, setDanoValor] = useState(5);
+  const [combatTarget, setCombatTarget] = useState<CombatResourceKey>("vida");
+  const [damageReduction, setDamageReduction] = useState(0);
+  const [lastCombatResult, setLastCombatResult] = useState("");
   const [loading, setLoading] = useState(false);
   const [fallbackFicha, setFallbackFicha] = useState<FichaVTTSnapshot | null>(null);
   const [fichaLoadError, setFichaLoadError] = useState("");
@@ -118,6 +161,7 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
     setFallbackFicha(null);
     setFichaLoadError("");
     setActionError("");
+    setLastCombatResult("");
   }, [token?.id]);
 
   useEffect(() => {
@@ -131,11 +175,13 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
 
     const carregarFichaVinculada = async () => {
       setFichaLoadError("");
-      const { data, error } = await supabase
-        .from("fichas")
-        .select("id, nome_personagem, sistema_preset, avatar_url, dados")
-        .eq("id", token.ficha_id)
-        .maybeSingle();
+      const { data, error } = await withFreshSession<FichaVTTSnapshot>(() =>
+        supabase
+          .from("fichas")
+          .select("id, nome_personagem, sistema_preset, avatar_url, dados")
+          .eq("id", token.ficha_id)
+          .maybeSingle(),
+      );
 
       if (!active) return;
 
@@ -163,7 +209,7 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
   }, [fichaData, token?.ficha_id]);
 
   const carregarFichas = useCallback(async () => {
-    const { data, error } = await supabase.from("fichas").select("id, nome_personagem, sistema_preset").order("nome_personagem");
+    const { data, error } = await withFreshSession<any[]>(() => supabase.from("fichas").select("id, nome_personagem, sistema_preset").order("nome_personagem"));
     if (error) {
       console.error("[TokenPanel] Erro ao carregar fichas:", error);
       setFichasList([]);
@@ -180,7 +226,7 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
     if (!token) return;
     setLoading(true);
     setActionError("");
-    const { data, error } = await supabase.from("tokens").update({ ficha_id: fichaId }).eq("id", token.id).select().single();
+    const { data, error } = await withFreshSession<Token>(() => supabase.from("tokens").update({ ficha_id: fichaId }).eq("id", token.id).select().single());
 
     if (error) {
       console.error("[TokenPanel] Erro ao vincular ficha:", error);
@@ -200,7 +246,7 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
     if (!token) return;
     setLoading(true);
     setActionError("");
-    const { error } = await supabase.from("tokens").update({ ficha_id: null }).eq("id", token.id);
+    const { error } = await withFreshSession(() => supabase.from("tokens").update({ ficha_id: null }).eq("id", token.id));
     if (error) {
       setActionError(`Nao foi possivel desvincular ficha: ${error.message}`);
       setLoading(false);
@@ -219,7 +265,7 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
 
     setLoading(true);
     setActionError("");
-    const { error } = await supabase.from("tokens").delete().eq("id", token.id);
+    const { error } = await withFreshSession(() => supabase.from("tokens").delete().eq("id", token.id));
 
     if (error) {
       console.error("[TokenPanel] Erro ao remover token:", error);
@@ -232,63 +278,38 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
     onClose();
   };
 
-  const modificarVida = async (delta: number) => {
+  const aplicarCombate = async (operation: CombatOperation, target: CombatResourceKey = combatTarget, amount = danoValor, reduction = damageReduction) => {
     if (!token?.ficha_id || !fichaEfetiva) return;
     setLoading(true);
     setActionError("");
+    setLastCombatResult("");
 
-    const vidaAtual = fichaEfetiva.dados?.status?.vida?.atual ?? 0;
-    const vidaMax = fichaEfetiva.dados?.status?.vida?.max ?? 0;
-    const novaVida = Math.max(0, Math.min(vidaMax, vidaAtual + delta));
+    const result = applyCombatResourceChange(fichaEfetiva.dados, {
+      target,
+      operation,
+      amount,
+      mitigation: reduction,
+    });
 
-    const novosDados = {
-      ...fichaEfetiva.dados,
-      status: {
-        ...fichaEfetiva.dados?.status,
-        vida: {
-          ...fichaEfetiva.dados?.status?.vida,
-          atual: novaVida,
-        },
-      },
-    };
-
-    const { error } = await supabase.from("fichas").update({ dados: novosDados }).eq("id", token.ficha_id);
+    const { error } = await withFreshSession(() => supabase.from("fichas").update({ dados: result.nextDados }).eq("id", token.ficha_id));
 
     if (error) {
-      console.error("[TokenPanel] Erro ao modificar vida:", error.message);
-      setActionError(`Nao foi possivel alterar vida: ${error.message}`);
+      console.error("[TokenPanel] Erro ao aplicar combate:", error.message);
+      setActionError(`Nao foi possivel aplicar combate: ${error.message}`);
+    } else {
+      const label = operation === "damage" ? "Dano" : "Cura";
+      setLastCombatResult(`${label} em ${target.toUpperCase()}: ${result.entry.before} -> ${result.entry.after} (${result.entry.applied})`);
+      setFallbackFicha((current) => {
+        if (!current || current.id !== fichaEfetiva.id) return current;
+        return { ...current, dados: result.nextDados as FichaVTTSnapshot["dados"] };
+      });
     }
     setLoading(false);
   };
 
-  const alterarStatus = async (key: "vida" | "pe" | "sanidade", delta: number) => {
+  const alterarStatus = async (key: CombatResourceKey, delta: number) => {
     if (!token?.ficha_id || !fichaEfetiva) return;
-    setLoading(true);
-    setActionError("");
-
-    const statusAtual = fichaEfetiva.dados?.status?.[key];
-    const atual = statusAtual?.atual ?? 0;
-    const max = statusAtual?.max ?? 0;
-    const proximoValor = Math.max(0, Math.min(max, atual + delta));
-
-    const novosDados = {
-      ...fichaEfetiva.dados,
-      status: {
-        ...fichaEfetiva.dados?.status,
-        [key]: {
-          ...statusAtual,
-          atual: proximoValor,
-        },
-      },
-    };
-
-    const { error } = await supabase.from("fichas").update({ dados: novosDados }).eq("id", token.ficha_id);
-
-    if (error) {
-      console.error(`[TokenPanel] Erro ao modificar ${key}:`, error.message);
-      setActionError(`Nao foi possivel alterar ${key}: ${error.message}`);
-    }
-    setLoading(false);
+    await aplicarCombate(delta < 0 ? "damage" : "heal", key, Math.abs(delta), 0);
   };
 
   if (!token) return null;
@@ -388,7 +409,21 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
                 Efeito de Combate
               </p>
               <div className="space-y-3">
-                <DamageControl value={danoValor} onChange={setDanoValor} onDamage={() => modificarVida(-danoValor)} onHeal={() => modificarVida(+danoValor)} disabled={loading || !vida} />
+                <DamageControl
+                  value={danoValor}
+                  onChange={setDanoValor}
+                  reduction={damageReduction}
+                  onReductionChange={setDamageReduction}
+                  target={combatTarget}
+                  onTargetChange={setCombatTarget}
+                  onApply={aplicarCombate}
+                  disabled={loading || !fichaEfetiva}
+                />
+                {lastCombatResult ? (
+                  <div className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
+                    {lastCombatResult}
+                  </div>
+                ) : null}
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={() => alterarStatus("pe", -1)} disabled={loading || !pe} className="rounded-lg border border-[rgba(74,217,217,0.25)] bg-[rgba(74,217,217,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] disabled:opacity-40">-1 PE</button>
                   <button onClick={() => alterarStatus("pe", 1)} disabled={loading || !pe} className="rounded-lg border border-[rgba(74,217,217,0.25)] bg-[rgba(74,217,217,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] disabled:opacity-40">+1 PE</button>
