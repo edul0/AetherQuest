@@ -131,6 +131,10 @@ function DamageControl({
           title="Reducao/resistencia contra dano"
         />
       </div>
+      <div className="grid grid-cols-[1fr_86px] gap-2 px-1 text-[8px] font-black uppercase tracking-[0.16em] text-[#6b7b94]">
+        <span>Valor</span>
+        <span className="text-center">Reducao</span>
+      </div>
 
       <div className="grid grid-cols-2 gap-2">
         <button
@@ -184,7 +188,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   const [cinematicTargetId, setCinematicTargetId] = useState("");
   const [attackFormula, setAttackFormula] = useState("1d20");
   const [attackBonus, setAttackBonus] = useState(0);
-  const [damageFormula, setDamageFormula] = useState("4d6");
+  const [damageFormula, setDamageFormula] = useState("");
+  const [showAttackBuilder, setShowAttackBuilder] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fallbackFicha, setFallbackFicha] = useState<FichaVTTSnapshot | null>(null);
   const [fichaLoadError, setFichaLoadError] = useState("");
@@ -201,6 +206,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     setActionError("");
     setLastCombatResult("");
     setCinematicTargetId("");
+    setShowAttackBuilder(false);
   }, [token?.id]);
 
   useEffect(() => {
@@ -358,6 +364,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       setActionError("Escolha um alvo com ficha vinculada para o ataque cinematico.");
       return;
     }
+    const cleanDamageFormula = damageFormula.trim();
+    if (!cleanDamageFormula) {
+      setActionError("Digite o dano deste ataque. Ex: 4d6, 2d8+3 ou 12.");
+      return;
+    }
 
     setLoading(true);
     setActionError("");
@@ -367,7 +378,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     const attackTotal = attackRoll.total + attackBonus;
     const defense = getFichaDefense(target.ficha);
     const hit = attackTotal >= defense;
-    const damageRoll = hit ? rollDiceExpression(damageFormula) : { formula: damageFormula, total: 0, summary: "erro", parts: [] };
+    const damageRoll = hit ? rollDiceExpression(cleanDamageFormula) : { formula: cleanDamageFormula, total: 0, summary: "erro", parts: [] };
     let appliedDamage = 0;
     let beforeHp: number | undefined;
     let afterHp: number | undefined;
@@ -403,7 +414,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       attackSummary: attackBonus ? `${attackRoll.summary} ${attackBonus >= 0 ? "+" : ""}${attackBonus}` : attackRoll.summary,
       defense,
       hit,
-      damageFormula,
+      damageFormula: cleanDamageFormula,
       damageTotal: damageRoll.total,
       damageSummary: damageRoll.summary,
       appliedDamage,
@@ -518,10 +529,10 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
             <div style={{ borderTop: "1px solid #1a2b4c" }} />
 
-            <div>
-              <p className="mb-2 text-[9px] font-black uppercase tracking-widest" style={{ color: "#6b7b94" }}>
+            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
+              <p className="mb-3 text-[9px] font-black uppercase tracking-widest" style={{ color: "#8fa8b5" }}>
                 <Swords size={9} className="mr-1 inline" />
-                Efeito de Combate
+                Combate
               </p>
               <div className="space-y-3">
                 <DamageControl
@@ -534,54 +545,74 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                   onApply={aplicarCombate}
                   disabled={loading || !fichaEfetiva}
                 />
-                <div className="rounded-xl border border-cyan-300/18 bg-cyan-300/[0.04] p-3">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <p className="text-[9px] font-black uppercase tracking-[0.18em] text-cyan-100">
-                      <Dice5 size={10} className="mr-1 inline" />
-                      Ataque Cinematico
-                    </p>
-                    <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-amber-100">
-                      Pokemon hit
+                <div className="rounded-xl border border-cyan-300/14 bg-cyan-300/[0.035] p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAttackBuilder((current) => !current)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-amber-200/20 bg-gradient-to-r from-amber-300/12 to-cyan-300/8 px-3 py-2.5 text-left transition-all hover:border-amber-200/35 hover:from-amber-300/18"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="grid h-8 w-8 place-items-center rounded-xl border border-amber-200/20 bg-black/20 text-amber-100">
+                        <Swords size={14} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[10px] font-black uppercase tracking-[0.18em] text-amber-50">Ataque</span>
+                        <span className="block truncate text-[9px] uppercase tracking-[0.14em] text-[var(--aq-text-muted)]">Acerto, alvo e dano do golpe</span>
+                      </span>
                     </span>
-                  </div>
+                    <span className="text-[10px] font-black uppercase tracking-[0.12em] text-cyan-100">{showAttackBuilder ? "Fechar" : "Abrir"}</span>
+                  </button>
 
-                  <div className="grid gap-2">
-                    <select
-                      value={cinematicTargetId}
-                      onChange={(event) => setCinematicTargetId(event.target.value)}
-                      className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-3 py-2 text-xs font-bold text-white outline-none"
-                    >
-                      <option value="">Alvo do ataque</option>
-                      {combatTargets.map((entry) => (
-                        <option key={entry.token.id} value={entry.token.id}>
-                          {entry.ficha.nome_personagem || entry.token.nome} - DEF {getFichaDefense(entry.ficha)}
-                        </option>
-                      ))}
-                    </select>
+                  {showAttackBuilder ? (
+                  <div className="mt-2.5 grid gap-2">
+                    <label className="grid gap-1">
+                      <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#8fa8b5]">Alvo</span>
+                      <select
+                        value={cinematicTargetId}
+                        onChange={(event) => setCinematicTargetId(event.target.value)}
+                        className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-3 py-2 text-xs font-bold text-white outline-none"
+                      >
+                        <option value="">Escolha quem vai tomar o golpe</option>
+                        {combatTargets.map((entry) => (
+                          <option key={entry.token.id} value={entry.token.id}>
+                            {entry.ficha.nome_personagem || entry.token.nome} - DEF {getFichaDefense(entry.ficha)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
                     <div className="grid grid-cols-[1fr_64px_1fr] gap-2">
-                      <input
-                        value={attackFormula}
-                        onChange={(event) => setAttackFormula(event.target.value)}
-                        className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-white outline-none"
-                        placeholder="1d20"
-                        aria-label="Dado de acerto"
-                      />
-                      <input
-                        type="number"
-                        value={attackBonus}
-                        onChange={(event) => setAttackBonus(parseInt(event.target.value, 10) || 0)}
-                        className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-amber-100 outline-none"
-                        aria-label="Bonus de ataque"
-                        title="Bonus de ataque"
-                      />
-                      <input
-                        value={damageFormula}
-                        onChange={(event) => setDamageFormula(event.target.value)}
-                        className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-white outline-none"
-                        placeholder="4d6"
-                        aria-label="Dado de dano"
-                      />
+                      <label className="grid gap-1">
+                        <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#8fa8b5]">Acerto</span>
+                        <input
+                          value={attackFormula}
+                          onChange={(event) => setAttackFormula(event.target.value)}
+                          className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-white outline-none"
+                          placeholder="1d20"
+                          aria-label="Dado de acerto"
+                        />
+                      </label>
+                      <label className="grid gap-1">
+                        <span className="text-center text-[8px] font-black uppercase tracking-[0.16em] text-[#8fa8b5]">Bonus</span>
+                        <input
+                          type="number"
+                          value={attackBonus}
+                          onChange={(event) => setAttackBonus(parseInt(event.target.value, 10) || 0)}
+                          className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-amber-100 outline-none"
+                          aria-label="Bonus de ataque"
+                          title="Bonus de ataque"
+                        />
+                      </label>
+                      <label className="grid gap-1">
+                        <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#8fa8b5]">Dano</span>
+                        <input
+                          value={damageFormula}
+                          onChange={(event) => setDamageFormula(event.target.value)}
+                          className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-white outline-none"
+                          placeholder="4d6 ou 12"
+                          aria-label="Dado de dano"
+                        />
+                      </label>
                     </div>
 
                     <button
@@ -593,6 +624,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                       Rolar ataque + dano
                     </button>
                   </div>
+                  ) : null}
                 </div>
                 {lastCombatResult ? (
                   <div className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
