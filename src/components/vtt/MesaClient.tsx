@@ -254,6 +254,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [tokenLabel, setTokenLabel] = useState("");
   const [monsterName, setMonsterName] = useState("");
   const [creatingMonster, setCreatingMonster] = useState(false);
+  const [newRoomNameDraft, setNewRoomNameDraft] = useState("");
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
+  const [editingRoomName, setEditingRoomName] = useState("");
   const [roomNameDraft, setRoomNameDraft] = useState("");
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -592,12 +595,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const criarSala = async () => {
     try {
       const session = await ensureSession();
-      const nome = roomNameDraft.trim() || `Sessao ${salas.length + 1}`;
+      const nome = newRoomNameDraft.trim() || `Sessao ${salas.length + 1}`;
       const { data, error } = await runFresh<Sala>(() => supabase.from("salas").insert([{ nome, user_id: session.user.id }]).select().single());
       if (error || !data) throw error ?? new Error("Falha ao criar sala.");
       setRole("mestre");
       setSalas((current) => [data as Sala, ...current]);
-      setRoomNameDraft("");
+      setNewRoomNameDraft("");
       void ensureMembership((data as Sala).id, "mestre");
       void runFresh<Cena>(() =>
         supabase
@@ -662,6 +665,34 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     setSalas((current) => current.map((sala) => (sala.id === data.id ? (data as Sala) : sala)));
   };
 
+  const iniciarEdicaoSala = (sala: Sala) => {
+    setEditingRoomId(sala.id);
+    setEditingRoomName(sala.nome);
+  };
+
+  const cancelarEdicaoSala = () => {
+    setEditingRoomId(null);
+    setEditingRoomName("");
+  };
+
+  const salvarEdicaoSala = async (sala: Sala) => {
+    const nome = editingRoomName.trim();
+    if (!nome) return;
+
+    const activeSala = await claimSalaIfNeeded(sala);
+    const targetId = activeSala?.id ?? sala.id;
+    const { data, error } = await runFresh<Sala>(() => supabase.from("salas").update({ nome }).eq("id", targetId).select().single());
+    if (error || !data) {
+      alert(`Falha ao renomear sessao: ${error?.message ?? "erro desconhecido"}`);
+      return;
+    }
+
+    const updated = data as Sala;
+    setSalas((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
+    setSalaAtiva((current) => (current?.id === updated.id ? updated : current));
+    cancelarEdicaoSala();
+  };
+
   const excluirSala = async (sala: Sala) => {
     const confirmar = window.confirm(`Excluir a sessao "${sala.nome}"? Cenas e tokens dessa sessao tambem serao removidos.`);
     if (!confirmar) return;
@@ -684,6 +715,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       setTokens([]);
       setSelectedToken(null);
       setRoomNameDraft("");
+      cancelarEdicaoSala();
     }
   };
 
@@ -722,6 +754,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       setTokens([]);
       setSelectedToken(null);
       setRoomNameDraft("");
+      cancelarEdicaoSala();
       setShellOpen(true);
     }
   };
@@ -983,8 +1016,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
                   <Input
                     label="Nome da sala"
-                    value={roomNameDraft}
-                    onChange={(event) => setRoomNameDraft(event.target.value)}
+                    value={newRoomNameDraft}
+                    onChange={(event) => setNewRoomNameDraft(event.target.value)}
                     placeholder={`Sessao ${salas.length + 1}`}
                   />
                   <Button className="self-end" onClick={criarSala}>
@@ -1005,18 +1038,42 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   {mesasDisponiveis.length ? (
                     mesasDisponiveis.map((sala) => (
                       <article key={sala.id} className="aq-room-card">
-                        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => void abrirSalaComoMestre(sala)}>
-                          <span className="aq-room-status" data-status={roomStatusLabel(sala)}>{roomStatusLabel(sala)}</span>
-                          <span className="mt-2 block truncate text-lg font-black text-[var(--aq-title)]">{sala.nome}</span>
-                          <span className="mt-1 block font-mono text-xs font-black tracking-[0.24em] text-[var(--aq-accent)]">ID {roomCode(sala.id)}</span>
-                        </button>
-                        <div className="flex shrink-0 gap-2">
-                          <Button size="sm" variant="secondary" onClick={() => { setSalaAtiva(sala); setRoomNameDraft(sala.nome); }}>
-                            <Pencil size={13} />
-                          </Button>
-                          <Button size="sm" variant="danger" onClick={() => void finalizarSala(sala)}>
-                            <Archive size={13} />
-                          </Button>
+                        {editingRoomId === sala.id ? (
+                          <div className="min-w-0 flex-1">
+                            <Input
+                              label="Novo nome"
+                              value={editingRoomName}
+                              onChange={(event) => setEditingRoomName(event.target.value)}
+                              placeholder={sala.nome}
+                            />
+                          </div>
+                        ) : (
+                          <button type="button" className="min-w-0 flex-1 text-left" onClick={() => void abrirSalaComoMestre(sala)}>
+                            <span className="aq-room-status" data-status={roomStatusLabel(sala)}>{roomStatusLabel(sala)}</span>
+                            <span className="mt-2 block truncate text-lg font-black text-[var(--aq-title)]">{sala.nome}</span>
+                            <span className="mt-1 block font-mono text-xs font-black tracking-[0.24em] text-[var(--aq-accent)]">ID {roomCode(sala.id)}</span>
+                          </button>
+                        )}
+                        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                          {editingRoomId === sala.id ? (
+                            <>
+                              <Button size="sm" variant="primary" onClick={() => void salvarEdicaoSala(sala)}>
+                                Salvar
+                              </Button>
+                              <Button size="sm" variant="secondary" onClick={cancelarEdicaoSala}>
+                                <X size={13} />
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button size="sm" variant="secondary" onClick={() => iniciarEdicaoSala(sala)}>
+                                <Pencil size={13} />
+                              </Button>
+                              <Button size="sm" variant="danger" onClick={() => void finalizarSala(sala)}>
+                                <Archive size={13} />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </article>
                     ))
