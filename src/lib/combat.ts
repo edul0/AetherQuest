@@ -32,6 +32,19 @@ export type CombatApplyResult = {
   resource: CombatResource;
 };
 
+export type DiceRollPart = {
+  dice: string;
+  rolls: number[];
+  subtotal: number;
+};
+
+export type DiceRollResult = {
+  formula: string;
+  total: number;
+  summary: string;
+  parts: DiceRollPart[];
+};
+
 const DEFAULT_RESOURCE: CombatResource = { atual: 0, max: 0 };
 
 function uid() {
@@ -44,6 +57,44 @@ export function clampNumber(value: number, min: number, max: number) {
 
 export function normalizeCombatAmount(value: number) {
   return Math.max(0, Math.floor(Number.isFinite(value) ? value : 0));
+}
+
+export function rollDiceExpression(input: string): DiceRollResult {
+  const formula = input.trim().toLowerCase().replace(/\s+/g, "") || "1d20";
+  const chunks = formula.match(/[+-]?[^+-]+/g);
+
+  if (!chunks) {
+    return { formula, total: 0, summary: "formula invalida", parts: [] };
+  }
+
+  let total = 0;
+  const details: string[] = [];
+  const parts: DiceRollPart[] = [];
+
+  for (const chunk of chunks) {
+    const sign = chunk.startsWith("-") ? -1 : 1;
+    const clean = chunk.replace(/^[+-]/, "");
+    const diceMatch = clean.match(/^(\d*)d(\d+)$/);
+
+    if (diceMatch) {
+      const count = Math.min(60, Math.max(1, Number(diceMatch[1] || 1)));
+      const sides = Math.min(1000, Math.max(2, Number(diceMatch[2])));
+      const rolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1);
+      const subtotal = rolls.reduce((sum, value) => sum + value, 0) * sign;
+      total += subtotal;
+      parts.push({ dice: `${count}d${sides}`, rolls, subtotal });
+      details.push(`${sign < 0 ? "-" : "+"}${count}d${sides} [${rolls.join(", ")}]`);
+      continue;
+    }
+
+    const modifier = Number(clean);
+    if (Number.isFinite(modifier)) {
+      total += modifier * sign;
+      details.push(`${sign < 0 ? "-" : "+"}${modifier}`);
+    }
+  }
+
+  return { formula, total, summary: details.join(" ").replace(/^\+/, "") || "0", parts };
 }
 
 export function getCombatResource(dados: Record<string, any> | null | undefined, key: CombatResourceKey): CombatResource {
@@ -105,4 +156,3 @@ export function applyCombatResourceChange(dados: Record<string, any> | null | un
     resource: nextResource,
   };
 }
-

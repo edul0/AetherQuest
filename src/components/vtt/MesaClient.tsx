@@ -4,9 +4,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Cinzel, Inter } from "next/font/google";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Menu, Pencil, Plus, ScrollText, Sparkles, Users, X } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Menu, Pencil, Plus, ScrollText, Skull, Sparkles, Trash2, Users, X } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
+import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
 import { DEFAULT_SCENE_VIEW_PREFERENCES, normalizeScenePreferences } from "@/src/lib/vttScenePreferences";
 import { PRESETS } from "@/src/lib/constants";
 import { useHandoutsSync } from "@/src/hooks/useHandoutsSync";
@@ -63,6 +64,39 @@ type RecentSession = {
   codigo: string;
   ultimo_acesso: string;
 };
+
+function CombatCinematicOverlay({ event }: { event: CinematicCombatPayload | null }) {
+  if (!event) return null;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[80] flex items-center justify-center px-4">
+      <div className="aq-combat-cinematic">
+        <div className="aq-combat-flash" data-hit={event.hit} />
+        <div className="aq-combat-die">
+          <span>{event.attackTotal}</span>
+        </div>
+        <div className="aq-combat-card">
+          <div className="aq-kicker">{event.hit ? "Impacto confirmado" : "Ataque evitado"}</div>
+          <div className="mt-2 text-xl font-black uppercase tracking-[0.08em] text-[var(--aq-title)]">
+            {event.attackerName} {"->"} {event.targetName}
+          </div>
+          <div className="mt-3 grid gap-2 text-xs text-[var(--aq-text-muted)] sm:grid-cols-2">
+            <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+              <span className="block text-[9px] font-black uppercase tracking-[0.18em] text-cyan-100">Acerto</span>
+              <span className="font-mono text-base font-black text-white">{event.attackFormula}: {event.attackTotal}</span>
+              <span className="ml-2 text-[10px] uppercase tracking-widest">DEF {event.defense}</span>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+              <span className="block text-[9px] font-black uppercase tracking-[0.18em] text-amber-100">Dano</span>
+              <span className="font-mono text-base font-black text-white">{event.hit ? `${event.damageFormula}: ${event.appliedDamage}` : "0"}</span>
+              {event.hit && event.afterHp !== undefined ? <span className="ml-2 text-[10px] uppercase tracking-widest">HP {event.afterHp}</span> : null}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const RECENT_SESSIONS_KEY = "aetherquest:recent-sessions";
 
@@ -126,6 +160,71 @@ function scenePatch(preferences: SceneViewPreferences) {
   };
 }
 
+function buildCreatureFichaPayload(userId: string, salaId: string | null, nome: string) {
+  const preset = PRESETS.ordem_paranormal;
+  const firstClass = preset.classes?.[0];
+  const firstRace = preset.racas?.[0];
+  const firstOrigin = preset.origens?.[0];
+  const firstPath = firstClass?.caminhos?.[0];
+  const progressValue = preset.progressMin ?? 1;
+
+  return {
+    user_id: userId,
+    sala_id: salaId,
+    nome_personagem: nome,
+    sistema_preset: "ordem_paranormal",
+    avatar_url: null,
+    dados: {
+      tipo_entidade: "monstro",
+      nex: progressValue,
+      progressao: progressValue,
+      classe: firstClass?.nome ?? "Criatura",
+      classe_custom: "Criatura",
+      trilha: firstPath?.nome ?? "",
+      trilha_custom: "Ameaca",
+      origem: firstOrigin?.nome ?? "Outro",
+      origem_custom: "Bestiario",
+      raca: firstRace?.nome ?? "",
+      raca_custom: "Monstro",
+      deslocamento: firstRace?.deslocamento ?? "9m",
+      idade: "",
+      altura: "",
+      gostos: "Criatura criada pelo mestre para a mesa.",
+      avatar_url: "",
+      token_images: { portrait: "", top: "", side: "" },
+      atributos: {
+        forca: 2,
+        agilidade: 2,
+        destreza: 1,
+        vigor: 2,
+        intelecto: 1,
+        presenca: 1,
+        sabedoria: 1,
+        carisma: 1,
+      },
+      rolagens_status: Object.fromEntries((preset.statusRolls ?? []).map((entry) => [entry.key, 0])),
+      status: {
+        vida: { atual: 20, max: 20 },
+        sanidade: { atual: 0, max: 0 },
+        pe: { atual: 0, max: 0 },
+      },
+      habilidades: [
+        {
+          id: Date.now(),
+          nome: "Instinto Hostil",
+          desc: "Ajuste este bloco para ataques, habilidades e comportamento da criatura.",
+          dado: "-",
+          subcat: "Monstro",
+          fonte: "Mesa",
+        },
+      ],
+      armas: [],
+      pericias: {},
+      defesa: { passiva: 12, bloqueio: 0, esquiva: 2 },
+    },
+  };
+}
+
 export default function MesaClient({ inviteCode }: MesaClientProps) {
   const router = useRouter();
   const [salas, setSalas] = useState<Sala[]>([]);
@@ -149,15 +248,21 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [fichaParaTokenId, setFichaParaTokenId] = useState("");
   const [fichaEscolhidaId, setFichaEscolhidaId] = useState("");
   const [tokenLabel, setTokenLabel] = useState("");
+  const [monsterName, setMonsterName] = useState("");
+  const [creatingMonster, setCreatingMonster] = useState(false);
   const [roomNameDraft, setRoomNameDraft] = useState("");
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [mesaError, setMesaError] = useState("");
   const [recentSessions, setRecentSessions] = useState<RecentSession[]>([]);
   const [selectedHandout, setSelectedHandout] = useState<Handout | null>(null);
+  const [handoutShelfOpen, setHandoutShelfOpen] = useState(false);
+  const [combatFx, setCombatFx] = useState<CinematicCombatPayload | null>(null);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPersistedRef = useRef("");
+  const combatChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const handouts = useHandoutsSync(salaAtiva?.id, cenaAtiva?.id);
+  const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
   const openHandoutById = useCallback(
     (handoutId: string) => {
       const found = handouts.find((entry) => entry.id === handoutId);
@@ -166,7 +271,46 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     [handouts],
   );
 
-  const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
+  const playCombatFx = useCallback((event: CinematicCombatPayload) => {
+    setCombatFx(event);
+    window.setTimeout(() => {
+      setCombatFx((current) => (current?.id === event.id ? null : current));
+    }, 3600);
+  }, []);
+
+  useEffect(() => {
+    if (!salaAtiva?.id || !activeMesa) {
+      combatChannelRef.current = null;
+      return;
+    }
+
+    const channel = supabase
+      .channel(`combat-fx:${salaAtiva.id}`)
+      .on("broadcast", { event: "cinematic_attack" }, ({ payload }) => {
+        playCombatFx(payload as CinematicCombatPayload);
+      })
+      .subscribe();
+
+    combatChannelRef.current = channel;
+
+    return () => {
+      combatChannelRef.current = null;
+      supabase.removeChannel(channel);
+    };
+  }, [activeMesa, playCombatFx, salaAtiva?.id]);
+
+  const publishCombatFx = useCallback(
+    (event: CinematicCombatPayload) => {
+      playCombatFx(event);
+      void combatChannelRef.current?.send({
+        type: "broadcast",
+        event: "cinematic_attack",
+        payload: event,
+      });
+    },
+    [playCombatFx],
+  );
+
   const fichaSelecionada = selectedToken?.ficha_id ? fichasMap[selectedToken.ficha_id] ?? null : null;
   const fichaHref = (fichaId: string) => `/fichas/${fichaId}${salaAtiva?.id ? `?mesa=${encodeURIComponent(salaAtiva.id)}` : ""}`;
   const mesasDisponiveis = useMemo(() => salas.filter((sala) => sala.status !== "arquivada"), [salas]);
@@ -180,6 +324,16 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         return { token, ficha, vida: ficha?.dados?.status?.vida, pe: ficha?.dados?.status?.pe, sanidade: ficha?.dados?.status?.sanidade };
       });
   }, [fichasMap, tokens]);
+
+  const combatTargets = useMemo<CombatTargetOption[]>(() => {
+    return tokens
+      .filter((entry) => entry.id !== selectedToken?.id && Boolean(entry.ficha_id))
+      .map((entry) => {
+        const ficha = entry.ficha_id ? fichasMap[entry.ficha_id] : null;
+        return ficha ? { token: entry, ficha } : null;
+      })
+      .filter((entry): entry is CombatTargetOption => Boolean(entry));
+  }, [fichasMap, selectedToken?.id, tokens]);
 
   const rememberRecentSession = (sala: Sala) => {
     const entry: RecentSession = {
@@ -221,7 +375,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     return data.session;
   };
 
-  const runFresh = async <T,>(action: () => Promise<{ data?: T | null; error?: { message?: string } | null }>) => {
+  const runFresh = async <T,>(action: () => PromiseLike<{ data?: T | null; error?: { message?: string } | null }>) => {
     await ensureSession();
     const result = await action();
     if (!result.error || !isJwtExpired(result.error)) return result;
@@ -491,6 +645,22 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     }
   };
 
+  const excluirHandout = async (handout: Handout) => {
+    if (role !== "mestre") return;
+    const confirmar = window.confirm(`Excluir "${handout.titulo}" dos achados? A peça vinculada no mapa também será removida.`);
+    if (!confirmar) return;
+
+    await runFresh(() => supabase.from("map_items").delete().filter("payload->>handout_id", "eq", handout.id)).catch(() => ({ data: null, error: null }));
+    const { error } = await runFresh(() => supabase.from("handouts").delete().eq("id", handout.id));
+
+    if (error) {
+      alert(`Falha ao excluir documento: ${error.message}`);
+      return;
+    }
+
+    if (selectedHandout?.id === handout.id) setSelectedHandout(null);
+  };
+
   const finalizarSala = async (sala: Sala) => {
     const confirmar = window.confirm(`Finalizar a mesa "${sala.nome}"? Jogadores nao poderao mais entrar por convite, mas os dados ficam preservados.`);
     if (!confirmar) return;
@@ -543,6 +713,54 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     await runFresh(() => supabase.from("fichas").update({ sala_id: salaAtiva.id }).eq("id", ficha.id));
     setFichaParaTokenId("");
     setTokenLabel("");
+  };
+
+  const criarMonstroNaCena = async () => {
+    if (!salaAtiva?.id || !cenaAtiva?.id || creatingMonster) return;
+
+    setCreatingMonster(true);
+    try {
+      const session = await ensureSession();
+      const nome = monsterName.trim() || `Criatura ${tokens.length + 1}`;
+      const fichaPayload = buildCreatureFichaPayload(session.user.id, salaAtiva.id, nome);
+
+      const { data: fichaCriada, error: fichaError } = await runFresh<FichaListItem>(() =>
+        supabase.from("fichas").insert([fichaPayload]).select("id, user_id, nome_personagem, sistema_preset").single(),
+      );
+
+      if (fichaError || !fichaCriada) {
+        throw fichaError ?? new Error("Nao foi possivel criar a ficha do monstro.");
+      }
+
+      const offset = tokens.length * 42;
+      const { error: tokenError } = await runFresh(() =>
+        supabase.from("tokens").insert([
+          {
+            cena_id: cenaAtiva.id,
+            sala: salaAtiva.id,
+            ficha_id: fichaCriada.id,
+            nome,
+            x: 180 + offset,
+            y: 180 + offset,
+            cor: "#d7b46a",
+          },
+        ]),
+      );
+
+      if (tokenError) {
+        throw tokenError;
+      }
+
+      setFichas((current) => [fichaCriada as FichaListItem, ...current]);
+      setMonsterName("");
+      setFichaParaTokenId((fichaCriada as FichaListItem).id);
+      setShellOpen(false);
+    } catch (error: any) {
+      alert(`Falha ao criar monstro: ${error?.message ?? "erro desconhecido"}`);
+      if (isJwtExpired(error)) redirectLogin();
+    } finally {
+      setCreatingMonster(false);
+    }
   };
 
   const entrarComoJogador = async () => {
@@ -669,23 +887,26 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             <VTTCanvas cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={setSelectedToken} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} />
           <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
-          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} />
-          <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} />
+          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} />
+          <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
           <Chat salaId={salaAtiva.id} />
+          <CombatCinematicOverlay event={combatFx} />
         </>
       ) : null}
 
       {activeMesa ? (
-        <div className="fixed inset-x-4 top-4 z-50 flex items-center justify-between gap-5 pointer-events-none">
-          <button onClick={() => router.push("/")} className="aq-hud-button pointer-events-auto flex h-11 w-11 items-center justify-center text-[var(--aq-title)]" aria-label="Voltar"><ArrowLeft size={17} /></button>
-          <div className="aq-hud-badge pointer-events-auto min-w-[190px] px-6 py-2.5 text-center text-[9px] font-black uppercase tracking-[0.24em] text-[var(--aq-title)]">{role === "mestre" ? "Dominio do Mestre" : "Mesa do Jogador"}</div>
-          <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-button pointer-events-auto flex h-11 min-w-[128px] items-center justify-center gap-2 px-4 text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Diretorio"}</button>
+        <div className="aq-hud-topbar">
+          <button onClick={() => router.push("/")} className="aq-hud-icon" aria-label="Voltar"><ArrowLeft size={17} /></button>
+          <div className="aq-hud-brand">
+            <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{role === "mestre" ? "Dominio do Mestre" : "Mesa do Jogador"}</div>
+          </div>
+          <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-menu">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Menu"}</button>
         </div>
       ) : null}
 
       {activeMesa && shellOpen ? <button className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.28)]" onClick={() => setShellOpen(false)} aria-label="Fechar painel" /> : null}
 
-      <div className={activeMesa ? `${shellOpen ? "block" : "hidden"} fixed inset-x-3 bottom-3 z-50 max-h-[72svh] lg:inset-x-auto lg:bottom-5 lg:left-4 lg:top-16 lg:max-h-none lg:w-[340px]` : "relative z-20 mx-auto mt-24 w-full max-w-[680px] px-3 pb-10 md:px-0"}>
+      <div className={activeMesa ? `${shellOpen ? "block" : "hidden"} fixed inset-x-3 bottom-3 z-50 max-h-[72svh] lg:inset-x-auto lg:bottom-5 lg:left-4 lg:top-20 lg:max-h-none lg:w-[340px]` : "relative z-20 mx-auto mt-24 w-full max-w-[680px] px-3 pb-10 md:px-0"}>
         <div className={activeMesa ? "aq-scrollbar pointer-events-auto max-h-[72svh] overflow-y-auto aq-vtt-surface p-4 lg:h-full lg:max-h-none" : "aq-panel pointer-events-auto p-5 md:p-6"}>
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -743,52 +964,135 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           {role === "mestre" ? (
             <div className="mt-4 space-y-3">
               {salaAtiva ? (
-                <div className="border border-cyan-300/25 bg-slate-950/80 p-3 shadow-[0_0_32px_rgba(34,211,238,0.1)]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="aq-kicker">Mesa ativa</div>
-                      <input value={roomNameDraft} onChange={(event) => setRoomNameDraft(event.target.value)} className="mt-2 w-full border-b border-cyan-300/20 bg-transparent pb-2 text-sm font-black uppercase tracking-[0.1em] text-[var(--aq-title)] outline-none" placeholder="Nome da campanha" />
+                <Card>
+                  <CardHeader className="border-b border-aq-strong/30">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold uppercase tracking-wider">Mesa Ativa</h3>
+                        <p className="text-xs text-aq-text-muted mt-1">{salaAtiva.nome}</p>
+                      </div>
+                      <Button 
+                        variant="danger" 
+                        size="sm"
+                        onClick={() => void finalizarSala(salaAtiva)}
+                      >
+                        <Archive size={14} className="mr-1" /> Finalizar
+                      </Button>
                     </div>
-                    <button onClick={() => void finalizarSala(salaAtiva)} className="flex shrink-0 items-center gap-2 border border-red-500/35 bg-red-950/50 px-3 py-2 text-[9px] font-black uppercase tracking-[0.16em] text-red-200 transition hover:bg-red-900/70">
-                      <Archive size={13} />
-                      Finalizar
-                    </button>
-                  </div>
-                  <button onClick={copyInvite} className="mt-3 flex w-full items-center justify-between border border-cyan-300/20 bg-cyan-400/10 px-3 py-2.5 text-left">
-                    <span>
-                      <span className="block text-[9px] font-black uppercase tracking-[0.22em] text-[var(--aq-text-muted)]">Runas de convite</span>
-                      <span className="mt-1 block font-mono text-xl font-black uppercase tracking-[0.2em] text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]">{roomCode(salaAtiva.id)}</span>
-                    </span>
-                    <span className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-cyan-100"><Copy size={14} /> {copiedInvite ? "Copiado" : "Copiar"}</span>
-                  </button>
-                  <div className="mt-3 flex gap-2">
-                    <button onClick={renomearSala} className="aq-button-secondary flex-1 justify-center"><Pencil size={14} /> Salvar nome</button>
-                    <button onClick={criarCena} disabled={!salaAtiva} className="aq-button-primary flex-1 justify-center"><Plus size={14} /> Nova cena</button>
-                  </div>
-                </div>
+                  </CardHeader>
+                  
+                  <CardContent className="space-y-3 pt-4">
+                    <Input
+                      label="Nome da Campanha"
+                      value={roomNameDraft}
+                      onChange={(e) => setRoomNameDraft(e.target.value)}
+                      placeholder="Digite o nome"
+                    />
+                    
+                    <div className="border border-aq-accent/30 bg-aq-accent/5 rounded-lg p-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-aq-accent mb-2">
+                        Código de Convite
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-lg font-black text-aq-accent">
+                          {roomCode(salaAtiva.id)}
+                        </span>
+                        <Button 
+                          variant="secondary" 
+                          size="sm"
+                          onClick={copyInvite}
+                        >
+                          <Copy size={14} className="mr-1" />
+                          {copiedInvite ? "Copiado!" : "Copiar"}
+                        </Button>
+                      </div>
+                    </div>
+                    
+                    <div className="flex gap-2">
+                      <Button 
+                        variant="secondary"
+                        onClick={renomearSala}
+                        className="flex-1"
+                      >
+                        <Pencil size={14} className="mr-1" /> Salvar
+                      </Button>
+                      <Button 
+                        variant="primary"
+                        onClick={criarCena}
+                        disabled={!salaAtiva}
+                        className="flex-1"
+                      >
+                        <Plus size={14} className="mr-1" /> Cena
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
               ) : null}
 
-              <div className="border border-white/10 bg-stone-950/75 p-3">
-                <div className="flex items-center justify-between gap-3">
+              <Card>
+                <CardHeader className="border-b border-aq-strong/30 flex items-center justify-between">
                   <div>
-                    <div className="aq-kicker">Campanhas</div>
-                    <p className="mt-1 text-xs text-[var(--aq-text-muted)]">Mesas arquivadas ficam fora dos convites ativos.</p>
+                    <h3 className="text-sm font-semibold uppercase tracking-wider">Campanhas</h3>
+                    <p className="text-xs text-aq-text-muted mt-1">Mesas arquivadas ficam fora dos convites</p>
                   </div>
-                  <button onClick={criarSala} className="aq-button-primary"><Plus size={14} /> Nova</button>
-                </div>
-                <div className="mt-4 grid gap-1.5">
-                  {mesasNaoAtivas.length ? mesasNaoAtivas.map((sala) => (
-                    <div key={sala.id} className="group flex items-center gap-2 border border-white/10 bg-slate-950/65 px-3 py-2 transition hover:border-cyan-300/30 hover:bg-cyan-400/10">
-                      <button onClick={() => setSalaAtiva(sala)} className="min-w-0 flex-1 text-left">
-                        <div className="truncate text-[11px] font-black uppercase tracking-[0.14em] text-[var(--aq-title)]">{sala.nome}</div>
-                        <div className="mt-1 font-mono text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">{roomCode(sala.id)}</div>
-                      </button>
-                      <button onClick={() => setSalaAtiva(sala)} className="opacity-40 transition group-hover:opacity-100" aria-label={`Editar ${sala.nome}`}><Pencil size={14} /></button>
-                      <button onClick={() => void finalizarSala(sala)} className="text-red-200 opacity-30 transition group-hover:opacity-100" aria-label={`Arquivar ${sala.nome}`}><Archive size={14} /></button>
+                  <Button 
+                    variant="primary" 
+                    size="sm"
+                    onClick={criarSala}
+                  >
+                    <Plus size={14} className="mr-1" /> Nova
+                  </Button>
+                </CardHeader>
+                
+                <CardContent className="space-y-2 pt-4">
+                  {mesasNaoAtivas.length ? (
+                    mesasNaoAtivas.map((sala) => (
+                      <div 
+                        key={sala.id}
+                        className="group flex items-center justify-between gap-2 p-3 rounded-lg border border-aq-strong/30 hover:border-aq-accent/50 hover:bg-aq-accent/5 transition-all cursor-pointer"
+                        onClick={() => setSalaAtiva(sala)}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-aq-text truncate">
+                            {sala.nome}
+                          </p>
+                          <p className="text-xs font-mono text-aq-accent mt-1">
+                            {roomCode(sala.id)}
+                          </p>
+                        </div>
+                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button 
+                            variant="secondary" 
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSalaAtiva(sala);
+                            }}
+                            aria-label={`Editar ${sala.nome}`}
+                          >
+                            <Pencil size={14} />
+                          </Button>
+                          <Button 
+                            variant="danger" 
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void finalizarSala(sala);
+                            }}
+                            aria-label={`Arquivar ${sala.nome}`}
+                          >
+                            <Archive size={14} />
+                          </Button>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-4 text-xs text-aq-text-muted">
+                      Nenhuma outra mesa ativa
                     </div>
-                  )) : <div className="border border-dashed border-white/10 px-3 py-4 text-xs text-[var(--aq-text-muted)]">Nenhuma outra mesa ativa.</div>}
-                </div>
-              </div>
+                  )}
+                </CardContent>
+              </Card>
 
               <StatGrid columns={3}>
                 <StatCard
@@ -811,7 +1115,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
               <Card>
                 <CardHeader className="border-b border-aq-strong/30">
-                  <h3 className="text-sm font-semibold uppercase tracking-wider">Controle</h3>
+                  <h3 className="text-sm font-semibold uppercase tracking-wider">Controle da Cena</h3>
+                  <p className="mt-1 text-xs text-aq-text-muted">Coloque personagens prontos ou crie ameacas com ficha completa.</p>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-4">
                   <Select
@@ -839,6 +1144,33 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   >
                     <Plus size={14} className="mr-1" /> Colocar Ficha
                   </Button>
+
+                  <div className="aq-bestiary-card">
+                    <div className="flex items-start gap-3">
+                      <span className="aq-bestiary-icon"><Skull size={16} /></span>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--aq-accent)]">Bestiario do Mestre</div>
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--aq-text-muted)]">
+                          Cria uma ficha de monstro/NPC e ja coloca o corpo no mapa.
+                        </p>
+                      </div>
+                    </div>
+                    <Input
+                      label="Nome da criatura"
+                      placeholder="Ex: Infectado, Cultista, Anomalia"
+                      value={monsterName}
+                      onChange={(e) => setMonsterName(e.target.value)}
+                    />
+                    <Button
+                      variant="secondary"
+                      onClick={criarMonstroNaCena}
+                      disabled={!cenaAtiva || creatingMonster}
+                      className="w-full"
+                    >
+                      <Skull size={14} className="mr-1" />
+                      {creatingMonster ? "Invocando..." : "Criar Monstro na Cena"}
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             </div>
@@ -939,7 +1271,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       {!activeMesa ? <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1500px] items-center justify-center px-4 pb-20 pt-10"><div className="aq-panel w-full max-w-3xl p-8 text-center"><div className="aq-kicker">No Signal</div><h2 className={`${cinzel.className} mt-3 text-4xl font-black tracking-[0.08em] text-[var(--aq-title)] md:text-5xl`}>{role === "mestre" ? (salaAtiva ? "Crie a primeira cena" : "Nenhuma sessao ativa") : "Escolha como entrar"}</h2><p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-[var(--aq-text-muted)]">Mestre cria uma sessao e jogador entra com codigo. O mapa fica online e sincronizado pela cena.</p>{role === "mestre" ? <button onClick={salaAtiva ? criarCena : criarSala} className="aq-button-primary mt-8 justify-center"><Plus size={14} />{salaAtiva ? "Criar primeira cena" : "Criar primeira sessao"}</button> : null}</div></div> : null}
 
       {activeMesa && visibleRoster.length > 0 ? (
-        <div className="aq-compact-roster fixed bottom-3 left-3 right-3 z-40 rounded-[22px] border border-[var(--aq-border)] bg-[rgba(35,82,106,0.62)] px-2.5 py-2.5 shadow-[var(--aq-shadow-float)] backdrop-blur-xl lg:bottom-4 lg:left-4 lg:right-auto lg:w-auto">
+        <div className="aq-compact-roster aq-roster-dock">
           <div className="aq-scrollbar flex w-full gap-2 overflow-x-auto pb-1">
             {visibleRoster.map(({ token, ficha, vida, pe, sanidade }) => {
               const initials = (ficha?.nome_personagem ?? token.nome).slice(0, 2).toUpperCase();
@@ -949,7 +1281,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 <button
                   key={token.id}
                   onClick={() => setSelectedToken(token)}
-                  className={`min-w-[172px] rounded-[18px] border px-3 py-2 text-left ${selectedToken?.id === token.id ? "border-[var(--aq-border-strong)] bg-[rgba(157,226,234,0.12)]" : "border-[var(--aq-border)] bg-[rgba(234,244,246,0.055)]"}`}
+                  data-active={selectedToken?.id === token.id}
+                  className="aq-roster-card"
                 >
                   <div className="flex items-center gap-2">
                     {ficha?.avatar_url ? <img src={ficha.avatar_url} alt={ficha.nome_personagem} className="h-10 w-10 rounded-[0.8rem] object-cover" /> : <div className="flex h-10 w-10 items-center justify-center rounded-[0.8rem] text-xs font-black text-white" style={{ background: token.cor || "#4ad9d9" }}>{initials}</div>}
@@ -971,26 +1304,35 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       ) : null}
 
       {activeMesa && handouts.length > 0 ? (
-        <div className="fixed bottom-24 right-4 z-40 w-[min(88vw,336px)] overflow-hidden rounded-[22px] border border-[var(--aq-border)] bg-[linear-gradient(180deg,rgba(35,82,106,0.72),rgba(8,28,44,0.68))] shadow-[var(--aq-shadow-float)] backdrop-blur-xl lg:bottom-24 lg:right-4">
-          <div className="border-b border-white/8 px-4 py-3">
-            <div className="text-[10px] font-black uppercase tracking-[0.22em] text-[var(--aq-accent)]">Achados do Dominio</div>
-            <div className="mt-1 text-[9px] uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">Reliquias e pergaminhos revelados</div>
+        <div className="aq-handout-dock" data-open={handoutShelfOpen}>
+          <div className="aq-handout-header">
+            <button type="button" onClick={() => setHandoutShelfOpen((current) => !current)} className="aq-handout-toggle" aria-expanded={handoutShelfOpen}>
+              <span className="aq-handout-mark"><ScrollText size={14} /></span>
+              <span className="min-w-0">
+                <span className="block truncate text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">Achados</span>
+                <span className="block truncate text-[8px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">Relíquias reveladas</span>
+              </span>
+              <span className="aq-handout-count">{handouts.length}</span>
+            </button>
           </div>
-          <div className="aq-scrollbar flex gap-3 overflow-x-auto p-3">
+          <div className="aq-handout-list aq-scrollbar">
             {handouts.map((handout) => (
-              <button
-                key={handout.id}
-                onClick={() => setSelectedHandout(handout)}
-                className="min-w-[144px] overflow-hidden rounded-[18px] border border-white/10 bg-[rgba(234,244,246,0.055)] text-left transition hover:border-[var(--aq-border-strong)] hover:bg-[rgba(157,226,234,0.1)]"
-              >
-                <div className="h-24 overflow-hidden border-b border-white/8 bg-[radial-gradient(circle_at_top,rgba(157,226,234,0.14),transparent_48%),rgba(234,244,246,0.04)]">
-                  {handout.image_url ? <img src={handout.image_url} alt={handout.titulo} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-3 text-center text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">Sem imagem</div>}
-                </div>
-                <div className="p-3">
-                  <div className="truncate text-[10px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)]">{handout.titulo}</div>
-                  <div className="mt-1 text-[8px] uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">{handout.tipo || "item"}</div>
-                </div>
-              </button>
+              <div key={handout.id} className="aq-handout-card">
+                <button type="button" onClick={() => setSelectedHandout(handout)} className="aq-handout-open">
+                  <div className="aq-handout-thumb">
+                    {handout.image_url ? <img src={handout.image_url} alt={handout.titulo} /> : <ScrollText size={18} />}
+                  </div>
+                  <div className="min-w-0 text-left">
+                    <div className="truncate text-[10px] font-black uppercase tracking-[0.12em] text-[var(--aq-title)]">{handout.titulo}</div>
+                    <div className="mt-1 truncate text-[8px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">{handout.tipo || "item"}</div>
+                  </div>
+                </button>
+                {role === "mestre" ? (
+                  <button type="button" onClick={() => void excluirHandout(handout)} className="aq-handout-delete" aria-label={`Excluir ${handout.titulo}`}>
+                    <Trash2 size={13} />
+                  </button>
+                ) : null}
+              </div>
             ))}
           </div>
         </div>

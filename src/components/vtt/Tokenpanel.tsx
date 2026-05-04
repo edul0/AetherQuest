@@ -2,13 +2,14 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
-import { applyCombatResourceChange, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
+import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
 import { Token, FichaVTTSnapshot } from "@/src/lib/types";
 import {
   X,
   Link2,
   Swords,
   Heart,
+  Dice5,
   ChevronLeft,
   ChevronRight,
   User,
@@ -19,6 +20,31 @@ import {
   Trash2,
   Image as ImageIcon,
 } from "lucide-react";
+
+export type CombatTargetOption = {
+  token: Token;
+  ficha: FichaVTTSnapshot;
+};
+
+export type CinematicCombatPayload = {
+  id: string;
+  attackerTokenId: string;
+  targetTokenId: string;
+  attackerName: string;
+  targetName: string;
+  attackFormula: string;
+  attackTotal: number;
+  attackSummary: string;
+  defense: number;
+  hit: boolean;
+  damageFormula: string;
+  damageTotal: number;
+  damageSummary: string;
+  appliedDamage: number;
+  beforeHp?: number;
+  afterHp?: number;
+  at: string;
+};
 
 function HPBar({ current, max, label, color }: { current: number; max: number; label: string; color: string }) {
   const ratio = max > 0 ? Math.max(0, Math.min(1, current / max)) : 0;
@@ -135,11 +161,19 @@ interface TokenPanelProps {
   token: Token | null;
   fichaData: FichaVTTSnapshot | null;
   salaId?: string | null;
+  combatTargets?: CombatTargetOption[];
   onClose: () => void;
   onTokenUpdate: (updated: Token) => void;
+  onCinematicCombat?: (event: CinematicCombatPayload) => void;
 }
 
-export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenUpdate }: TokenPanelProps) {
+function getFichaDefense(ficha: FichaVTTSnapshot | null | undefined) {
+  const defense = ficha?.dados?.defesa;
+  const value = defense?.passiva ?? defense?.defesa ?? defense?.base ?? 10;
+  return Math.max(1, Number(value) || 10);
+}
+
+export default function TokenPanel({ token, fichaData, salaId, combatTargets = [], onClose, onTokenUpdate, onCinematicCombat }: TokenPanelProps) {
   const router = useRouter();
   const [fichasList, setFichasList] = useState<any[]>([]);
   const [showVincular, setShowVincular] = useState(false);
@@ -147,6 +181,10 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
   const [combatTarget, setCombatTarget] = useState<CombatResourceKey>("vida");
   const [damageReduction, setDamageReduction] = useState(0);
   const [lastCombatResult, setLastCombatResult] = useState("");
+  const [cinematicTargetId, setCinematicTargetId] = useState("");
+  const [attackFormula, setAttackFormula] = useState("1d20");
+  const [attackBonus, setAttackBonus] = useState(0);
+  const [damageFormula, setDamageFormula] = useState("4d6");
   const [loading, setLoading] = useState(false);
   const [fallbackFicha, setFallbackFicha] = useState<FichaVTTSnapshot | null>(null);
   const [fichaLoadError, setFichaLoadError] = useState("");
@@ -162,6 +200,7 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
     setFichaLoadError("");
     setActionError("");
     setLastCombatResult("");
+    setCinematicTargetId("");
   }, [token?.id]);
 
   useEffect(() => {
@@ -312,6 +351,82 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
     await aplicarCombate(delta < 0 ? "damage" : "heal", key, Math.abs(delta), 0);
   };
 
+  const executarAtaqueCinematico = async () => {
+    if (!token || !fichaEfetiva) return;
+    const target = combatTargets.find((entry) => entry.token.id === cinematicTargetId);
+    if (!target?.token.ficha_id) {
+      setActionError("Escolha um alvo com ficha vinculada para o ataque cinematico.");
+      return;
+    }
+
+    setLoading(true);
+    setActionError("");
+    setLastCombatResult("");
+
+    const attackRoll = rollDiceExpression(attackFormula);
+    const attackTotal = attackRoll.total + attackBonus;
+    const defense = getFichaDefense(target.ficha);
+    const hit = attackTotal >= defense;
+    const damageRoll = hit ? rollDiceExpression(damageFormula) : { formula: damageFormula, total: 0, summary: "erro", parts: [] };
+    let appliedDamage = 0;
+    let beforeHp: number | undefined;
+    let afterHp: number | undefined;
+
+    if (hit) {
+      const result = applyCombatResourceChange(target.ficha.dados, {
+        target: "vida",
+        operation: "damage",
+        amount: damageRoll.total,
+        mitigation: damageReduction,
+      });
+      appliedDamage = result.entry.applied;
+      beforeHp = result.entry.before;
+      afterHp = result.entry.after;
+
+      const { error } = await withFreshSession(() => supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.token.ficha_id));
+      if (error) {
+        console.error("[TokenPanel] Erro no ataque cinematico:", error.message);
+        setActionError(`Nao foi possivel aplicar dano no alvo: ${error.message}`);
+        setLoading(false);
+        return;
+      }
+    }
+
+    const payload: CinematicCombatPayload = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      attackerTokenId: token.id,
+      targetTokenId: target.token.id,
+      attackerName: fichaEfetiva.nome_personagem || token.nome,
+      targetName: target.ficha.nome_personagem || target.token.nome,
+      attackFormula,
+      attackTotal,
+      attackSummary: attackBonus ? `${attackRoll.summary} ${attackBonus >= 0 ? "+" : ""}${attackBonus}` : attackRoll.summary,
+      defense,
+      hit,
+      damageFormula,
+      damageTotal: damageRoll.total,
+      damageSummary: damageRoll.summary,
+      appliedDamage,
+      beforeHp,
+      afterHp,
+      at: new Date().toISOString(),
+    };
+
+    setLastCombatResult(hit ? `Acertou ${target.ficha.nome_personagem}: ${appliedDamage} dano` : `Errou ${target.ficha.nome_personagem}: ${attackTotal} vs ${defense}`);
+    onCinematicCombat?.(payload);
+    await withFreshSession(() =>
+      supabase.from("messages").insert([
+        {
+          sala_id: salaId,
+          content: hit
+            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}. Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}.`
+            : `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}. Errou.`,
+        },
+      ]),
+    );
+    setLoading(false);
+  };
+
   if (!token) return null;
 
   const vida = fichaEfetiva?.dados?.status?.vida;
@@ -419,6 +534,66 @@ export default function TokenPanel({ token, fichaData, salaId, onClose, onTokenU
                   onApply={aplicarCombate}
                   disabled={loading || !fichaEfetiva}
                 />
+                <div className="rounded-xl border border-cyan-300/18 bg-cyan-300/[0.04] p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="text-[9px] font-black uppercase tracking-[0.18em] text-cyan-100">
+                      <Dice5 size={10} className="mr-1 inline" />
+                      Ataque Cinematico
+                    </p>
+                    <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-amber-100">
+                      Pokemon hit
+                    </span>
+                  </div>
+
+                  <div className="grid gap-2">
+                    <select
+                      value={cinematicTargetId}
+                      onChange={(event) => setCinematicTargetId(event.target.value)}
+                      className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-3 py-2 text-xs font-bold text-white outline-none"
+                    >
+                      <option value="">Alvo do ataque</option>
+                      {combatTargets.map((entry) => (
+                        <option key={entry.token.id} value={entry.token.id}>
+                          {entry.ficha.nome_personagem || entry.token.nome} - DEF {getFichaDefense(entry.ficha)}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="grid grid-cols-[1fr_64px_1fr] gap-2">
+                      <input
+                        value={attackFormula}
+                        onChange={(event) => setAttackFormula(event.target.value)}
+                        className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-white outline-none"
+                        placeholder="1d20"
+                        aria-label="Dado de acerto"
+                      />
+                      <input
+                        type="number"
+                        value={attackBonus}
+                        onChange={(event) => setAttackBonus(parseInt(event.target.value, 10) || 0)}
+                        className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-amber-100 outline-none"
+                        aria-label="Bonus de ataque"
+                        title="Bonus de ataque"
+                      />
+                      <input
+                        value={damageFormula}
+                        onChange={(event) => setDamageFormula(event.target.value)}
+                        className="rounded-lg border border-[#1a2b4c] bg-[#0a0f18] px-2 py-2 text-center text-xs font-black text-white outline-none"
+                        placeholder="4d6"
+                        aria-label="Dado de dano"
+                      />
+                    </div>
+
+                    <button
+                      onClick={executarAtaqueCinematico}
+                      disabled={loading || !cinematicTargetId || combatTargets.length === 0}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-gradient-to-r from-amber-400/18 to-red-500/12 px-3 py-2.5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-100 transition-all hover:border-amber-200/50 hover:from-amber-300/24 hover:to-red-400/18 disabled:opacity-40"
+                    >
+                      <Swords size={12} />
+                      Rolar ataque + dano
+                    </button>
+                  </div>
+                </div>
                 {lastCombatResult ? (
                   <div className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
                     {lastCombatResult}
