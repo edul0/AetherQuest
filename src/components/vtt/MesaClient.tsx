@@ -114,6 +114,10 @@ function findSalaByCode(salas: Sala[], value: string) {
   return salas.find((sala) => sala.status !== "arquivada" && (sala.id.replace(/-/g, "").toUpperCase() === code || roomCode(sala.id) === code)) ?? null;
 }
 
+function roomStatusLabel(sala: Sala) {
+  return sala.status === "arquivada" ? "finalizada" : "em curso";
+}
+
 function readRecentSessions() {
   if (typeof window === "undefined") return [];
   try {
@@ -315,6 +319,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const fichaHref = (fichaId: string) => `/fichas/${fichaId}${salaAtiva?.id ? `?mesa=${encodeURIComponent(salaAtiva.id)}` : ""}`;
   const mesasDisponiveis = useMemo(() => salas.filter((sala) => sala.status !== "arquivada"), [salas]);
   const mesasNaoAtivas = useMemo(() => mesasDisponiveis.filter((sala) => sala.id !== salaAtiva?.id), [mesasDisponiveis, salaAtiva?.id]);
+  const mesasFinalizadas = useMemo(() => salas.filter((sala) => sala.status === "arquivada"), [salas]);
 
   const roster = useMemo(() => {
     return tokens
@@ -530,10 +535,6 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   }, [authReady, hasSession]);
 
   useEffect(() => {
-    if (role === "mestre" && !salaAtiva && mesasDisponiveis.length) setSalaAtiva(mesasDisponiveis[0]);
-  }, [role, salaAtiva, mesasDisponiveis]);
-
-  useEffect(() => {
     if (!inviteCode || !salas.length || joinedAsPlayer) return;
     const matched = findSalaByCode(salas, inviteCode);
     if (!matched) return;
@@ -591,19 +592,60 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const criarSala = async () => {
     try {
       const session = await ensureSession();
-      const nome = `Sessao ${salas.length + 1}`;
+      const nome = roomNameDraft.trim() || `Sessao ${salas.length + 1}`;
       const { data, error } = await runFresh<Sala>(() => supabase.from("salas").insert([{ nome, user_id: session.user.id }]).select().single());
       if (error || !data) throw error ?? new Error("Falha ao criar sala.");
       setRole("mestre");
-      setSalaAtiva(data as Sala);
       setSalas((current) => [data as Sala, ...current]);
+      setRoomNameDraft("");
       void ensureMembership((data as Sala).id, "mestre");
+      void runFresh<Cena>(() =>
+        supabase
+          .from("cenas")
+          .insert([{ sala_id: (data as Sala).id, nome: "Setor 1", ...scenePatch(DEFAULT_SCENE_VIEW_PREFERENCES) }])
+          .select()
+          .single(),
+      ).catch((sceneError) => console.warn("[MesaClient] primeira cena pendente:", sceneError));
     } catch (error: any) {
       if (errorMessage(error) === "NO_SESSION") {
         redirectLogin();
         return;
       }
       alert(`Falha ao criar sala: ${error?.message ?? "sessao invalida"}`);
+      if (isJwtExpired(error)) redirectLogin();
+    }
+  };
+
+  const ensurePrimeiraCena = async (salaId: string) => {
+    const { data, error } = await runFresh<Cena[]>(() => supabase.from("cenas").select("*").eq("sala_id", salaId).limit(1));
+    if (error) throw error;
+    const existing = (data ?? [])[0] as Cena | undefined;
+    if (existing) return existing;
+
+    const { data: created, error: createError } = await runFresh<Cena>(() =>
+      supabase
+        .from("cenas")
+        .insert([{ sala_id: salaId, nome: "Setor 1", ...scenePatch(DEFAULT_SCENE_VIEW_PREFERENCES) }])
+        .select()
+        .single(),
+    );
+    if (createError || !created) throw createError ?? new Error("Falha ao criar cena inicial.");
+    return created as Cena;
+  };
+
+  const abrirSalaComoMestre = async (sala: Sala) => {
+    try {
+      const activeSala = await claimSalaIfNeeded(sala);
+      const targetSala = activeSala ?? sala;
+      const primeiraCena = await ensurePrimeiraCena(targetSala.id);
+      setRole("mestre");
+      setJoinedAsPlayer(false);
+      setSalaAtiva(targetSala);
+      setCenaAtiva(primeiraCena);
+      setShellOpen(false);
+      void ensureMembership(targetSala.id, "mestre");
+    } catch (error: any) {
+      alert(`Falha ao abrir mesa: ${error?.message ?? "erro desconhecido"}`);
       if (isJwtExpired(error)) redirectLogin();
     }
   };
@@ -906,7 +948,162 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
       {activeMesa && shellOpen ? <button className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.28)]" onClick={() => setShellOpen(false)} aria-label="Fechar painel" /> : null}
 
-      <div className={activeMesa ? `${shellOpen ? "block" : "hidden"} fixed inset-x-3 bottom-3 z-50 max-h-[72svh] lg:inset-x-auto lg:bottom-5 lg:left-4 lg:top-20 lg:max-h-none lg:w-[340px]` : "relative z-20 mx-auto mt-24 w-full max-w-[680px] px-3 pb-10 md:px-0"}>
+      {!activeMesa ? (
+        <section className="aq-session-lobby">
+          <div className="aq-session-hero">
+            <div className="min-w-0">
+              <div className="aq-kicker">Diretorio de Mesas</div>
+              <h1 className={`${cinzel.className} mt-3 text-4xl font-black tracking-[0.06em] text-[var(--aq-title)] md:text-6xl`}>
+                Escolha sua mesa
+              </h1>
+              <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--aq-text-muted)] md:text-base">
+                Crie sessoes como mestre, retorne a mesas em curso ou entre como jogador usando o codigo unico da sala.
+              </p>
+            </div>
+            <div className="aq-session-role">
+              <button type="button" data-active={role === "mestre"} onClick={() => { setRole("mestre"); setJoinedAsPlayer(false); }}>
+                <Eye size={16} /> Mestre
+              </button>
+              <button type="button" data-active={role === "jogador"} onClick={() => { setRole("jogador"); setSalaAtiva(null); setCenaAtiva(null); }}>
+                <Users size={16} /> Jogador
+              </button>
+            </div>
+          </div>
+
+          {mesaError ? <Alert variant="error" title="Erro na Mesa" description={mesaError} className="mb-5" /> : null}
+
+          {role === "mestre" || !role ? (
+            <div className="aq-session-grid">
+              <div className="aq-session-create">
+                <div className="aq-kicker">Nova sessao</div>
+                <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Preparar campanha</h2>
+                <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">
+                  Cada sala nasce com ID proprio e uma cena inicial. Voce entra no tabletop somente quando clicar em abrir.
+                </p>
+                <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+                  <Input
+                    label="Nome da sala"
+                    value={roomNameDraft}
+                    onChange={(event) => setRoomNameDraft(event.target.value)}
+                    placeholder={`Sessao ${salas.length + 1}`}
+                  />
+                  <Button className="self-end" onClick={criarSala}>
+                    <Plus size={15} className="mr-1" /> Criar sala
+                  </Button>
+                </div>
+              </div>
+
+              <div className="aq-session-board">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="aq-kicker">Em curso</div>
+                    <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Sessoes ativas</h3>
+                  </div>
+                  <Badge variant="info">{mesasDisponiveis.length} abertas</Badge>
+                </div>
+                <div className="mt-4 grid gap-3">
+                  {mesasDisponiveis.length ? (
+                    mesasDisponiveis.map((sala) => (
+                      <article key={sala.id} className="aq-room-card">
+                        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => void abrirSalaComoMestre(sala)}>
+                          <span className="aq-room-status" data-status={roomStatusLabel(sala)}>{roomStatusLabel(sala)}</span>
+                          <span className="mt-2 block truncate text-lg font-black text-[var(--aq-title)]">{sala.nome}</span>
+                          <span className="mt-1 block font-mono text-xs font-black tracking-[0.24em] text-[var(--aq-accent)]">ID {roomCode(sala.id)}</span>
+                        </button>
+                        <div className="flex shrink-0 gap-2">
+                          <Button size="sm" variant="secondary" onClick={() => { setSalaAtiva(sala); setRoomNameDraft(sala.nome); }}>
+                            <Pencil size={13} />
+                          </Button>
+                          <Button size="sm" variant="danger" onClick={() => void finalizarSala(sala)}>
+                            <Archive size={13} />
+                          </Button>
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <div className="aq-empty-state">Nenhuma mesa em curso. Crie uma sala para abrir o tabuleiro.</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {role === "jogador" ? (
+            <div className="aq-session-grid aq-session-grid-player">
+              <div className="aq-session-create">
+                <div className="aq-kicker">Entrada do aventureiro</div>
+                <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Entrar por codigo</h2>
+                <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">Use o ID que o mestre compartilhou. Mesas finalizadas nao aceitam entrada nova.</p>
+                <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+                  <Input
+                    label="Codigo da sala"
+                    placeholder="EX: A1B2C3D4"
+                    icon={<KeyRound size={18} />}
+                    value={joinCode}
+                    onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+                  />
+                  <Button className="self-end" onClick={entrarComoJogador}>
+                    <Users size={15} className="mr-1" /> Entrar
+                  </Button>
+                </div>
+                {joinError ? <Alert variant="error" description={joinError} className="mt-4" /> : null}
+              </div>
+
+              <div className="aq-session-board">
+                <div className="aq-kicker">Recentes</div>
+                <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Retomar aventura</h3>
+                <div className="mt-4 grid gap-3">
+                  {recentSessions.length ? (
+                    recentSessions.map((session) => (
+                      <button key={session.id} type="button" className="aq-room-card text-left" onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } else { setJoinError("Essa sessao recente nao esta mais em curso."); } }}>
+                        <span className="min-w-0">
+                          <span className="block truncate text-base font-black text-[var(--aq-title)]">{session.nome_sala}</span>
+                          <span className="mt-1 block font-mono text-xs font-black tracking-[0.24em] text-[var(--aq-accent)]">ID {session.codigo}</span>
+                        </span>
+                        <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">Entrar</span>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="aq-empty-state">Nenhuma sessao recente neste dispositivo.</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="aq-session-board mt-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="aq-kicker">Historico</div>
+                <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Mesas finalizadas</h3>
+              </div>
+              <Badge variant="secondary">{mesasFinalizadas.length} fechadas</Badge>
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {mesasFinalizadas.length ? (
+                mesasFinalizadas.map((sala) => (
+                  <article key={sala.id} className="aq-room-card opacity-75">
+                    <div className="min-w-0">
+                      <span className="aq-room-status" data-status="finalizada">finalizada</span>
+                      <span className="mt-2 block truncate text-base font-black text-[var(--aq-title)]">{sala.nome}</span>
+                      <span className="mt-1 block font-mono text-[11px] font-black tracking-[0.2em] text-[var(--aq-text-muted)]">ID {roomCode(sala.id)}</span>
+                    </div>
+                    {role === "mestre" ? (
+                      <Button size="sm" variant="danger" onClick={() => void excluirSala(sala)}>
+                        <Trash2 size={13} />
+                      </Button>
+                    ) : null}
+                  </article>
+                ))
+              ) : (
+                <div className="aq-empty-state md:col-span-2">Ainda nao ha mesas finalizadas.</div>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <div className={activeMesa ? `${shellOpen ? "block" : "hidden"} fixed inset-x-3 bottom-3 z-50 max-h-[72svh] lg:inset-x-auto lg:bottom-5 lg:left-4 lg:top-20 lg:max-h-none lg:w-[340px]` : "hidden"}>
         <div className={activeMesa ? "aq-scrollbar pointer-events-auto max-h-[72svh] overflow-y-auto aq-vtt-surface p-4 lg:h-full lg:max-h-none" : "aq-panel pointer-events-auto p-5 md:p-6"}>
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -1267,8 +1464,6 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           ) : null}
         </div>
       </div>
-
-      {!activeMesa ? <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1500px] items-center justify-center px-4 pb-20 pt-10"><div className="aq-panel w-full max-w-3xl p-8 text-center"><div className="aq-kicker">No Signal</div><h2 className={`${cinzel.className} mt-3 text-4xl font-black tracking-[0.08em] text-[var(--aq-title)] md:text-5xl`}>{role === "mestre" ? (salaAtiva ? "Crie a primeira cena" : "Nenhuma sessao ativa") : "Escolha como entrar"}</h2><p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-[var(--aq-text-muted)]">Mestre cria uma sessao e jogador entra com codigo. O mapa fica online e sincronizado pela cena.</p>{role === "mestre" ? <button onClick={salaAtiva ? criarCena : criarSala} className="aq-button-primary mt-8 justify-center"><Plus size={14} />{salaAtiva ? "Criar primeira cena" : "Criar primeira sessao"}</button> : null}</div></div> : null}
 
       {activeMesa && visibleRoster.length > 0 ? (
         <div className="aq-compact-roster aq-roster-dock">
