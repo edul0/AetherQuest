@@ -334,6 +334,13 @@ export default function FichaPersonagemPage() {
   const [selectionMenu, setSelectionMenu] = useState<SelectionMenuType>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [compendiumFilter, setCompendiumFilter] = useState("all");
+  const [mesaQueryId, setMesaQueryId] = useState<string | null>(null);
+  const [rollToast, setRollToast] = useState<{ label: string; die: number; total: number; bonus: number } | null>(null);
+  const rollToastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setMesaQueryId(new URLSearchParams(window.location.search).get("mesa"));
+  }, []);
 
   useEffect(() => {
     if (!id || id === "undefined") {
@@ -876,6 +883,35 @@ export default function FichaPersonagemPage() {
     }
   };
 
+  // rolagem de teste (1d20 + bonus) com eco direto no chat da mesa vinculada
+  const rolarTeste = async (label: string, bonus: number) => {
+    const die = Math.floor(Math.random() * 20) + 1;
+    const total = die + bonus;
+    setRollToast({ label, die, total, bonus });
+    if (rollToastTimerRef.current) window.clearTimeout(rollToastTimerRef.current);
+    rollToastTimerRef.current = window.setTimeout(() => setRollToast(null), 3400);
+
+    const salaId = mesaQueryId || ficha?.sala_id || null;
+    if (!salaId) return;
+
+    const bonusLabel = bonus >= 0 ? `+${bonus}` : `${bonus}`;
+    const content = `Rolou ${label} (1d20${bonusLabel}): ${total} (d20: ${die})`;
+    try {
+      const { data } = await supabase.auth.getUser();
+      const payload: Record<string, unknown> = {
+        content,
+        sala_id: salaId,
+        type: "roll",
+        author_name: ficha?.nome_personagem || "Aventureiro",
+      };
+      if (data?.user?.id) payload.user_id = data.user.id;
+      const { error } = await supabase.from("messages").insert([payload]);
+      if (error) await supabase.from("messages").insert([{ content, sala_id: salaId }]);
+    } catch (error) {
+      console.warn("[ficha] rolagem nao publicada na mesa:", error);
+    }
+  };
+
   const rolarStatusBase = (key: "vida" | "sanidade" | "pe") => {
     const rollConfig = (preset.statusRolls ?? []).find((entry) => entry.key === key);
     if (!rollConfig) {
@@ -1323,13 +1359,18 @@ export default function FichaPersonagemPage() {
 
                     return (
                       <div key={pericia.nome} className="grid grid-cols-12 items-center gap-2 rounded-2xl border border-[var(--aq-border)] bg-[rgba(5,10,16,0.6)] px-3 py-2">
-                        <div className={`col-span-5 flex items-center gap-3 text-sm font-bold ${trained ? "text-[var(--aq-accent)]" : "text-[var(--aq-title)]"}`}>
+                        <button
+                          type="button"
+                          onClick={() => void rolarTeste(pericia.nome, total)}
+                          title={`Rolar 1d20${total >= 0 ? `+${total}` : total} de ${pericia.nome}`}
+                          className={`col-span-5 flex items-center gap-3 rounded-xl px-1 py-1 text-left text-sm font-bold transition-colors hover:bg-[rgba(74,217,217,0.08)] ${trained ? "text-[var(--aq-accent)]" : "text-[var(--aq-title)]"}`}
+                        >
                           <Dices size={14} className={trained ? "text-[var(--aq-accent)]" : "text-[var(--aq-text-subtle)]"} />
                           <div>
                             <div>{pericia.nome}</div>
                             {auto ? <div className="text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">auto +{auto}</div> : null}
                           </div>
-                        </div>
+                        </button>
                         <div className="col-span-2 text-center text-[11px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">
                           {atributoSecundario ? `${atributo.slice(0, 3)} + ${atributoSecundario.slice(0, 3)}` : atributo.slice(0, 3)}
                         </div>
@@ -1662,6 +1703,23 @@ export default function FichaPersonagemPage() {
                 setSelectionMenu(null);
               }}
             />
+          </div>
+        </div>
+      ) : null}
+
+      {rollToast ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-8 z-[90] flex justify-center px-4">
+          <div className="aq-roll-toast" data-tone={rollToast.die === 20 ? "crit" : rollToast.die === 1 ? "fumble" : "normal"}>
+            <div className="aq-roll-toast-die">{rollToast.total}</div>
+            <div className="min-w-0">
+              <div className="aq-kicker">{rollToast.label}</div>
+              <div className="mt-1 font-mono text-xs font-black text-[var(--aq-title)]">
+                1d20{rollToast.bonus >= 0 ? `+${rollToast.bonus}` : rollToast.bonus} · d20 natural: {rollToast.die}
+              </div>
+              {rollToast.die === 20 ? <div className="aq-roll-toast-verdict text-[#f1d994]">Sucesso Crítico</div> : null}
+              {rollToast.die === 1 ? <div className="aq-roll-toast-verdict text-[#f3a0a0]">Desastre</div> : null}
+              {(mesaQueryId || ficha?.sala_id) ? <div className="mt-1 text-[9px] uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">Enviado para a mesa</div> : null}
+            </div>
           </div>
         </div>
       ) : null}

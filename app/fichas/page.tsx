@@ -231,49 +231,88 @@ export default function FichasHubPage() {
           <div className="aq-empty-state">Nenhum personagem encontrado.</div>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {fichas.map((ficha) => (
-              <button
-                key={ficha.id}
-                onClick={() => router.push(`/fichas/${ficha.id}`)}
-                className="aq-panel group p-6 text-left transition-all hover:border-[var(--aq-border-strong)] hover:shadow-[0_0_28px_rgba(74,217,217,0.12)]"
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h2 className={`${cinzel.className} text-2xl font-black tracking-[0.06em] text-[var(--aq-title)] transition-colors group-hover:text-[var(--aq-accent)]`}>
-                      {ficha.nome_personagem || "Sem Nome"}
-                    </h2>
-                    <p className="mt-2 text-[11px] uppercase tracking-[0.24em] text-[var(--aq-accent)]">
-                      Preset: {String(ficha.sistema_preset ?? "desconhecido").replace("_", " ")}
-                    </p>
-                  </div>
-                  <button
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      deletarFicha(ficha.id);
-                    }}
-                    className="rounded-full border border-red-500/30 p-2 text-red-300 transition-colors hover:border-red-400 hover:text-red-200"
-                    title="Excluir personagem"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+            {fichas.map((ficha) => {
+              const avatar = ficha.dados?.avatar_url || ficha.dados?.token_images?.portrait || "";
+              const vida = ficha.dados?.status?.vida ?? { atual: 0, max: 0 };
+              const sanidade = ficha.dados?.status?.sanidade ?? { atual: 0, max: 0 };
+              const vidaRatio = vida.max ? Math.max(0, Math.min(1, vida.atual / vida.max)) : 0;
+              const sanRatio = sanidade.max ? Math.max(0, Math.min(1, sanidade.atual / sanidade.max)) : 0;
+              const classe = ficha.dados?.classe_custom || ficha.dados?.classe || "";
+              const progressao = ficha.dados?.progressao ?? ficha.dados?.nex;
+              const presetNome = PRESETS[ficha.sistema_preset]?.nome ?? String(ficha.sistema_preset ?? "desconhecido").replace(/_/g, " ");
+              const initials = (ficha.nome_personagem || "??").slice(0, 2).toUpperCase();
 
-                <div className="mt-6 grid gap-3 border-t border-[var(--aq-border)] pt-4">
-                  <div className="flex items-center gap-2 text-sm text-[var(--aq-title)]">
-                    <Shield size={14} className="text-red-400" />
-                    <span>
-                      {ficha.dados?.status?.vida?.atual || 0}/{ficha.dados?.status?.vida?.max || 0} Vida
-                    </span>
+              return (
+                <div
+                  key={ficha.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => router.push(`/fichas/${ficha.id}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      router.push(`/fichas/${ficha.id}`);
+                    }
+                  }}
+                  className="aq-panel group cursor-pointer p-5 text-left transition-all hover:border-[var(--aq-border-strong)] hover:shadow-[0_0_28px_rgba(74,217,217,0.12)]"
+                >
+                  <div className="flex items-start gap-4">
+                    {avatar ? (
+                      <img src={avatar} alt={ficha.nome_personagem || "Retrato"} className="h-16 w-16 shrink-0 rounded-2xl border border-[var(--aq-border)] object-cover shadow-[0_8px_22px_rgba(0,0,0,0.4)]" />
+                    ) : (
+                      <div className={`${cinzel.className} flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--aq-border)] bg-[rgba(74,217,217,0.1)] text-xl font-black text-[var(--aq-accent)]`}>
+                        {initials}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <h2 className={`${cinzel.className} truncate text-xl font-black tracking-[0.05em] text-[var(--aq-title)] transition-colors group-hover:text-[var(--aq-accent)]`}>
+                        {ficha.nome_personagem || "Sem Nome"}
+                      </h2>
+                      <p className="mt-1 truncate text-[10px] uppercase tracking-[0.2em] text-[var(--aq-accent)]">
+                        {presetNome}
+                      </p>
+                      {classe || progressao ? (
+                        <p className="mt-1 truncate text-[10px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">
+                          {[classe, progressao ? `${PRESETS[ficha.sistema_preset]?.progressLabel ?? "Nivel"} ${progressao}` : ""].filter(Boolean).join(" · ")}
+                        </p>
+                      ) : null}
+                    </div>
+                    <button
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        deletarFicha(ficha.id);
+                      }}
+                      className="shrink-0 rounded-full border border-red-500/30 p-2 text-red-300 transition-colors hover:border-red-400 hover:text-red-200"
+                      title="Excluir personagem"
+                      aria-label={`Excluir ${ficha.nome_personagem || "personagem"}`}
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-[var(--aq-title)]">
-                    <Swords size={14} className="text-[var(--aq-accent)]" />
-                    <span>
-                      {ficha.dados?.status?.sanidade?.atual || 0}/{ficha.dados?.status?.sanidade?.max || 0} Sanidade
-                    </span>
+
+                  <div className="mt-5 grid gap-3 border-t border-[var(--aq-border)] pt-4">
+                    <div>
+                      <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-[0.18em]">
+                        <span className="flex items-center gap-1.5 text-red-300"><Shield size={12} /> Vida</span>
+                        <span className="font-mono text-[var(--aq-title)]">{vida.atual}/{vida.max}</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <div className="h-full rounded-full bg-gradient-to-r from-red-500 to-emerald-400 transition-all" style={{ width: `${vidaRatio * 100}%` }} />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-[0.18em]">
+                        <span className="flex items-center gap-1.5 text-[var(--aq-accent)]"><Swords size={12} /> Sanidade</span>
+                        <span className="font-mono text-[var(--aq-title)]">{sanidade.atual}/{sanidade.max}</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <div className="h-full rounded-full bg-gradient-to-r from-indigo-400 to-cyan-300 transition-all" style={{ width: `${sanRatio * 100}%` }} />
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </button>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -2773,3 +2773,59 @@ label {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ── Toast de rolagem da ficha ────────────────────────────────────────── */
+.aq-roll-toast {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: min(26rem, calc(100vw - 2rem));
+  border: 1px solid rgba(174, 224, 232, 0.26);
+  border-radius: 20px;
+  background: rgba(5, 14, 23, 0.92);
+  padding: 0.85rem 1.25rem;
+  box-shadow:
+    0 0 36px rgba(74, 217, 217, 0.16),
+    0 18px 48px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(16px);
+  animation: aq-combat-enter 3400ms ease both;
+}
+
+.aq-roll-toast-die {
+  display: grid;
+  place-items: center;
+  height: 3.4rem;
+  width: 3.4rem;
+  flex: 0 0 auto;
+  border: 1.5px solid rgba(157, 226, 234, 0.5);
+  border-radius: 14px;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: var(--aq-title);
+  background: rgba(74, 217, 217, 0.08);
+  text-shadow: 0 0 14px rgba(74, 217, 217, 0.5);
+}
+
+.aq-roll-toast[data-tone="crit"] .aq-roll-toast-die {
+  border-color: rgba(216, 189, 120, 0.7);
+  color: #f1d994;
+  background: rgba(216, 189, 120, 0.1);
+  text-shadow: 0 0 16px rgba(216, 189, 120, 0.6);
+}
+
+.aq-roll-toast[data-tone="fumble"] .aq-roll-toast-die {
+  border-color: rgba(212, 106, 106, 0.7);
+  color: #f3a0a0;
+  background: rgba(212, 106, 106, 0.1);
+  text-shadow: 0 0 16px rgba(212, 106, 106, 0.55);
+}
+
+.aq-roll-toast-verdict {
+  margin-top: 0.2rem;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
