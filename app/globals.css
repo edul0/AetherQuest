@@ -3,44 +3,44 @@
 @tailwind utilities;
 
 :root {
-  /* Primary colors — paleta "Hyrule ao anoitecer": musgo profundo + dourado */
-  --aq-bg: #10201a;
-  --aq-bg-deep: #091410;
-  --aq-bg-sky: #1c352b;
+  /* Primary colors — grimorio arcano: azul-marinho profundo + luz de lua */
+  --aq-bg: #0a1326;
+  --aq-bg-deep: #060b18;
+  --aq-bg-sky: #142547;
 
   /* Surface variants */
-  --aq-surface: rgba(36, 62, 52, 0.72);
-  --aq-surface-soft: rgba(44, 74, 61, 0.56);
-  --aq-surface-glass: rgba(40, 70, 58, 0.46);
-  --aq-panel: rgba(26, 46, 38, 0.62);
+  --aq-surface: rgba(24, 42, 74, 0.72);
+  --aq-surface-soft: rgba(30, 51, 88, 0.56);
+  --aq-surface-glass: rgba(27, 47, 82, 0.46);
+  --aq-panel: rgba(16, 30, 56, 0.62);
 
-  /* Borders — ouro envelhecido dos menus */
-  --aq-border: rgba(226, 200, 138, 0.22);
-  --aq-border-strong: rgba(233, 211, 152, 0.48);
+  /* Borders — aco lunar */
+  --aq-border: rgba(148, 184, 230, 0.2);
+  --aq-border-strong: rgba(168, 200, 240, 0.45);
 
-  /* Accent colors — brilho Sheikah */
-  --aq-accent: #86e3c3;
-  --aq-accent-soft: rgba(134, 227, 195, 0.14);
-  --aq-accent-strong: #5fcbab;
+  /* Accent colors — energia arcana */
+  --aq-accent: #8ab8ff;
+  --aq-accent-soft: rgba(138, 184, 255, 0.14);
+  --aq-accent-strong: #5e96e8;
 
   /* Semantic colors */
-  --aq-nature: #9ec57f;
-  --aq-gold: #e3c77f;
+  --aq-nature: #79b994;
+  --aq-gold: #d8bd78;
   --aq-danger: #d46a6a;
-  --aq-success: #84b07c;
+  --aq-success: #6faf8a;
 
-  /* Typography — pergaminho */
-  --aq-title: #f3ecd4;
-  --aq-text: #d9d3b8;
-  --aq-text-muted: #a8a283;
-  --aq-text-subtle: #757257;
+  /* Typography — luz de lua */
+  --aq-title: #edf3ff;
+  --aq-text: #c6d4ec;
+  --aq-text-muted: #8fa3c4;
+  --aq-text-subtle: #5e7194;
   
   /* Spacing & Layout */
   --aq-radius-sm: 12px;
   --aq-radius-md: 16px;
   --aq-radius-lg: 18px;
-  --aq-shadow-soft: 0 16px 38px rgba(4, 9, 7, 0.2);
-  --aq-shadow-float: 0 20px 56px rgba(4, 9, 7, 0.24);
+  --aq-shadow-soft: 0 16px 38px rgba(3, 6, 13, 0.2);
+  --aq-shadow-float: 0 20px 56px rgba(3, 6, 13, 0.24);
   --aq-blur: blur(20px) saturate(115%);
   --aq-shell-max: 1680px;
   --aq-shell-gutter: 1rem;
@@ -75,10 +75,10 @@ body {
   -webkit-tap-highlight-color: transparent;
   color: var(--aq-text);
   background:
-    radial-gradient(circle at 12% -4%, rgba(227, 199, 127, 0.14), transparent 30%),
-    radial-gradient(circle at 82% 8%, rgba(134, 227, 195, 0.1), transparent 28%),
-    radial-gradient(circle at 50% 105%, rgba(158, 197, 127, 0.1), transparent 34%),
-    linear-gradient(180deg, #1c352b 0%, #10201a 46%, #091410 100%);
+    radial-gradient(circle at 12% -4%, rgba(138, 184, 255, 0.16), transparent 30%),
+    radial-gradient(circle at 82% 8%, rgba(139, 124, 246, 0.1), transparent 28%),
+    radial-gradient(circle at 50% 105%, rgba(94, 150, 232, 0.1), transparent 34%),
+    linear-gradient(180deg, #142547 0%, #0a1326 46%, #060b18 100%);
   overflow-x: hidden;
   overflow-y: visible;
   touch-action: auto;
@@ -178,8 +178,8 @@ label {
   border: 1px solid var(--aq-border);
   border-radius: var(--aq-radius-lg);
   background:
-    linear-gradient(180deg, rgba(41, 67, 53, 0.62), rgba(23, 41, 33, 0.5)),
-    rgba(25, 44, 35, 0.34);
+    linear-gradient(180deg, rgba(33, 56, 92, 0.62), rgba(19, 34, 58, 0.5)),
+    rgba(21, 37, 62, 0.34);
   box-shadow: var(--aq-shadow-soft), inset 0 1px 0 rgba(234, 244, 246, 0.1);
   backdrop-filter: var(--aq-blur);
 }
@@ -188,7 +188,7 @@ label {
   border: 1px solid var(--aq-border);
   border-radius: var(--aq-radius-lg);
   background:
-    linear-gradient(180deg, rgba(41, 67, 53, 0.66), rgba(15, 40, 60, 0.54)),
+    linear-gradient(180deg, rgba(33, 56, 92, 0.66), rgba(15, 40, 60, 0.54)),
     radial-gradient(circle at top left, rgba(157, 226, 234, 0.1), transparent 44%);
   box-shadow: var(--aq-shadow-soft), inset 0 1px 0 rgba(234, 244, 246, 0.1);
   backdrop-filter: var(--aq-blur);
@@ -197,7 +197,7 @@ label {
 .aq-stat-card {
   border: 1px solid var(--aq-border);
   border-radius: var(--aq-radius-md);
-  background: rgba(41, 67, 53, 0.38);
+  background: rgba(33, 56, 92, 0.38);
   padding: 0.95rem 1rem;
 }
 
@@ -206,7 +206,7 @@ label {
   gap: 0.35rem;
   border: 1px solid var(--aq-border);
   border-radius: var(--aq-radius-md);
-  background: rgba(25, 44, 35, 0.46);
+  background: rgba(21, 37, 62, 0.46);
   padding: 0.3rem;
 }
 
@@ -264,7 +264,7 @@ label {
   position: relative;
   border: 1px solid var(--aq-border);
   background:
-    linear-gradient(180deg, rgba(44, 96, 122, 0.68), rgba(23, 41, 33, 0.6)),
+    linear-gradient(180deg, rgba(44, 96, 122, 0.68), rgba(19, 34, 58, 0.6)),
     radial-gradient(circle at top, rgba(157, 226, 234, 0.12), transparent 56%);
   box-shadow: var(--aq-shadow-soft), inset 0 1px 0 rgba(234, 244, 246, 0.12);
   backdrop-filter: var(--aq-blur);
@@ -281,21 +281,21 @@ label {
 
 .aq-hud-button:hover {
   border-color: var(--aq-border-strong);
-  box-shadow: 0 16px 36px rgba(4, 9, 7, 0.22), 0 0 0 1px rgba(157, 226, 234, 0.12);
+  box-shadow: 0 16px 36px rgba(3, 6, 13, 0.22), 0 0 0 1px rgba(157, 226, 234, 0.12);
 }
 
 .aq-hud-badge {
   border-color: rgba(216, 189, 120, 0.2);
   background:
-    linear-gradient(180deg, rgba(41, 67, 53, 0.76), rgba(23, 41, 33, 0.62)),
+    linear-gradient(180deg, rgba(33, 56, 92, 0.76), rgba(19, 34, 58, 0.62)),
     radial-gradient(circle at top, rgba(216, 189, 120, 0.12), transparent 60%);
 }
 
 .aq-button-primary {
-  border: 1px solid rgba(233, 211, 152, 0.5);
-  background: linear-gradient(135deg, rgba(236, 213, 150, 0.96), rgba(196, 165, 96, 0.92));
-  color: #241c08;
-  box-shadow: 0 10px 26px rgba(6, 12, 8, 0.24), 0 0 20px rgba(227, 199, 127, 0.18);
+  border: 1px solid rgba(168, 200, 240, 0.5);
+  background: linear-gradient(135deg, rgba(166, 200, 255, 0.96), rgba(94, 150, 232, 0.92));
+  color: #081226;
+  box-shadow: 0 10px 26px rgba(4, 9, 18, 0.24), 0 0 20px rgba(138, 184, 255, 0.2);
 }
 
 .aq-button-compact {
@@ -307,12 +307,12 @@ label {
 
 .aq-button-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 32px rgba(6, 12, 8, 0.3), 0 0 26px rgba(227, 199, 127, 0.28);
+  box-shadow: 0 14px 32px rgba(4, 9, 18, 0.3), 0 0 26px rgba(138, 184, 255, 0.3);
 }
 
 .aq-button-secondary {
   border: 1px solid var(--aq-border);
-  background: rgba(44, 74, 61, 0.42);
+  background: rgba(30, 51, 88, 0.42);
   color: var(--aq-text);
   backdrop-filter: var(--aq-blur);
 }
@@ -350,7 +350,7 @@ label {
   font-weight: 800;
   letter-spacing: 0.26em;
   text-transform: uppercase;
-  color: var(--aq-gold);
+  color: var(--aq-accent);
 }
 
 .aq-pill {
@@ -452,12 +452,12 @@ label {
   background: linear-gradient(135deg, rgba(157, 226, 234, 0.96), rgba(121, 185, 148, 0.9));
   padding: 0 1.45rem;
   color: #061522;
-  box-shadow: 0 18px 44px rgba(4, 9, 7, 0.24), 0 0 30px rgba(157, 226, 234, 0.16);
+  box-shadow: 0 18px 44px rgba(3, 6, 13, 0.24), 0 0 30px rgba(157, 226, 234, 0.16);
 }
 
 .aq-landing-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 22px 54px rgba(4, 9, 7, 0.28), 0 0 34px rgba(157, 226, 234, 0.22);
+  box-shadow: 0 22px 54px rgba(3, 6, 13, 0.28), 0 0 34px rgba(157, 226, 234, 0.22);
 }
 
 .aq-landing-secondary,
@@ -489,10 +489,10 @@ label {
   border: 1px solid rgba(174, 224, 232, 0.16);
   border-radius: 28px;
   background:
-    linear-gradient(180deg, rgba(18, 52, 75, 0.62), rgba(11, 22, 17, 0.52)),
+    linear-gradient(180deg, rgba(18, 52, 75, 0.62), rgba(9, 17, 32, 0.52)),
     radial-gradient(circle at 20% 0%, rgba(157, 226, 234, 0.12), transparent 42%);
   padding: clamp(1rem, 3vw, 1.55rem);
-  box-shadow: 0 24px 70px rgba(4, 9, 7, 0.24), inset 0 1px 0 rgba(234, 244, 246, 0.08);
+  box-shadow: 0 24px 70px rgba(3, 6, 13, 0.24), inset 0 1px 0 rgba(234, 244, 246, 0.08);
   backdrop-filter: var(--aq-blur);
 }
 
@@ -520,7 +520,7 @@ label {
 .aq-empty-state {
   border: 1px dashed rgba(142, 218, 230, 0.24);
   border-radius: var(--aq-radius-lg);
-  background: rgba(41, 67, 53, 0.28);
+  background: rgba(33, 56, 92, 0.28);
   padding: 3rem 1.5rem;
   text-align: center;
   font-size: 0.8rem;
@@ -549,7 +549,7 @@ label {
   border: 1px solid var(--aq-border);
   border-radius: var(--aq-radius-lg);
   background:
-    linear-gradient(180deg, rgba(41, 67, 53, 0.68), rgba(12, 35, 53, 0.54)),
+    linear-gradient(180deg, rgba(33, 56, 92, 0.68), rgba(12, 35, 53, 0.54)),
     radial-gradient(circle at top left, rgba(157, 226, 234, 0.1), transparent 42%);
   box-shadow: var(--aq-shadow-float), inset 0 1px 0 rgba(234, 244, 246, 0.1);
   backdrop-filter: var(--aq-blur);
@@ -559,9 +559,9 @@ label {
   border: 1px solid rgba(174, 224, 232, 0.24);
   border-radius: 24px;
   background:
-    linear-gradient(180deg, rgba(42, 70, 56, 0.62), rgba(12, 35, 53, 0.48)),
+    linear-gradient(180deg, rgba(34, 58, 94, 0.62), rgba(12, 35, 53, 0.48)),
     radial-gradient(circle at top, rgba(157, 226, 234, 0.08), transparent 58%);
-  box-shadow: 0 14px 32px rgba(4, 9, 7, 0.18);
+  box-shadow: 0 14px 32px rgba(3, 6, 13, 0.18);
   backdrop-filter: var(--aq-blur);
 }
 
@@ -632,7 +632,7 @@ label {
   left: 10%;
   height: 22rem;
   width: 22rem;
-  background: rgba(227, 199, 127, 0.13);
+  background: rgba(138, 184, 255, 0.13);
 }
 
 .aq-orb-indigo {
@@ -640,14 +640,14 @@ label {
   bottom: 3rem;
   height: 18rem;
   width: 18rem;
-  background: rgba(134, 227, 195, 0.1);
+  background: rgba(139, 124, 246, 0.11);
 }
 
 .aq-fantasy-glass {
   border: 1px solid var(--aq-border);
   border-radius: var(--aq-radius-lg);
   background:
-    linear-gradient(180deg, rgba(29, 51, 40, 0.58), rgba(11, 22, 17, 0.46)),
+    linear-gradient(180deg, rgba(25, 44, 72, 0.58), rgba(9, 17, 32, 0.46)),
     radial-gradient(circle at top left, rgba(142, 218, 230, 0.07), transparent 44%);
   box-shadow: var(--aq-shadow-soft);
   backdrop-filter: var(--aq-blur);
@@ -656,14 +656,14 @@ label {
 .aq-fantasy-card {
   border: 1px solid var(--aq-border);
   border-radius: var(--aq-radius-md);
-  background: rgba(23, 41, 33, 0.48);
-  box-shadow: 0 12px 30px rgba(5, 11, 8, 0.18);
+  background: rgba(19, 34, 58, 0.48);
+  box-shadow: 0 12px 30px rgba(4, 8, 16, 0.18);
   backdrop-filter: var(--aq-blur);
 }
 
 .aq-fantasy-card:hover {
   border-color: var(--aq-border-strong);
-  background: rgba(29, 51, 40, 0.58);
+  background: rgba(25, 44, 72, 0.58);
 }
 
 .aq-soft-gold {
@@ -727,7 +727,7 @@ label {
   border: 1px solid var(--aq-border) !important;
   border-radius: 22px !important;
   background:
-    linear-gradient(180deg, rgba(41, 67, 53, 0.68), rgba(8, 28, 44, 0.66)) !important;
+    linear-gradient(180deg, rgba(33, 56, 92, 0.68), rgba(8, 28, 44, 0.66)) !important;
   box-shadow: var(--aq-shadow-float) !important;
   padding: 0.6rem 0.75rem !important;
   backdrop-filter: var(--aq-blur);
@@ -837,7 +837,7 @@ label {
   border-color: var(--aq-border) !important;
   border-radius: 22px !important;
   background:
-    linear-gradient(180deg, rgba(41, 67, 53, 0.68), rgba(8, 28, 44, 0.64)) !important;
+    linear-gradient(180deg, rgba(33, 56, 92, 0.68), rgba(8, 28, 44, 0.64)) !important;
   box-shadow: var(--aq-shadow-float) !important;
   backdrop-filter: var(--aq-blur) !important;
 }
@@ -864,7 +864,7 @@ label {
 .aq-page .aq-vtt-surface input,
 .aq-page .aq-vtt-surface select {
   border-color: var(--aq-border) !important;
-  background: rgba(11, 22, 17, 0.38) !important;
+  background: rgba(9, 17, 32, 0.38) !important;
 }
 
 .aq-page .aq-kicker,
@@ -899,10 +899,10 @@ label {
   max-width: min(46vw, 360px);
   border: 1px solid var(--aq-border);
   border-radius: 18px;
-  background: rgba(21, 38, 30, 0.68);
+  background: rgba(17, 31, 54, 0.68);
   padding: 0.62rem 1.05rem;
   text-align: center;
-  box-shadow: 0 12px 28px rgba(5, 11, 8, 0.18);
+  box-shadow: 0 12px 28px rgba(4, 8, 16, 0.18);
   backdrop-filter: var(--aq-blur);
 }
 
@@ -914,9 +914,9 @@ label {
   justify-content: center;
   border: 1px solid var(--aq-border);
   border-radius: 16px;
-  background: rgba(21, 38, 30, 0.72);
+  background: rgba(17, 31, 54, 0.72);
   color: var(--aq-title);
-  box-shadow: 0 12px 28px rgba(5, 11, 8, 0.16);
+  box-shadow: 0 12px 28px rgba(4, 8, 16, 0.16);
   backdrop-filter: var(--aq-blur);
   transition:
     transform var(--aq-transition-fast),
@@ -953,9 +953,9 @@ label {
   overflow-x: auto;
   border: 1px solid var(--aq-border);
   border-radius: 18px;
-  background: rgba(21, 38, 30, 0.62);
+  background: rgba(17, 31, 54, 0.62);
   padding: 0.45rem;
-  box-shadow: 0 12px 28px rgba(5, 11, 8, 0.14);
+  box-shadow: 0 12px 28px rgba(4, 8, 16, 0.14);
   backdrop-filter: var(--aq-blur);
 }
 
@@ -1001,9 +1001,9 @@ label {
   gap: 0.95rem;
   border: 1px solid var(--aq-border);
   border-radius: 18px;
-  background: rgba(21, 38, 30, 0.58);
+  background: rgba(17, 31, 54, 0.58);
   padding: 0.5rem 0.72rem;
-  box-shadow: 0 12px 28px rgba(5, 11, 8, 0.13);
+  box-shadow: 0 12px 28px rgba(4, 8, 16, 0.13);
   backdrop-filter: var(--aq-blur);
 }
 
@@ -1057,10 +1057,10 @@ label {
   border: 1px solid rgba(174, 224, 232, 0.22);
   border-radius: 18px;
   background:
-    linear-gradient(180deg, rgba(21, 38, 30, 0.58), rgba(11, 22, 17, 0.42)),
+    linear-gradient(180deg, rgba(17, 31, 54, 0.58), rgba(9, 17, 32, 0.42)),
     radial-gradient(circle at top, rgba(157, 226, 234, 0.12), transparent 58%);
   padding: 0.48rem;
-  box-shadow: 0 18px 44px rgba(4, 9, 7, 0.22);
+  box-shadow: 0 18px 44px rgba(3, 6, 13, 0.22);
   backdrop-filter: blur(18px) saturate(118%);
 }
 
@@ -1123,7 +1123,7 @@ label {
   transform: translateX(-50%);
   border: 1px solid var(--aq-border);
   border-radius: 20px;
-  background: rgba(21, 38, 30, 0.64);
+  background: rgba(17, 31, 54, 0.64);
   padding: 0.55rem;
   box-shadow: var(--aq-shadow-float);
   backdrop-filter: var(--aq-blur);
@@ -1303,7 +1303,7 @@ label {
   border-radius: 13px;
   border: 1px solid rgba(157, 226, 234, 0.18);
   color: rgba(234, 244, 246, 0.62);
-  background: radial-gradient(circle at 50% 0%, rgba(157, 226, 234, 0.12), transparent 58%), rgba(11, 22, 17, 0.38);
+  background: radial-gradient(circle at 50% 0%, rgba(157, 226, 234, 0.12), transparent 58%), rgba(9, 17, 32, 0.38);
 }
 
 .aq-handout-thumb img {
@@ -1454,9 +1454,9 @@ label {
 .aq-handout-dock {
   border-color: rgba(174, 224, 232, 0.16) !important;
   background:
-    linear-gradient(180deg, rgba(27, 49, 39, 0.5), rgba(8, 26, 41, 0.46)) !important;
+    linear-gradient(180deg, rgba(23, 41, 68, 0.5), rgba(8, 26, 41, 0.46)) !important;
   box-shadow:
-    0 18px 42px rgba(4, 9, 7, 0.18),
+    0 18px 42px rgba(3, 6, 13, 0.18),
     inset 0 1px 0 rgba(234, 244, 246, 0.08) !important;
 }
 
@@ -1569,7 +1569,7 @@ label {
   min-width: 9.35rem;
   border-color: rgba(174, 224, 232, 0.14);
   border-radius: 17px;
-  background: rgba(11, 22, 17, 0.34);
+  background: rgba(9, 17, 32, 0.34);
   padding: 0.52rem;
 }
 
@@ -1681,7 +1681,7 @@ label {
     inset: -0.45rem -0.75rem;
     z-index: -1;
     border-radius: 999px;
-    background: radial-gradient(circle at 50% 50%, rgba(11, 22, 17, 0.34), transparent 72%);
+    background: radial-gradient(circle at 50% 50%, rgba(9, 17, 32, 0.34), transparent 72%);
     pointer-events: none;
   }
 
@@ -1711,7 +1711,7 @@ label {
   border-radius: 18px;
   background:
     radial-gradient(circle at top left, rgba(215, 180, 106, 0.12), transparent 52%),
-    linear-gradient(180deg, rgba(23, 41, 33, 0.42), rgba(11, 22, 17, 0.5));
+    linear-gradient(180deg, rgba(19, 34, 58, 0.42), rgba(9, 17, 32, 0.5));
   box-shadow: inset 0 1px 0 rgba(234, 244, 246, 0.05);
 }
 
@@ -1737,9 +1737,9 @@ label {
   background:
     radial-gradient(circle at 8% 18%, rgba(215, 180, 106, 0.14), transparent 32%),
     radial-gradient(circle at 84% 0%, rgba(142, 218, 230, 0.1), transparent 36%),
-    linear-gradient(180deg, rgba(23, 41, 33, 0.52), rgba(11, 22, 17, 0.62));
+    linear-gradient(180deg, rgba(19, 34, 58, 0.52), rgba(9, 17, 32, 0.62));
   box-shadow:
-    0 24px 70px rgba(4, 9, 7, 0.22),
+    0 24px 70px rgba(3, 6, 13, 0.22),
     inset 0 1px 0 rgba(234, 244, 246, 0.07);
 }
 
@@ -1757,7 +1757,7 @@ label {
   color: rgba(215, 180, 106, 0.88);
   background:
     radial-gradient(circle at 50% 30%, rgba(215, 180, 106, 0.1), transparent 56%),
-    rgba(11, 22, 17, 0.62);
+    rgba(9, 17, 32, 0.62);
 }
 
 .aq-monster-portrait img {
@@ -1771,7 +1771,7 @@ label {
   inset-inline: 0.8rem;
   bottom: 0.75rem;
   border-radius: 999px;
-  background: rgba(11, 22, 17, 0.72);
+  background: rgba(9, 17, 32, 0.72);
   padding: 0.45rem 0.6rem;
   text-align: center;
   font-size: 0.58rem;
@@ -1791,7 +1791,7 @@ label {
   border-radius: 28px;
   background:
     radial-gradient(circle at top, rgba(142, 218, 230, 0.14), transparent 34%),
-    linear-gradient(180deg, rgba(27, 49, 39, 0.78), rgba(11, 22, 17, 0.88));
+    linear-gradient(180deg, rgba(23, 41, 68, 0.78), rgba(9, 17, 32, 0.88));
   box-shadow:
     0 28px 80px rgba(0, 0, 0, 0.48),
     inset 0 1px 0 rgba(234, 244, 246, 0.08);
@@ -1805,7 +1805,7 @@ label {
   gap: 1rem;
   padding: 1rem;
   border-color: rgba(234, 244, 246, 0.08);
-  background: rgba(11, 22, 17, 0.42);
+  background: rgba(9, 17, 32, 0.42);
 }
 
 .aq-document-header {
@@ -1861,7 +1861,7 @@ label {
   padding: 1.25rem;
   background:
     radial-gradient(circle at 50% 100%, rgba(142, 218, 230, 0.12), transparent 42%),
-    rgba(4, 9, 7, 0.22);
+    rgba(3, 6, 13, 0.22);
 }
 
 .aq-document-image {
@@ -1967,7 +1967,7 @@ label {
   min-width: 8.55rem !important;
   padding: 0.48rem !important;
   background:
-    linear-gradient(180deg, rgba(23, 41, 33, 0.54), rgba(11, 22, 17, 0.54)) !important;
+    linear-gradient(180deg, rgba(19, 34, 58, 0.54), rgba(9, 17, 32, 0.54)) !important;
 }
 
 .aq-handout-dock {
@@ -1992,7 +1992,7 @@ label {
 .aq-handout-card {
   border-radius: 15px !important;
   background:
-    linear-gradient(180deg, rgba(23, 41, 33, 0.46), rgba(11, 22, 17, 0.46)) !important;
+    linear-gradient(180deg, rgba(19, 34, 58, 0.46), rgba(9, 17, 32, 0.46)) !important;
 }
 
 .aq-handout-thumb {
@@ -2026,7 +2026,7 @@ label {
   background:
     radial-gradient(circle at 16% 12%, rgba(142, 218, 230, 0.14), transparent 24rem),
     radial-gradient(circle at 82% 4%, rgba(111, 175, 138, 0.12), transparent 28rem),
-    linear-gradient(180deg, rgba(11, 22, 17, 0.96), rgba(8, 16, 12, 0.98));
+    linear-gradient(180deg, rgba(9, 17, 32, 0.96), rgba(7, 12, 24, 0.98));
 }
 
 .aq-session-hero,
@@ -2035,9 +2035,9 @@ label {
   border: 1px solid rgba(174, 224, 232, 0.18);
   border-radius: 24px;
   background:
-    linear-gradient(180deg, rgba(29, 51, 40, 0.72), rgba(10, 31, 49, 0.62)),
-    rgba(11, 22, 17, 0.72);
-  box-shadow: 0 18px 48px rgba(4, 10, 7, 0.24);
+    linear-gradient(180deg, rgba(25, 44, 72, 0.72), rgba(10, 31, 49, 0.62)),
+    rgba(9, 17, 32, 0.72);
+  box-shadow: 0 18px 48px rgba(3, 7, 14, 0.24);
   backdrop-filter: blur(18px);
 }
 
@@ -2057,7 +2057,7 @@ label {
   padding: 0.35rem;
   border: 1px solid rgba(174, 224, 232, 0.14);
   border-radius: 18px;
-  background: rgba(11, 22, 17, 0.42);
+  background: rgba(9, 17, 32, 0.42);
 }
 
 .aq-session-role button {
@@ -2204,7 +2204,7 @@ label {
   border-radius: 1.4rem;
   background:
     linear-gradient(145deg, rgba(234, 244, 246, 0.2), rgba(142, 218, 230, 0.12)),
-    rgba(11, 22, 17, 0.78);
+    rgba(9, 17, 32, 0.78);
   box-shadow: 0 0 44px rgba(142, 218, 230, 0.34), inset 0 0 28px rgba(255, 255, 255, 0.08);
   color: var(--aq-title);
   transform: rotate(45deg);
@@ -2229,7 +2229,7 @@ label {
   border-radius: 1.35rem;
   padding: 1.05rem;
   background:
-    linear-gradient(180deg, rgba(23, 41, 33, 0.78), rgba(11, 22, 17, 0.82));
+    linear-gradient(180deg, rgba(19, 34, 58, 0.78), rgba(9, 17, 32, 0.82));
   box-shadow: 0 24px 90px rgba(0, 0, 0, 0.48);
   text-align: center;
   backdrop-filter: blur(18px);
@@ -2436,7 +2436,7 @@ label {
   border-radius: 26px;
   background:
     radial-gradient(circle at 50% 24%, rgba(157, 226, 234, 0.18), transparent 58%),
-    linear-gradient(180deg, rgba(23, 41, 33, 0.92), rgba(8, 16, 12, 0.96));
+    linear-gradient(180deg, rgba(19, 34, 58, 0.92), rgba(7, 12, 24, 0.96));
   box-shadow:
     0 0 44px rgba(74, 217, 217, 0.25),
     0 24px 60px rgba(0, 0, 0, 0.55);
@@ -2483,7 +2483,7 @@ label {
   gap: 0.4rem;
   border: 1px solid rgba(174, 224, 232, 0.18);
   border-radius: 16px;
-  background: rgba(8, 16, 12, 0.85);
+  background: rgba(7, 12, 24, 0.85);
   padding: 0.6rem 1.1rem;
   text-align: center;
   backdrop-filter: blur(14px);
@@ -2596,7 +2596,7 @@ label {
   border-radius: 18px;
   background:
     radial-gradient(circle at 50% 0%, rgba(157, 226, 234, 0.14), transparent 70%),
-    rgba(8, 16, 12, 0.88);
+    rgba(7, 12, 24, 0.88);
   padding: 0.8rem 2rem;
   box-shadow:
     0 0 38px rgba(74, 217, 217, 0.18),
@@ -2642,9 +2642,9 @@ label {
   pointer-events: none;
   background:
     radial-gradient(ellipse at 50% 8%, rgba(234, 244, 246, 0.07), transparent 46%),
-    radial-gradient(ellipse at 50% 115%, rgba(4, 9, 6, 0.34), transparent 58%);
+    radial-gradient(ellipse at 50% 115%, rgba(3, 7, 13, 0.34), transparent 58%);
   box-shadow:
-    inset 0 0 110px rgba(4, 9, 6, 0.5),
+    inset 0 0 110px rgba(3, 7, 13, 0.5),
     inset 0 1px 0 rgba(234, 244, 246, 0.1);
 }
 
@@ -2701,7 +2701,7 @@ label {
   white-space: nowrap;
   border: 1px solid rgba(157, 226, 234, 0.3);
   border-radius: 999px;
-  background: rgba(8, 16, 12, 0.85);
+  background: rgba(7, 12, 24, 0.85);
   padding: 0.2rem 0.6rem;
   font-size: 0.58rem;
   font-weight: 900;
@@ -2722,7 +2722,7 @@ label {
 
 .aq-scene-intro {
   background:
-    radial-gradient(ellipse at center, transparent 30%, rgba(4, 9, 6, 0.55) 100%);
+    radial-gradient(ellipse at center, transparent 30%, rgba(3, 7, 13, 0.55) 100%);
   animation: aq-scene-veil 2.3s ease both;
 }
 
@@ -2733,7 +2733,7 @@ label {
   padding: 1rem 2.6rem;
   border: 1px solid rgba(174, 224, 232, 0.24);
   border-radius: 20px;
-  background: rgba(8, 16, 12, 0.82);
+  background: rgba(7, 12, 24, 0.82);
   box-shadow:
     0 0 48px rgba(74, 217, 217, 0.16),
     0 22px 60px rgba(0, 0, 0, 0.5);
@@ -2782,7 +2782,7 @@ label {
   max-width: min(26rem, calc(100vw - 2rem));
   border: 1px solid rgba(174, 224, 232, 0.26);
   border-radius: 20px;
-  background: rgba(8, 16, 12, 0.92);
+  background: rgba(7, 12, 24, 0.92);
   padding: 0.85rem 1.25rem;
   box-shadow:
     0 0 36px rgba(74, 217, 217, 0.16),
@@ -2830,7 +2830,7 @@ label {
   text-transform: uppercase;
 }
 
-/* ── Ornamentos estilo Zelda: colchetes dourados nos cantos dos paineis ── */
+/* ── Ornamentos de grimorio: colchetes de aco lunar nos cantos ── */
 .aq-panel,
 .aq-session-hero,
 .aq-session-create,
@@ -2851,14 +2851,14 @@ label {
   inset: 7px;
   pointer-events: none;
   background:
-    linear-gradient(rgba(227, 199, 127, 0.55), rgba(227, 199, 127, 0.55)) left 0 top 0 / 14px 1.5px,
-    linear-gradient(rgba(227, 199, 127, 0.55), rgba(227, 199, 127, 0.55)) left 0 top 0 / 1.5px 14px,
-    linear-gradient(rgba(227, 199, 127, 0.55), rgba(227, 199, 127, 0.55)) right 0 top 0 / 14px 1.5px,
-    linear-gradient(rgba(227, 199, 127, 0.55), rgba(227, 199, 127, 0.55)) right 0 top 0 / 1.5px 14px,
-    linear-gradient(rgba(227, 199, 127, 0.55), rgba(227, 199, 127, 0.55)) left 0 bottom 0 / 14px 1.5px,
-    linear-gradient(rgba(227, 199, 127, 0.55), rgba(227, 199, 127, 0.55)) left 0 bottom 0 / 1.5px 14px,
-    linear-gradient(rgba(227, 199, 127, 0.55), rgba(227, 199, 127, 0.55)) right 0 bottom 0 / 14px 1.5px,
-    linear-gradient(rgba(227, 199, 127, 0.55), rgba(227, 199, 127, 0.55)) right 0 bottom 0 / 1.5px 14px;
+    linear-gradient(rgba(168, 200, 240, 0.5), rgba(168, 200, 240, 0.5)) left 0 top 0 / 14px 1.5px,
+    linear-gradient(rgba(168, 200, 240, 0.5), rgba(168, 200, 240, 0.5)) left 0 top 0 / 1.5px 14px,
+    linear-gradient(rgba(168, 200, 240, 0.5), rgba(168, 200, 240, 0.5)) right 0 top 0 / 14px 1.5px,
+    linear-gradient(rgba(168, 200, 240, 0.5), rgba(168, 200, 240, 0.5)) right 0 top 0 / 1.5px 14px,
+    linear-gradient(rgba(168, 200, 240, 0.5), rgba(168, 200, 240, 0.5)) left 0 bottom 0 / 14px 1.5px,
+    linear-gradient(rgba(168, 200, 240, 0.5), rgba(168, 200, 240, 0.5)) left 0 bottom 0 / 1.5px 14px,
+    linear-gradient(rgba(168, 200, 240, 0.5), rgba(168, 200, 240, 0.5)) right 0 bottom 0 / 14px 1.5px,
+    linear-gradient(rgba(168, 200, 240, 0.5), rgba(168, 200, 240, 0.5)) right 0 bottom 0 / 1.5px 14px;
   background-repeat: no-repeat;
   opacity: 0.8;
 }
