@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Plus, RotateCcw, X } from "lucide-react";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
@@ -578,12 +578,10 @@ export default function PixiVTTCanvas({
   };
 
   useEffect(() => {
-    const PIXI = pixiRef.current;
     const world = worldRef.current;
     const grid = gridRef.current;
-    const tokenLayer = tokenLayerRef.current;
     const fogLayer = fogLayerRef.current;
-    if (!PIXI || !world || !grid || !tokenLayer) return;
+    if (!world || !grid) return;
 
     world.position.set(-camera.x * camera.zoom, -camera.y * camera.zoom);
     world.scale.set(camera.zoom);
@@ -618,8 +616,14 @@ export default function PixiVTTCanvas({
         });
       }
     }
+  }, [camera, fogMap, scenePreferences.gridOpacity, scenePreferences.gridSize, scenePreferences.showGrid, size.height, size.width]);
 
-    // ── tokens ────────────────────────────────────────────────────────────
+  // ── tokens (separate effect: not rebuilt on every camera/pan frame) ─────
+  useEffect(() => {
+    const PIXI = pixiRef.current;
+    const tokenLayer = tokenLayerRef.current;
+    if (!PIXI || !tokenLayer) return;
+
     tokenLayer.removeChildren();
     tokens.forEach((token) => {
       const ficha = token.ficha_id ? fichasMap[token.ficha_id] : null;
@@ -640,6 +644,10 @@ export default function PixiVTTCanvas({
       const imageUrl = tokenVisual(token, ficha);
       const isSelected = selectedTokenId === token.id;
       const ring = new PIXI.Graphics();
+      if (isSelected) {
+        ring.circle(0, 0, tokenPx * 0.52).stroke({ color: 0x4ad9d9, alpha: 0.34, width: 7 });
+        ring.circle(0, 0, tokenPx * 0.6).stroke({ color: 0x4ad9d9, alpha: 0.12, width: 12 });
+      }
       ring.circle(0, 0, tokenPx * 0.45).fill({ color: isSelected ? 0x4ad9d9 : 0x050a10, alpha: imageUrl ? (isSelected ? 0.2 : 0.08) : isSelected ? 0.42 : 0.78 });
       ring.circle(0, 0, tokenPx * 0.41).stroke({ color: token.visible_to_players === false ? 0xf59e0b : 0x4ad9d9, alpha: isSelected ? 1 : 0.55, width: 3 });
       wrapper.addChild(ring);
@@ -653,22 +661,30 @@ export default function PixiVTTCanvas({
         wrapper.addChild(label);
       }
 
-      // ── name label ────────────────────────────────────────────────────
-      const name = new PIXI.Text({ text: tokenName(token, ficha), style: { fill: 0xf0ebd8, fontSize: Math.max(10, tokenPx * 0.13), fontWeight: "900", align: "center" } });
-      name.anchor.set(0.5, 0);
-      name.y = tokenPx * 0.46;
-      wrapper.addChild(name);
-
       // ── HP bar ────────────────────────────────────────────────────────
       const vida = ficha?.dados?.status?.vida;
       const hpSource = typeof token.hp === "number" && typeof token.max_hp === "number" ? { atual: token.hp, max: token.max_hp } : vida;
       if (hpSource?.max) {
         const hp = clamp(hpSource.atual / hpSource.max, 0, 1);
         const bar = new PIXI.Graphics();
-        bar.roundRect(-tokenPx * 0.38, tokenPx * 0.64, tokenPx * 0.76, 5, 3).fill({ color: 0xffffff, alpha: 0.14 });
-        bar.roundRect(-tokenPx * 0.38, tokenPx * 0.64, tokenPx * 0.76 * hp, 5, 3).fill({ color: hp > 0.45 ? 0x22c55e : hp > 0.2 ? 0xf59e0b : 0xef4444, alpha: 1 });
+        bar.roundRect(-tokenPx * 0.38 - 1, tokenPx * 0.55 - 1, tokenPx * 0.76 + 2, 7, 4).fill({ color: 0x050a10, alpha: 0.66 });
+        bar.roundRect(-tokenPx * 0.38, tokenPx * 0.55, tokenPx * 0.76, 5, 3).fill({ color: 0xffffff, alpha: 0.12 });
+        bar.roundRect(-tokenPx * 0.38, tokenPx * 0.55, tokenPx * 0.76 * hp, 5, 3).fill({ color: hp > 0.45 ? 0x22c55e : hp > 0.2 ? 0xf59e0b : 0xef4444, alpha: 1 });
         wrapper.addChild(bar);
       }
+
+      // ── name plate ────────────────────────────────────────────────────
+      const name = new PIXI.Text({ text: tokenName(token, ficha), style: { fill: 0xf0ebd8, fontSize: Math.max(10, tokenPx * 0.125), fontWeight: "900", align: "center" } });
+      name.anchor.set(0.5, 0);
+      name.y = tokenPx * 0.66;
+      const plateWidth = name.width + 14;
+      const plateHeight = name.height + 6;
+      const plate = new PIXI.Graphics();
+      plate
+        .roundRect(-plateWidth / 2, name.y - 3, plateWidth, plateHeight, plateHeight / 2)
+        .fill({ color: 0x050a10, alpha: 0.74 })
+        .stroke({ color: isSelected ? 0x4ad9d9 : 0xffffff, alpha: isSelected ? 0.45 : 0.1, width: 1 });
+      wrapper.addChild(plate, name);
 
       // ── condition badge dots ──────────────────────────────────────────
       const conditions = tokenConditions(token)
@@ -690,7 +706,7 @@ export default function PixiVTTCanvas({
       tokenLayer.addChild(wrapper);
     });
     tokenLayer.sortChildren();
-  }, [camera, fichasMap, fogMap, scenePreferences.gridOpacity, scenePreferences.gridSize, scenePreferences.showGrid, scenePreferences.toolMode, selectedTokenId, size.height, size.width, tokens]);
+  }, [fichasMap, scenePreferences.toolMode, selectedTokenId, size.width, tokens]);
 
   // ── measure line (separate Pixi layer) ─────────────────────────────────
   useEffect(() => {
@@ -755,6 +771,12 @@ export default function PixiVTTCanvas({
         zoomAt({ x: event.clientX, y: event.clientY }, camera.zoom * (event.deltaY > 0 ? 0.9 : 1.1));
       }}
     >
+      {!mapaUrl || !domMapStyle ? (
+        <div className="aq-board-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">
+          <div className="aq-board-aura" />
+          <div className="aq-board-aura aq-board-aura-2" />
+        </div>
+      ) : null}
       {mapaUrl && domMapStyle ? <img src={mapaUrl} alt="" aria-hidden="true" className="pointer-events-none max-w-none object-fill opacity-95" style={domMapStyle} /> : null}
       {tokenImageOverlays.map((tokenImage) => (
         <img
@@ -792,30 +814,35 @@ export default function PixiVTTCanvas({
         </div>
       )}
 
-      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(circle_at_50%_20%,rgba(74,217,217,0.08),transparent_38%),linear-gradient(to_bottom,rgba(0,0,0,0.02),rgba(0,0,0,0.22))]" />
-      <div className="fixed left-1/2 top-[92px] z-40 flex w-[min(calc(100vw-1rem),560px)] -translate-x-1/2 items-center justify-between gap-2 rounded-[26px] border border-[#4ad9d9]/20 bg-[#050a10]/88 px-3 py-2 shadow-2xl backdrop-blur-xl md:top-4">
-        <div className="flex gap-2">
-          <button className="rounded-full border border-white/10 bg-white/5 p-3 text-white" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, camera.zoom * 1.12)}>
-            <Plus size={18} />
-          </button>
-          <button className="rounded-full border border-white/10 bg-white/5 p-3 text-white" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, camera.zoom * 0.88)}>
-            <Minus size={18} />
-          </button>
-          <button className="rounded-full border border-white/10 bg-white/5 p-3 text-white" onClick={() => setCamera(DEFAULT_CAMERA)}>
-            <RotateCcw size={18} />
-          </button>
-        </div>
-        <div className="text-right">
-          <div className="text-xs font-black uppercase tracking-[0.2em] text-white">Zoom {Math.round(camera.zoom * 100)}%</div>
-          <div className="mt-1 text-[9px] uppercase tracking-[0.16em] text-slate-400">{statusText}</div>
+      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(circle_at_50%_18%,rgba(74,217,217,0.07),transparent_42%),radial-gradient(ellipse_at_center,transparent_52%,rgba(2,8,14,0.5)_100%),linear-gradient(to_bottom,rgba(0,0,0,0.04),rgba(0,0,0,0.26))]" />
+      <div className="fixed left-1/2 top-[126px] z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#4ad9d9]/16 bg-[#050a10]/82 px-2 py-1.5 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:left-auto md:right-4 md:top-[4.6rem] md:translate-x-0">
+        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, camera.zoom * 1.12)} aria-label="Aproximar">
+          <Plus size={15} />
+        </button>
+        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, camera.zoom * 0.88)} aria-label="Afastar">
+          <Minus size={15} />
+        </button>
+        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => setCamera(DEFAULT_CAMERA)} aria-label="Resetar câmera">
+          <RotateCcw size={15} />
+        </button>
+        <div className="px-2 text-right">
+          <div className="font-mono text-[11px] font-black tracking-[0.12em] text-white">{Math.round(camera.zoom * 100)}%</div>
+          <div className="text-[8px] uppercase tracking-[0.16em] text-slate-400">{statusText}</div>
         </div>
       </div>
       {mapaUrl && !domMapStyle && !canvasError ? (
-        <div className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-cyan-400/20 bg-[#050a10]/80 px-5 py-4 text-center text-xs font-black uppercase tracking-[0.24em] text-cyan-200">
+        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-cyan-400/20 bg-[#050a10]/85 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.22em] text-cyan-200 backdrop-blur-md">
           Carregando mapa...
         </div>
       ) : null}
-      {canvasError ? <div className="fixed left-1/2 top-1/2 z-50 max-w-[84vw] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-red-500/30 bg-red-950/80 px-5 py-4 text-center text-sm text-red-100">{canvasError}</div> : null}
+      {canvasError ? (
+        <div className="fixed bottom-24 left-1/2 z-50 flex max-w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-3 rounded-2xl border border-red-500/25 bg-[#1a0a0d]/92 px-4 py-3 text-left text-xs leading-relaxed text-red-100 shadow-[0_14px_40px_rgba(0,0,0,0.5)] backdrop-blur-md">
+          <span className="min-w-0">{canvasError}</span>
+          <button onClick={() => setCanvasError("")} className="shrink-0 rounded-lg border border-red-400/25 p-1.5 text-red-200 transition hover:bg-red-500/15" aria-label="Dispensar aviso">
+            <X size={13} />
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

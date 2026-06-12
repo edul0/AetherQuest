@@ -8,6 +8,7 @@ import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2,
 import { supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
 import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
+import type { DiceFxPayload } from "@/src/components/vtt/Chat";
 import { DEFAULT_SCENE_VIEW_PREFERENCES, normalizeScenePreferences } from "@/src/lib/vttScenePreferences";
 import { PRESETS } from "@/src/lib/constants";
 import { useHandoutsSync } from "@/src/hooks/useHandoutsSync";
@@ -94,6 +95,29 @@ function CombatCinematicOverlay({ event }: { event: CinematicCombatPayload | nul
               {event.hit && event.afterHp !== undefined ? <span className="ml-2 text-[10px] uppercase tracking-widest">HP {event.afterHp}</span> : null}
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DiceCinematicOverlay({ event }: { event: DiceFxPayload | null }) {
+  if (!event) return null;
+  const isCrit = event.natural === 20;
+  const isFumble = event.natural === 1;
+  const tone = isCrit ? "crit" : isFumble ? "fumble" : "normal";
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[82] flex items-center justify-center px-4">
+      <div className="aq-dice-cinematic" data-tone={tone}>
+        <div className="aq-dice-flash" data-tone={tone} />
+        <div className="aq-dice-result" data-tone={tone}>
+          <span>{event.total}</span>
+        </div>
+        <div className="aq-dice-card">
+          <div className="aq-kicker">{event.author} rolou {event.formula}</div>
+          {isCrit ? <div className="aq-dice-verdict aq-dice-verdict-crit">Sucesso Crítico</div> : null}
+          {isFumble ? <div className="aq-dice-verdict aq-dice-verdict-fumble">Desastre</div> : null}
         </div>
       </div>
     </div>
@@ -267,6 +291,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [selectedHandout, setSelectedHandout] = useState<Handout | null>(null);
   const [handoutShelfOpen, setHandoutShelfOpen] = useState(false);
   const [combatFx, setCombatFx] = useState<CinematicCombatPayload | null>(null);
+  const [diceFx, setDiceFx] = useState<DiceFxPayload | null>(null);
   const [initiativeOpen, setInitiativeOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -304,6 +329,13 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     }, 3600);
   }, []);
 
+  const playDiceFx = useCallback((event: DiceFxPayload) => {
+    setDiceFx(event);
+    window.setTimeout(() => {
+      setDiceFx((current) => (current?.id === event.id ? null : current));
+    }, 3000);
+  }, []);
+
   useEffect(() => {
     if (!salaAtiva?.id || !activeMesa) {
       combatChannelRef.current = null;
@@ -315,6 +347,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       .on("broadcast", { event: "cinematic_attack" }, ({ payload }) => {
         playCombatFx(payload as CinematicCombatPayload);
       })
+      .on("broadcast", { event: "cinematic_roll" }, ({ payload }) => {
+        playDiceFx(payload as DiceFxPayload);
+      })
       .subscribe();
 
     combatChannelRef.current = channel;
@@ -323,7 +358,19 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       combatChannelRef.current = null;
       supabase.removeChannel(channel);
     };
-  }, [activeMesa, playCombatFx, salaAtiva?.id]);
+  }, [activeMesa, playCombatFx, playDiceFx, salaAtiva?.id]);
+
+  const publishDiceFx = useCallback(
+    (event: DiceFxPayload) => {
+      playDiceFx(event);
+      void combatChannelRef.current?.send({
+        type: "broadcast",
+        event: "cinematic_roll",
+        payload: event,
+      });
+    },
+    [playDiceFx],
+  );
 
   const publishCombatFx = useCallback(
     (event: CinematicCombatPayload) => {
@@ -785,8 +832,11 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const criarCena = async () => {
     if (!salaAtiva?.id) return;
     const activeSala = await claimSalaIfNeeded(salaAtiva);
+    const usados = new Set(cenas.map((cena) => cena.nome));
+    let numero = cenas.length + 1;
+    while (usados.has(`Setor ${numero}`)) numero += 1;
     const { data, error } = await runFresh<Cena>(() =>
-      supabase.from("cenas").insert([{ sala_id: activeSala?.id ?? salaAtiva.id, nome: `Setor ${cenas.length + 1}`, ...scenePatch(DEFAULT_SCENE_VIEW_PREFERENCES) }]).select().single(),
+      supabase.from("cenas").insert([{ sala_id: activeSala?.id ?? salaAtiva.id, nome: `Setor ${numero}`, ...scenePatch(DEFAULT_SCENE_VIEW_PREFERENCES) }]).select().single(),
     );
     if (error || !data) {
       alert(`Falha ao criar cena: ${error?.message ?? "erro desconhecido"}`);
@@ -987,7 +1037,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
           <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} />
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
-          <Chat salaId={salaAtiva.id} authorName={chatAuthor} />
+          <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} />
           {initiativeOpen ? (
             <InitiativeTracker
               tokens={tokens}
@@ -999,6 +1049,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             />
           ) : null}
           <CombatCinematicOverlay event={combatFx} />
+          <DiceCinematicOverlay event={diceFx} />
         </>
       ) : null}
 

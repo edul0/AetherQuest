@@ -82,7 +82,7 @@ export default function InitiativeTracker({
 
   if (sorted.length === 0) {
     return (
-      <div className="fixed right-3 top-20 z-50 w-[280px] rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(10,15,24,0.96)] p-5 shadow-2xl backdrop-blur-md md:right-4">
+      <div className="fixed right-3 top-[176px] z-50 w-[280px] rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(10,15,24,0.96)] p-5 shadow-2xl backdrop-blur-md md:right-4 md:top-[7.6rem]">
         <div className="flex items-center justify-between">
           <div>
             <div className="aq-kicker">Iniciativa</div>
@@ -98,7 +98,7 @@ export default function InitiativeTracker({
   }
 
   return (
-    <div className="aq-scrollbar fixed right-3 top-20 z-50 max-h-[70vh] w-[290px] overflow-y-auto rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(10,15,24,0.96)] shadow-2xl backdrop-blur-md md:right-4">
+    <div className="aq-scrollbar fixed right-3 top-[176px] z-50 max-h-[62vh] w-[290px] overflow-y-auto rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(10,15,24,0.96)] shadow-2xl backdrop-blur-md md:right-4 md:top-[7.6rem]">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-3xl border-b border-[var(--aq-border)] bg-[rgba(10,15,24,0.98)] px-4 py-3">
         <div>
           <div className="aq-kicker">Iniciativa</div>

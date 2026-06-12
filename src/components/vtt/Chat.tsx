@@ -29,6 +29,8 @@ export function rollDiceFormula(input: string) {
 
   let total = 0;
   const details: string[] = [];
+  let d20Count = 0;
+  let d20Roll: number | null = null;
 
   for (const token of tokens) {
     const sign = token.startsWith("-") ? -1 : 1;
@@ -44,6 +46,10 @@ export function rollDiceFormula(input: string) {
       }
 
       const rolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1);
+      if (sides === 20) {
+        d20Count += count;
+        d20Roll = rolls[0];
+      }
       const subtotal = rolls.reduce((sum, value) => sum + value, 0) * sign;
       total += subtotal;
       details.push(`${sign < 0 ? "-" : "+"}${count}d${sides} [${rolls.join(", ")}]`);
@@ -60,8 +66,17 @@ export function rollDiceFormula(input: string) {
   }
 
   const summary = details.join(" ").replace(/^\+/, "");
-  return { total, summary };
+  // natural so vale quando a formula tem exatamente um d20 (criticos/desastres)
+  return { total, summary, natural: d20Count === 1 ? d20Roll : null };
 }
+
+export type DiceFxPayload = {
+  id: string;
+  author: string;
+  formula: string;
+  total: number;
+  natural: number | null;
+};
 
 type ChatMessage = {
   id?: string | number;
@@ -74,9 +89,10 @@ type ChatMessage = {
 type ChatProps = {
   salaId: string;
   authorName?: string;
+  onCinematicRoll?: (payload: DiceFxPayload) => void;
 };
 
-export default function Chat({ salaId, authorName }: ChatProps) {
+export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [manualMessage, setManualMessage] = useState("");
   const [diceFormula, setDiceFormula] = useState("1d20");
@@ -148,6 +164,13 @@ export default function Chat({ salaId, authorName }: ChatProps) {
       return;
     }
 
+    onCinematicRoll?.({
+      id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      author: authorName?.trim() || "Aventureiro",
+      formula: dice.trim(),
+      total: result.total,
+      natural: result.natural,
+    });
     await publishMessage(`Rolou ${dice}: ${result.total} (${result.summary})`, "roll");
   };
 

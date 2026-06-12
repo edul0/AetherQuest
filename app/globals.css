@@ -2363,3 +2363,165 @@ label {
     width: min(15.8rem, calc(100vw - 1.5rem)) !important;
   }
 }
+
+/* ── Cinematic tabletop pass ─────────────────────────────────────────── */
+
+/* Atmosfera do tabuleiro sem mapa: aurora etérea em movimento lento */
+.aq-board-atmosphere {
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 120%, rgba(18, 54, 80, 0.55), transparent 64%),
+    radial-gradient(ellipse at 50% -20%, rgba(74, 217, 217, 0.07), transparent 52%);
+}
+
+.aq-board-aura {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  height: 46rem;
+  width: 46rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(74, 217, 217, 0.085), transparent 62%);
+  filter: blur(40px);
+  transform: translate(-50%, -50%);
+  animation: aq-aura-drift 26s ease-in-out infinite;
+}
+
+.aq-board-aura-2 {
+  height: 34rem;
+  width: 34rem;
+  background: radial-gradient(circle, rgba(121, 185, 148, 0.06), transparent 60%);
+  animation-duration: 34s;
+  animation-direction: reverse;
+}
+
+@keyframes aq-aura-drift {
+  0%, 100% { transform: translate(-58%, -46%) scale(1); opacity: 0.85; }
+  50% { transform: translate(-42%, -54%) scale(1.14); opacity: 1; }
+}
+
+/* Rolagem cinematográfica (momento Cellbit: crítico/desastre na tela de todos) */
+.aq-dice-cinematic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 0.9rem;
+  animation: aq-combat-enter 3000ms ease both;
+}
+
+.aq-dice-flash {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.aq-dice-flash[data-tone="crit"] {
+  background: radial-gradient(circle at 50% 46%, rgba(216, 189, 120, 0.3), transparent 56%);
+  animation: aq-combat-flash 3000ms ease both;
+}
+
+.aq-dice-flash[data-tone="fumble"] {
+  background: radial-gradient(circle at 50% 46%, rgba(212, 106, 106, 0.3), transparent 56%);
+  animation: aq-combat-flash 3000ms ease both;
+}
+
+.aq-dice-result {
+  display: grid;
+  place-items: center;
+  height: 7.5rem;
+  width: 7.5rem;
+  border: 2px solid rgba(157, 226, 234, 0.45);
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(157, 226, 234, 0.18), transparent 58%),
+    linear-gradient(180deg, rgba(16, 44, 63, 0.92), rgba(5, 14, 23, 0.96));
+  box-shadow:
+    0 0 44px rgba(74, 217, 217, 0.25),
+    0 24px 60px rgba(0, 0, 0, 0.55);
+  transform: rotate(45deg);
+  animation: aq-die-spin 1100ms cubic-bezier(0.18, 0.9, 0.26, 1.12) both;
+}
+
+.aq-dice-result span {
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 2.9rem;
+  font-weight: 900;
+  color: #eaf4f6;
+  text-shadow: 0 0 22px rgba(74, 217, 217, 0.5);
+  transform: rotate(-45deg);
+}
+
+.aq-dice-result[data-tone="crit"] {
+  border-color: rgba(216, 189, 120, 0.7);
+  box-shadow:
+    0 0 56px rgba(216, 189, 120, 0.4),
+    0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.aq-dice-result[data-tone="crit"] span {
+  color: #f1d994;
+  text-shadow: 0 0 26px rgba(216, 189, 120, 0.65);
+}
+
+.aq-dice-result[data-tone="fumble"] {
+  border-color: rgba(212, 106, 106, 0.7);
+  box-shadow:
+    0 0 56px rgba(212, 106, 106, 0.38),
+    0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.aq-dice-result[data-tone="fumble"] span {
+  color: #f3a0a0;
+  text-shadow: 0 0 26px rgba(212, 106, 106, 0.6);
+}
+
+.aq-dice-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(174, 224, 232, 0.18);
+  border-radius: 16px;
+  background: rgba(5, 14, 23, 0.85);
+  padding: 0.6rem 1.1rem;
+  text-align: center;
+  backdrop-filter: blur(14px);
+}
+
+.aq-dice-verdict {
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.aq-dice-verdict-crit {
+  color: #f1d994;
+  text-shadow: 0 0 18px rgba(216, 189, 120, 0.55);
+}
+
+.aq-dice-verdict-fumble {
+  color: #f3a0a0;
+  text-shadow: 0 0 18px rgba(212, 106, 106, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aq-dice-cinematic,
+  .aq-dice-flash,
+  .aq-dice-result,
+  .aq-board-aura {
+    animation-duration: 1ms !important;
+  }
+}
+
+/* Roster estilo "bancada de jogadores": faixa central no rodapé (desktop) */
+@media (min-width: 1024px) {
+  .aq-roster-dock {
+    left: 50% !important;
+    bottom: 1.1rem !important;
+    transform: translateX(-50%) !important;
+    max-width: min(46rem, calc(100vw - 30rem)) !important;
+  }
+}
