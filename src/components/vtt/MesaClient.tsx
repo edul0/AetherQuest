@@ -4,13 +4,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Cinzel, Inter } from "next/font/google";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Menu, Pencil, Plus, ScrollText, Skull, Sparkles, Trash2, Users, X } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, X } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
 import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
 import { DEFAULT_SCENE_VIEW_PREFERENCES, normalizeScenePreferences } from "@/src/lib/vttScenePreferences";
 import { PRESETS } from "@/src/lib/constants";
 import { useHandoutsSync } from "@/src/hooks/useHandoutsSync";
+import { useWakeLock } from "@/src/hooks/useWakeLock";
 import { PageLayout, PageShell, Card, CardHeader, CardContent, Button, Input, Badge, Alert, Select, H1, H2, Body, Caption, StatCard, StatGrid, Separator, FormGroup } from "@/src/components/ui";
 import type { SelectOption } from "@/src/components/ui/Select";
 
@@ -20,6 +21,7 @@ const VTTControls = dynamic(() => import("@/src/components/vtt/VTTControls"), { 
 const TokenPanel = dynamic(() => import("@/src/components/vtt/Tokenpanel"), { ssr: false });
 const Chat = dynamic(() => import("@/src/components/vtt/Chat"), { ssr: false });
 const HandoutViewer = dynamic(() => import("@/src/components/vtt/HandoutViewer"), { ssr: false });
+const InitiativeTracker = dynamic(() => import("@/src/components/vtt/Initiativetracker"), { ssr: false });
 
 const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
@@ -265,11 +267,28 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [selectedHandout, setSelectedHandout] = useState<Handout | null>(null);
   const [handoutShelfOpen, setHandoutShelfOpen] = useState(false);
   const [combatFx, setCombatFx] = useState<CinematicCombatPayload | null>(null);
+  const [initiativeOpen, setInitiativeOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPersistedRef = useRef("");
   const combatChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const handouts = useHandoutsSync(salaAtiva?.id, cenaAtiva?.id);
   const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
+  useWakeLock(activeMesa);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void document.documentElement.requestFullscreen().catch(() => undefined);
+    }
+  }, []);
   const openHandoutById = useCallback(
     (handoutId: string) => {
       const found = handouts.find((entry) => entry.id === handoutId);
@@ -319,6 +338,10 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   );
 
   const fichaSelecionada = selectedToken?.ficha_id ? fichasMap[selectedToken.ficha_id] ?? null : null;
+  const chatAuthor = useMemo(() => {
+    if (role === "mestre") return "Mestre";
+    return fichas.find((entry) => entry.id === fichaEscolhidaId)?.nome_personagem;
+  }, [fichaEscolhidaId, fichas, role]);
   const fichaHref = (fichaId: string) => `/fichas/${fichaId}${salaAtiva?.id ? `?mesa=${encodeURIComponent(salaAtiva.id)}` : ""}`;
   const mesasDisponiveis = useMemo(() => salas.filter((sala) => sala.status !== "arquivada"), [salas]);
   const mesasNaoAtivas = useMemo(() => mesasDisponiveis.filter((sala) => sala.id !== salaAtiva?.id), [mesasDisponiveis, salaAtiva?.id]);
@@ -964,7 +987,17 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
           <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} />
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
-          <Chat salaId={salaAtiva.id} />
+          <Chat salaId={salaAtiva.id} authorName={chatAuthor} />
+          {initiativeOpen ? (
+            <InitiativeTracker
+              tokens={tokens}
+              fichasMap={fichasMap}
+              salaId={salaAtiva.id}
+              onSelectToken={setSelectedToken}
+              selectedTokenId={selectedToken?.id ?? null}
+              onClose={() => setInitiativeOpen(false)}
+            />
+          ) : null}
           <CombatCinematicOverlay event={combatFx} />
         </>
       ) : null}
@@ -975,6 +1008,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           <div className="aq-hud-brand">
             <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{role === "mestre" ? "Dominio do Mestre" : "Mesa do Jogador"}</div>
           </div>
+          <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button>
+          <button onClick={toggleFullscreen} className="aq-hud-icon" aria-label={isFullscreen ? "Sair de tela cheia" : "Tela cheia"} title={isFullscreen ? "Sair de tela cheia" : "Tela cheia"}>{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-menu">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Menu"}</button>
         </div>
       ) : null}

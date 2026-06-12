@@ -184,7 +184,7 @@ export interface FichaVTTSnapshot {
   };
 }
 
-export type VTTToolMode = "select" | "pan" | "measure" | "map";
+export type VTTToolMode = "select" | "pan" | "measure" | "map" | "fog";
 
 export interface SceneViewPreferences {
   gridSize: number;

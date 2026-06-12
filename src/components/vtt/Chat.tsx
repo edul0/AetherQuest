@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dice5, MessageSquareText, Send, X } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 
@@ -16,7 +16,7 @@ function formatTimestamp(value?: string) {
   }
 }
 
-function rollDiceFormula(input: string) {
+export function rollDiceFormula(input: string) {
   const normalized = input.replace(/\s+/g, "").toLowerCase();
   if (!normalized) {
     return null;
@@ -39,7 +39,7 @@ function rollDiceFormula(input: string) {
       const count = Number(countRaw || 1);
       const sides = Number(sidesRaw || 0);
 
-      if (!count || !sides) {
+      if (!count || !sides || count > 100 || sides > 1000) {
         return null;
       }
 
@@ -63,17 +63,33 @@ function rollDiceFormula(input: string) {
   return { total, summary };
 }
 
-export default function Chat({ salaId }: { salaId: string }) {
-  const [messages, setMessages] = useState<any[]>([]);
+type ChatMessage = {
+  id?: string | number;
+  content: string;
+  author_name?: string | null;
+  type?: string | null;
+  created_at?: string;
+};
+
+type ChatProps = {
+  salaId: string;
+  authorName?: string;
+};
+
+export default function Chat({ salaId, authorName }: ChatProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [manualMessage, setManualMessage] = useState("");
   const [diceFormula, setDiceFormula] = useState("1d20");
   const [sending, setSending] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [unseenCount, setUnseenCount] = useState(0);
+  const panelOpenRef = useRef(panelOpen);
+  panelOpenRef.current = panelOpen;
 
   useEffect(() => {
     const carregarMensagens = async () => {
-      const { data } = await supabase.from("messages").select("*").eq("sala_id", salaId).order("id", { ascending: false }).limit(20);
-      setMessages(data ?? []);
+      const { data } = await supabase.from("messages").select("*").eq("sala_id", salaId).order("id", { ascending: false }).limit(30);
+      setMessages((data ?? []) as ChatMessage[]);
     };
 
     carregarMensagens();
@@ -84,7 +100,8 @@ export default function Chat({ salaId }: { salaId: string }) {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `sala_id=eq.${salaId}` },
         (payload) => {
-          setMessages((prev) => [payload.new, ...prev].slice(0, 25));
+          setMessages((prev) => [payload.new as ChatMessage, ...prev].slice(0, 40));
+          if (!panelOpenRef.current) setUnseenCount((count) => Math.min(count + 1, 99));
         },
       )
       .subscribe();
@@ -94,14 +111,33 @@ export default function Chat({ salaId }: { salaId: string }) {
     };
   }, [salaId]);
 
-  const publishMessage = async (content: string) => {
+  useEffect(() => {
+    if (panelOpen) setUnseenCount(0);
+  }, [panelOpen]);
+
+  const publishMessage = async (content: string, type: "chat" | "roll" = "chat") => {
     const value = content.trim();
     if (!value) {
       return;
     }
 
     setSending(true);
-    await supabase.from("messages").insert([{ content: value, sala_id: salaId }]);
+    const { data } = await supabase.auth.getUser();
+    const user = data?.user;
+    const fallbackName = user?.user_metadata?.name || user?.email?.split("@")[0] || "Aventureiro";
+    const payload: Record<string, unknown> = {
+      content: value,
+      sala_id: salaId,
+      type,
+      author_name: authorName?.trim() || fallbackName,
+    };
+    if (user?.id) payload.user_id = user.id;
+
+    const { error } = await supabase.from("messages").insert([payload]);
+    if (error) {
+      // bancos antigos sem as colunas extras ainda aceitam o formato simples
+      await supabase.from("messages").insert([{ content: value, sala_id: salaId }]);
+    }
     setSending(false);
   };
 
@@ -112,7 +148,7 @@ export default function Chat({ salaId }: { salaId: string }) {
       return;
     }
 
-    await publishMessage(`Rolou ${dice}: ${result.total} (${result.summary})`);
+    await publishMessage(`Rolou ${dice}: ${result.total} (${result.summary})`, "roll");
   };
 
   const sendManualMessage = async () => {
@@ -132,6 +168,11 @@ export default function Chat({ salaId }: { salaId: string }) {
       >
         <MessageSquareText size={15} />
         Chat
+        {unseenCount > 0 ? (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--aq-accent)] px-1.5 text-[10px] font-black text-[#061522]">
+            {unseenCount}
+          </span>
+        ) : null}
       </button>
 
       {panelOpen ? <button className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.35)]" onClick={() => setPanelOpen(false)} aria-label="Fechar chat" /> : null}
@@ -149,7 +190,17 @@ export default function Chat({ salaId }: { salaId: string }) {
 
         <div className="mb-3 grid gap-2">
           <div className="flex gap-2">
-            <input value={diceFormula} onChange={(event) => setDiceFormula(event.target.value)} placeholder="1d20, 2d6+3..." className="aq-input !rounded-[0.75rem] !px-3 !py-2 text-sm" />
+            <input
+              value={diceFormula}
+              onChange={(event) => setDiceFormula(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") rollDice(diceFormula);
+              }}
+              placeholder="1d20, 2d6+3..."
+              inputMode="text"
+              autoCapitalize="none"
+              className="aq-input !rounded-[0.75rem] !px-3 !py-2 text-sm"
+            />
             <button onClick={() => rollDice(diceFormula)} className="aq-button-primary !px-3 !py-2" disabled={sending}>
               <Dice5 size={12} />
               Rolar
@@ -188,12 +239,28 @@ export default function Chat({ salaId }: { salaId: string }) {
           {messages.length === 0 ? (
             <div className="text-xs uppercase tracking-[0.22em] text-[var(--aq-text-muted)]">Sem mensagens ainda.</div>
           ) : (
-            messages.map((message, index) => (
-              <div key={`${message.id ?? "msg"}-${index}`} className="rounded-[0.75rem] border border-[var(--aq-border)] bg-[rgba(10,15,24,0.88)] px-3 py-2 text-sm text-[var(--aq-title)]">
-                <div className="whitespace-pre-wrap leading-relaxed">{message.content}</div>
-                <div className="mt-2 text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">{formatTimestamp(message.created_at)}</div>
-              </div>
-            ))
+            messages.map((message, index) => {
+              const isRoll = message.type === "roll" || /^Rolou /.test(message.content);
+              return (
+                <div
+                  key={`${message.id ?? "msg"}-${index}`}
+                  className={`rounded-[0.75rem] border px-3 py-2 text-sm text-[var(--aq-title)] ${
+                    isRoll
+                      ? "border-[rgba(74,217,217,0.35)] bg-[rgba(74,217,217,0.08)]"
+                      : "border-[var(--aq-border)] bg-[rgba(10,15,24,0.88)]"
+                  }`}
+                >
+                  {message.author_name ? (
+                    <div className={`mb-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] ${isRoll ? "text-[var(--aq-accent)]" : "text-[var(--aq-text-muted)]"}`}>
+                      {isRoll ? <Dice5 size={11} /> : null}
+                      {message.author_name}
+                    </div>
+                  ) : null}
+                  <div className="whitespace-pre-wrap leading-relaxed">{message.content}</div>
+                  <div className="mt-2 text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">{formatTimestamp(message.created_at)}</div>
+                </div>
+              );
+            })
           )}
         </div>
       </div>

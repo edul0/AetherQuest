@@ -32,6 +32,7 @@ type VTTControlsProps = {
   salaId?: string | null;
   preferences: SceneViewPreferences;
   onPreferencesChange: (patch: Partial<SceneViewPreferences>) => void;
+  onMapUrlChange?: (url: string | null) => void;
 };
 
 const TOOL_OPTIONS: Array<{ id: VTTToolMode; label: string; icon: typeof MousePointer2 }> = [
@@ -42,7 +43,7 @@ const TOOL_OPTIONS: Array<{ id: VTTToolMode; label: string; icon: typeof MousePo
   { id: "fog", label: "Névoa", icon: Cloud },
 ];
 
-export default function VTTControls({ cenaId, salaId, preferences, onPreferencesChange }: VTTControlsProps) {
+export default function VTTControls({ cenaId, salaId, preferences, onPreferencesChange, onMapUrlChange }: VTTControlsProps) {
   const [panelOpen, setPanelOpen] = useState(false);
   const runtimeGrid = useVTTStore(selectVTTGrid);
   const runtimeToolMode = useVTTStore(selectVTTToolMode);
@@ -65,6 +66,26 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
     setToolMode(preferences.toolMode);
   }, [preferences.gridOpacity, preferences.gridSize, preferences.showGrid, preferences.snapToGrid, preferences.toolMode, setGrid, setToolMode]);
 
+  const rollQuickD20 = async () => {
+    const total = Math.floor(Math.random() * 20) + 1;
+    if (!salaId) {
+      alert(`D20: ${total}`);
+      return;
+    }
+    const { data } = await supabase.auth.getUser();
+    const payload: Record<string, unknown> = {
+      content: `Rolou 1d20: ${total}`,
+      sala_id: salaId,
+      type: "roll",
+      author_name: "Mestre",
+    };
+    if (data?.user?.id) payload.user_id = data.user.id;
+    const { error } = await supabase.from("messages").insert([payload]);
+    if (error) {
+      await supabase.from("messages").insert([{ content: `Rolou 1d20: ${total}`, sala_id: salaId }]);
+    }
+  };
+
   const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !cenaId) {
@@ -86,6 +107,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
       return;
     }
 
+    onMapUrlChange?.(data.publicUrl);
     setToolMode("map");
     onPreferencesChange({ mapScale: 1, mapOffsetX: 0, mapOffsetY: 0, toolMode: "map" });
     setPanelOpen(false);
@@ -98,6 +120,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
       return;
     }
 
+    onMapUrlChange?.(null);
     setToolMode("select");
     onPreferencesChange({ mapScale: 1, mapOffsetX: 0, mapOffsetY: 0, toolMode: "select" });
     setPanelOpen(false);
@@ -164,9 +187,9 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => alert(`D20: ${Math.floor(Math.random() * 20) + 1}`)}
+              onClick={() => void rollQuickD20()}
               className="rounded-xl border border-[var(--aq-border)] bg-[rgba(5,10,16,0.72)] p-3 text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:bg-[rgba(74,217,217,0.14)] hover:text-[var(--aq-accent)] active:scale-95"
-              title="Rolar D20"
+              title="Rolar D20 (publica no chat)"
             >
               <Dice5 size={20} />
             </button>
