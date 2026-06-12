@@ -44,7 +44,8 @@ export default function VTTCanvas(props: VTTCanvasProps) {
     };
 
     void loadSceneMap();
-    const syncTimer = window.setInterval(() => void loadSceneMap(), 1800);
+    // fallback raro: o canal realtime abaixo ja cobre as trocas de mapa
+    const syncTimer = window.setInterval(() => void loadSceneMap(), 10000);
     window.addEventListener("aq-scene-map-url", handleLocalMapUpdate as EventListener);
 
     const channel = supabase

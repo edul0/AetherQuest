@@ -2531,18 +2531,18 @@ label {
 /* respiracao dos retratos circulares e visao de topo */
 @keyframes aq-token-bob {
   0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-3.5px) scale(1.014); }
+  50% { transform: translateY(-6px) scale(1.025); }
 }
 
 .aq-token-bob {
-  animation: aq-token-bob 3.6s ease-in-out infinite;
+  animation: aq-token-bob 3.2s ease-in-out infinite;
   will-change: transform;
 }
 
 /* standees balancam suavemente apoiados na base */
 @keyframes aq-token-sway {
-  0%, 100% { transform: rotate(-1.3deg); }
-  50% { transform: rotate(1.3deg); }
+  0%, 100% { transform: rotate(-1.8deg) translateY(0); }
+  50% { transform: rotate(1.8deg) translateY(-2px); }
 }
 
 .aq-token-sway {

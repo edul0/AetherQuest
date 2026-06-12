@@ -11,7 +11,7 @@ type Camera = { x: number; y: number; zoom: number };
 type PixiModule = typeof import("pixi.js");
 type TokenVisualMode = "portrait" | "top" | "standee";
 type DragState =
-  | { type: "token"; tokenId: string; startPointer: Point; startToken: Point; moved: boolean }
+  | { type: "token"; tokenId: string; startPointer: Point; startToken: Point; moved: boolean; lastPoint?: Point }
   | { type: "camera"; startPointer: Point; startCamera: Camera }
   | { type: "map"; startPointer: Point; startOffset: Point }
   | { type: "pinch"; distance: number; center: Point; camera: Camera }
@@ -126,6 +126,15 @@ export default function PixiVTTCanvas({
   const pointersRef = useRef(new Map<number, Point>());
   const dragRef = useRef<DragState>(null);
   const latestTokensRef = useRef<Token[]>([]);
+  const overlayDivRefs = useRef(new Map<string, HTMLDivElement>());
+  const overlayMetaRef = useRef(new Map<string, { width: number; height: number; yAnchor: number }>());
+  const pixiWrapperRefs = useRef(new Map<string, any>());
+  const cameraRafRef = useRef<number | null>(null);
+  const pendingCameraRef = useRef<Camera | null>(null);
+  const mapRafRef = useRef<number | null>(null);
+  const pendingMapOffsetRef = useRef<Point | null>(null);
+  const sizeInflightRef = useRef(new Set<string>());
+  const cutoutInflightRef = useRef(new Set<string>());
 
   const [tokens, setTokens] = useState<Token[]>([]);
   const [camera, setCamera] = useState<Camera>(DEFAULT_CAMERA);
@@ -202,6 +211,9 @@ export default function PixiVTTCanvas({
           label: tokenName(token, ficha),
           mode,
           cutout,
+          width,
+          height,
+          yAnchor,
           wrapperStyle: {
             position: "absolute",
             left: 0,
@@ -228,6 +240,12 @@ export default function PixiVTTCanvas({
   }, [camera.x, camera.y, camera.zoom, cutoutImages, fichasMap, imageSizes, size.width, tokens]);
 
   useEffect(() => {
+    const map = overlayMetaRef.current;
+    map.clear();
+    tokenImageOverlays.forEach((overlay) => map.set(overlay.id, { width: overlay.width, height: overlay.height, yAnchor: overlay.yAnchor }));
+  }, [tokenImageOverlays]);
+
+  useEffect(() => {
     const urls = tokens
       .map((token) => {
         const ficha = token.ficha_id ? fichasMap[token.ficha_id] : null;
@@ -236,14 +254,17 @@ export default function PixiVTTCanvas({
       .filter(Boolean);
 
     Array.from(new Set(urls)).forEach((url) => {
-      if (imageSizes[url]) return;
+      if (imageSizes[url] || sizeInflightRef.current.has(url)) return;
+      sizeInflightRef.current.add(url);
       const img = new Image();
       img.onload = () => {
+        sizeInflightRef.current.delete(url);
         setImageSizes((current) => ({
           ...current,
           [url]: { width: img.naturalWidth || img.width || 1, height: img.naturalHeight || img.height || 1 },
         }));
       };
+      img.onerror = () => sizeInflightRef.current.delete(url);
       img.src = url;
     });
   }, [fichasMap, imageSizes, tokens]);
@@ -258,6 +279,8 @@ export default function PixiVTTCanvas({
       .filter(Boolean);
 
     Array.from(new Set(targets)).forEach((url) => {
+      if (cutoutInflightRef.current.has(url)) return;
+      cutoutInflightRef.current.add(url);
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
@@ -301,9 +324,14 @@ export default function PixiVTTCanvas({
           setCutoutImages((current) => ({ ...current, [url]: canvas.toDataURL("image/png") }));
         } catch {
           setCutoutImages((current) => ({ ...current, [url]: url }));
+        } finally {
+          cutoutInflightRef.current.delete(url);
         }
       };
-      img.onerror = () => setCutoutImages((current) => ({ ...current, [url]: url }));
+      img.onerror = () => {
+        cutoutInflightRef.current.delete(url);
+        setCutoutImages((current) => ({ ...current, [url]: url }));
+      };
       img.src = url;
     });
   }, [cutoutImages, fichasMap, tokens]);
@@ -387,8 +415,8 @@ export default function PixiVTTCanvas({
         for (const child of layer.children) {
           const meta = child as any;
           if (meta.__idle && typeof meta.__baseY === "number") {
-            child.y = meta.__baseY + Math.sin(t * 1.7 + (meta.__phase ?? 0)) * 2.2;
-            const breathe = 1 + Math.sin(t * 1.7 + (meta.__phase ?? 0) + 0.9) * 0.012;
+            child.y = meta.__baseY + Math.sin(t * 1.8 + (meta.__phase ?? 0)) * 3.4;
+            const breathe = 1 + Math.sin(t * 1.8 + (meta.__phase ?? 0) + 0.9) * 0.02;
             child.scale.set(breathe);
           }
         }
@@ -461,13 +489,31 @@ export default function PixiVTTCanvas({
     if (error) console.error("[PixiVTTCanvas] erro ao mover token:", error);
   }, []);
 
+  // atualizacoes de camera passam por rAF: pointermove dispara a 125-1000Hz,
+  // mas so vale a pena renderizar uma vez por frame
+  const scheduleCamera = useCallback((next: Camera) => {
+    pendingCameraRef.current = next;
+    if (cameraRafRef.current != null) return;
+    cameraRafRef.current = requestAnimationFrame(() => {
+      cameraRafRef.current = null;
+      if (pendingCameraRef.current) setCamera(pendingCameraRef.current);
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (cameraRafRef.current != null) cancelAnimationFrame(cameraRafRef.current);
+      if (mapRafRef.current != null) cancelAnimationFrame(mapRafRef.current);
+    };
+  }, []);
+
   const zoomAt = useCallback(
     (screenPoint: Point, targetZoom: number, baseCamera = camera, baseScreenPoint = screenPoint) => {
       const nextZoom = clamp(targetZoom, 0.35, 3.6);
       const world = screenToWorld(baseScreenPoint, baseCamera);
-      setCamera({ x: world.x - screenPoint.x / nextZoom, y: world.y - screenPoint.y / nextZoom, zoom: nextZoom });
+      scheduleCamera({ x: world.x - screenPoint.x / nextZoom, y: world.y - screenPoint.y / nextZoom, zoom: nextZoom });
     },
-    [camera, screenToWorld],
+    [camera, scheduleCamera, screenToWorld],
   );
 
   const pointerFromEvent = (event: PointerEvent): Point => {
@@ -586,12 +632,23 @@ export default function PixiVTTCanvas({
         },
         scenePreferences,
       );
-      dragRef.current = { ...drag, moved: true };
-      setTokens((current) => current.map((token) => (token.id === drag.tokenId ? { ...token, ...next } : token)));
+      dragRef.current = { ...drag, moved: true, lastPoint: next };
+      // manipulacao direta durante o arrasto: nada de re-render React/Pixi por frame
+      const wrapper = pixiWrapperRefs.current.get(drag.tokenId);
+      if (wrapper) {
+        wrapper.x = next.x;
+        wrapper.y = next.y;
+        wrapper.__baseY = next.y;
+      }
+      const div = overlayDivRefs.current.get(drag.tokenId);
+      const meta = overlayMetaRef.current.get(drag.tokenId);
+      if (div && meta) {
+        div.style.transform = `translate3d(${(next.x - camera.x) * camera.zoom - meta.width / 2}px, ${(next.y - camera.y) * camera.zoom - meta.height * meta.yAnchor}px, 0)`;
+      }
       return;
     }
     if (drag.type === "camera") {
-      setCamera({
+      scheduleCamera({
         ...drag.startCamera,
         x: drag.startCamera.x - (point.x - drag.startPointer.x) / drag.startCamera.zoom,
         y: drag.startCamera.y - (point.y - drag.startPointer.y) / drag.startCamera.zoom,
@@ -599,14 +656,17 @@ export default function PixiVTTCanvas({
       return;
     }
     if (drag.type === "map") {
-      window.dispatchEvent(
-        new CustomEvent("aq-map-offset", {
-          detail: {
-            x: Math.round(drag.startOffset.x + (point.x - drag.startPointer.x) / camera.zoom),
-            y: Math.round(drag.startOffset.y + (point.y - drag.startPointer.y) / camera.zoom),
-          },
-        }),
-      );
+      pendingMapOffsetRef.current = {
+        x: Math.round(drag.startOffset.x + (point.x - drag.startPointer.x) / camera.zoom),
+        y: Math.round(drag.startOffset.y + (point.y - drag.startPointer.y) / camera.zoom),
+      };
+      if (mapRafRef.current != null) return;
+      mapRafRef.current = requestAnimationFrame(() => {
+        mapRafRef.current = null;
+        if (pendingMapOffsetRef.current) {
+          window.dispatchEvent(new CustomEvent("aq-map-offset", { detail: pendingMapOffsetRef.current }));
+        }
+      });
     }
   };
 
@@ -615,7 +675,11 @@ export default function PixiVTTCanvas({
     const drag = dragRef.current;
     if (drag?.type === "token") {
       const token = latestTokensRef.current.find((entry) => entry.id === drag.tokenId);
-      if (token && drag.moved) void persistToken(drag.tokenId, { x: token.x, y: token.y });
+      if (drag.moved && drag.lastPoint) {
+        const finalPoint = drag.lastPoint;
+        setTokens((current) => current.map((entry) => (entry.id === drag.tokenId ? { ...entry, ...finalPoint } : entry)));
+        void persistToken(drag.tokenId, finalPoint);
+      }
       if (token && !drag.moved) onSelectToken(selectedTokenId === token.id ? null : token);
     }
     if (drag?.type === "measure") {
@@ -673,6 +737,7 @@ export default function PixiVTTCanvas({
     if (!PIXI || !tokenLayer) return;
 
     tokenLayer.removeChildren();
+    pixiWrapperRefs.current.clear();
     tokens.forEach((token) => {
       const ficha = token.ficha_id ? fichasMap[token.ficha_id] : null;
       const tokenPx = resolveTokenSize(token, size.width);
@@ -686,6 +751,7 @@ export default function PixiVTTCanvas({
       wrapper.on("pointerdown", (event: any) => beginTokenDrag(event, token));
       (wrapper as any).__baseY = token.y;
       (wrapper as any).__phase = idlePhase(token.id);
+      pixiWrapperRefs.current.set(token.id, wrapper);
 
       const shadow = new PIXI.Graphics();
       shadow.ellipse(0, tokenPx * 0.48, tokenPx * 0.42, tokenPx * 0.13).fill({ color: 0x000000, alpha: 0.42 });
@@ -835,7 +901,16 @@ export default function PixiVTTCanvas({
         </div>
       ) : null}
       {tokenImageOverlays.map((tokenImage) => (
-        <div key={tokenImage.id} className="pointer-events-none" style={tokenImage.wrapperStyle} aria-hidden="true">
+        <div
+          key={tokenImage.id}
+          ref={(element) => {
+            if (element) overlayDivRefs.current.set(tokenImage.id, element);
+            else overlayDivRefs.current.delete(tokenImage.id);
+          }}
+          className="pointer-events-none"
+          style={tokenImage.wrapperStyle}
+          aria-hidden="true"
+        >
           <img
             src={tokenImage.url}
             alt=""
