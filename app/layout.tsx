@@ -1,4 +1,5 @@
 import "./globals.css"
+import type { Metadata, Viewport } from "next"
 import { Cinzel, Lora } from "next/font/google"
 import AuthSessionBanner from "@/src/components/auth/AuthSessionBanner"
 
@@ -15,9 +16,31 @@ const lora = Lora({
   variable: "--font-lora"
 })
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "AetherQuest",
   description: "Tabletop Virtual Multiplataforma",
+  applicationName: "AetherQuest",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "AetherQuest",
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+}
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#10201a",
 }
 
 export default function RootLayout({
@@ -27,7 +50,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR">
-      <body className={`${cinzel.variable} ${lora.variable} bg-[#0a0f12] text-[#e2dfd2]`}>
+      <body className={`${cinzel.variable} ${lora.variable} bg-[#10201a] text-[#d9d3b8]`}>
         <AuthSessionBanner />
         {children}
       </body>

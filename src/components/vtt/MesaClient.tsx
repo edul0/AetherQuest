@@ -4,13 +4,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Cinzel, Inter } from "next/font/google";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Menu, Pencil, Plus, ScrollText, Skull, Sparkles, Trash2, Users, X } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, X } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
 import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
+import type { DiceFxPayload } from "@/src/components/vtt/Chat";
 import { DEFAULT_SCENE_VIEW_PREFERENCES, normalizeScenePreferences } from "@/src/lib/vttScenePreferences";
 import { PRESETS } from "@/src/lib/constants";
 import { useHandoutsSync } from "@/src/hooks/useHandoutsSync";
+import { useWakeLock } from "@/src/hooks/useWakeLock";
 import { PageLayout, PageShell, Card, CardHeader, CardContent, Button, Input, Badge, Alert, Select, H1, H2, Body, Caption, StatCard, StatGrid, Separator, FormGroup } from "@/src/components/ui";
 import type { SelectOption } from "@/src/components/ui/Select";
 
@@ -20,6 +22,7 @@ const VTTControls = dynamic(() => import("@/src/components/vtt/VTTControls"), { 
 const TokenPanel = dynamic(() => import("@/src/components/vtt/Tokenpanel"), { ssr: false });
 const Chat = dynamic(() => import("@/src/components/vtt/Chat"), { ssr: false });
 const HandoutViewer = dynamic(() => import("@/src/components/vtt/HandoutViewer"), { ssr: false });
+const InitiativeTracker = dynamic(() => import("@/src/components/vtt/Initiativetracker"), { ssr: false });
 
 const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
@@ -92,6 +95,29 @@ function CombatCinematicOverlay({ event }: { event: CinematicCombatPayload | nul
               {event.hit && event.afterHp !== undefined ? <span className="ml-2 text-[10px] uppercase tracking-widest">HP {event.afterHp}</span> : null}
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DiceCinematicOverlay({ event }: { event: DiceFxPayload | null }) {
+  if (!event) return null;
+  const isCrit = event.natural === 20;
+  const isFumble = event.natural === 1;
+  const tone = isCrit ? "crit" : isFumble ? "fumble" : "normal";
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[82] flex items-center justify-center px-4">
+      <div className="aq-dice-cinematic" data-tone={tone}>
+        <div className="aq-dice-flash" data-tone={tone} />
+        <div className="aq-dice-result" data-tone={tone}>
+          <span>{event.total}</span>
+        </div>
+        <div className="aq-dice-card">
+          <div className="aq-kicker">{event.author} rolou {event.formula}</div>
+          {isCrit ? <div className="aq-dice-verdict aq-dice-verdict-crit">Sucesso Crítico</div> : null}
+          {isFumble ? <div className="aq-dice-verdict aq-dice-verdict-fumble">Desastre</div> : null}
         </div>
       </div>
     </div>
@@ -265,11 +291,31 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [selectedHandout, setSelectedHandout] = useState<Handout | null>(null);
   const [handoutShelfOpen, setHandoutShelfOpen] = useState(false);
   const [combatFx, setCombatFx] = useState<CinematicCombatPayload | null>(null);
+  const [diceFx, setDiceFx] = useState<DiceFxPayload | null>(null);
+  const [turnBanner, setTurnBanner] = useState<string | null>(null);
+  const [sceneIntro, setSceneIntro] = useState<string | null>(null);
+  const [initiativeOpen, setInitiativeOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPersistedRef = useRef("");
   const combatChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const handouts = useHandoutsSync(salaAtiva?.id, cenaAtiva?.id);
   const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
+  useWakeLock(activeMesa);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void document.documentElement.requestFullscreen().catch(() => undefined);
+    }
+  }, []);
   const openHandoutById = useCallback(
     (handoutId: string) => {
       const found = handouts.find((entry) => entry.id === handoutId);
@@ -280,9 +326,32 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
   const playCombatFx = useCallback((event: CinematicCombatPayload) => {
     setCombatFx(event);
+    window.dispatchEvent(
+      new CustomEvent("aq-combat-float", {
+        detail: {
+          tokenId: event.targetTokenId,
+          text: event.hit ? `-${event.appliedDamage}` : "ESQUIVOU",
+          tone: event.hit ? "damage" : "miss",
+        },
+      }),
+    );
     window.setTimeout(() => {
       setCombatFx((current) => (current?.id === event.id ? null : current));
     }, 3600);
+  }, []);
+
+  const playTurnBanner = useCallback((name: string) => {
+    setTurnBanner(name);
+    window.setTimeout(() => {
+      setTurnBanner((current) => (current === name ? null : current));
+    }, 2600);
+  }, []);
+
+  const playDiceFx = useCallback((event: DiceFxPayload) => {
+    setDiceFx(event);
+    window.setTimeout(() => {
+      setDiceFx((current) => (current?.id === event.id ? null : current));
+    }, 3000);
   }, []);
 
   useEffect(() => {
@@ -296,6 +365,16 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       .on("broadcast", { event: "cinematic_attack" }, ({ payload }) => {
         playCombatFx(payload as CinematicCombatPayload);
       })
+      .on("broadcast", { event: "cinematic_roll" }, ({ payload }) => {
+        playDiceFx(payload as DiceFxPayload);
+      })
+      .on("broadcast", { event: "turn_announce" }, ({ payload }) => {
+        const name = (payload as { name?: string })?.name;
+        if (name) playTurnBanner(name);
+      })
+      .on("broadcast", { event: "map_ping" }, ({ payload }) => {
+        if (payload) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: payload }));
+      })
       .subscribe();
 
     combatChannelRef.current = channel;
@@ -304,7 +383,53 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       combatChannelRef.current = null;
       supabase.removeChannel(channel);
     };
-  }, [activeMesa, playCombatFx, salaAtiva?.id]);
+  }, [activeMesa, playCombatFx, playDiceFx, playTurnBanner, salaAtiva?.id]);
+
+  const publishTurnAnnounce = useCallback(
+    (name: string) => {
+      playTurnBanner(name);
+      void combatChannelRef.current?.send({
+        type: "broadcast",
+        event: "turn_announce",
+        payload: { name },
+      });
+    },
+    [playTurnBanner],
+  );
+
+  const chatAuthor = useMemo(() => {
+    if (role === "mestre") return "Mestre";
+    return fichas.find((entry) => entry.id === fichaEscolhidaId)?.nome_personagem;
+  }, [fichaEscolhidaId, fichas, role]);
+
+  useEffect(() => {
+    const handlePingRequest = (event: Event) => {
+      const detail = (event as CustomEvent<{ x: number; y: number }>).detail;
+      if (!detail) return;
+      const ping = {
+        id: `ping-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        x: detail.x,
+        y: detail.y,
+        author: chatAuthor ?? "Aventureiro",
+      };
+      window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: ping }));
+      void combatChannelRef.current?.send({ type: "broadcast", event: "map_ping", payload: ping });
+    };
+    window.addEventListener("aq-map-ping-request", handlePingRequest as EventListener);
+    return () => window.removeEventListener("aq-map-ping-request", handlePingRequest as EventListener);
+  }, [chatAuthor]);
+
+  const publishDiceFx = useCallback(
+    (event: DiceFxPayload) => {
+      playDiceFx(event);
+      void combatChannelRef.current?.send({
+        type: "broadcast",
+        event: "cinematic_roll",
+        payload: event,
+      });
+    },
+    [playDiceFx],
+  );
 
   const publishCombatFx = useCallback(
     (event: CinematicCombatPayload) => {
@@ -579,6 +704,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     });
   }, [cenaAtiva?.id, cenaAtiva?.grid_size, cenaAtiva?.grid_opacity, cenaAtiva?.show_grid, cenaAtiva?.map_scale, cenaAtiva?.map_offset_x, cenaAtiva?.map_offset_y, cenaAtiva?.snap_to_grid]);
 
+  useEffect(() => {
+    if (!activeMesa || !cenaAtiva?.nome) return;
+    setSceneIntro(cenaAtiva.nome);
+    const timer = window.setTimeout(() => setSceneIntro(null), 2300);
+    return () => window.clearTimeout(timer);
+    // dispara apenas na troca de cena (nome usado so para exibicao)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeMesa, cenaAtiva?.id]);
+
   useEffect(() => setRoomNameDraft(salaAtiva?.nome ?? ""), [salaAtiva?.id, salaAtiva?.nome]);
   useEffect(() => setShellOpen(!activeMesa), [activeMesa]);
 
@@ -762,8 +896,11 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const criarCena = async () => {
     if (!salaAtiva?.id) return;
     const activeSala = await claimSalaIfNeeded(salaAtiva);
+    const usados = new Set(cenas.map((cena) => cena.nome));
+    let numero = cenas.length + 1;
+    while (usados.has(`Setor ${numero}`)) numero += 1;
     const { data, error } = await runFresh<Cena>(() =>
-      supabase.from("cenas").insert([{ sala_id: activeSala?.id ?? salaAtiva.id, nome: `Setor ${cenas.length + 1}`, ...scenePatch(DEFAULT_SCENE_VIEW_PREFERENCES) }]).select().single(),
+      supabase.from("cenas").insert([{ sala_id: activeSala?.id ?? salaAtiva.id, nome: `Setor ${numero}`, ...scenePatch(DEFAULT_SCENE_VIEW_PREFERENCES) }]).select().single(),
     );
     if (error || !data) {
       alert(`Falha ao criar cena: ${error?.message ?? "erro desconhecido"}`);
@@ -964,8 +1101,36 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
           <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} />
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
-          <Chat salaId={salaAtiva.id} />
+          <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} />
+          {initiativeOpen ? (
+            <InitiativeTracker
+              tokens={tokens}
+              fichasMap={fichasMap}
+              salaId={salaAtiva.id}
+              onSelectToken={setSelectedToken}
+              selectedTokenId={selectedToken?.id ?? null}
+              onClose={() => setInitiativeOpen(false)}
+              onAnnounceTurn={publishTurnAnnounce}
+            />
+          ) : null}
           <CombatCinematicOverlay event={combatFx} />
+          <DiceCinematicOverlay event={diceFx} />
+          {turnBanner ? (
+            <div className="pointer-events-none fixed inset-x-0 top-[18vh] z-[78] flex justify-center px-4">
+              <div className="aq-turn-banner">
+                <span className="aq-kicker">Ordem de combate</span>
+                <span className={`${cinzel.className} aq-turn-name`}>Turno de {turnBanner}</span>
+              </div>
+            </div>
+          ) : null}
+          {sceneIntro ? (
+            <div className="aq-scene-intro pointer-events-none fixed inset-0 z-[76] flex items-center justify-center">
+              <div className="aq-scene-intro-card">
+                <span className="aq-kicker">Cena</span>
+                <span className={`${cinzel.className} aq-scene-intro-name`}>{sceneIntro}</span>
+              </div>
+            </div>
+          ) : null}
         </>
       ) : null}
 
@@ -975,6 +1140,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           <div className="aq-hud-brand">
             <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{role === "mestre" ? "Dominio do Mestre" : "Mesa do Jogador"}</div>
           </div>
+          <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button>
+          <button onClick={toggleFullscreen} className="aq-hud-icon" aria-label={isFullscreen ? "Sair de tela cheia" : "Tela cheia"} title={isFullscreen ? "Sair de tela cheia" : "Tela cheia"}>{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-menu">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Menu"}</button>
         </div>
       ) : null}

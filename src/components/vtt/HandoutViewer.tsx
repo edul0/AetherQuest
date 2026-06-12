@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookOpen, ChevronRight, FileText, RotateCcw, X } from "lucide-react";
+import { BookOpen, ChevronRight, FileText, RotateCcw, Trash2, X } from "lucide-react";
 import { Handout } from "@/src/lib/types";
 
 type HandoutViewerProps = {
   handout: Handout | null;
   onClose: () => void;
+  onDelete?: (handout: Handout) => void;
 };
 
-export default function HandoutViewer({ handout, onClose }: HandoutViewerProps) {
+export default function HandoutViewer({ handout, onClose, onDelete }: HandoutViewerProps) {
   const [panel, setPanel] = useState<"front" | "back" | "text">("front");
 
   useEffect(() => {
@@ -153,6 +154,15 @@ export default function HandoutViewer({ handout, onClose }: HandoutViewerProps) 
               <span>Face ativa</span>
               <span className="font-black text-[var(--aq-title)]">{panel === "front" ? "Frente" : panel === "back" ? "Verso" : "Texto"}</span>
             </div>
+            {onDelete ? (
+              <button
+                onClick={() => onDelete(handout)}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-[20px] border border-[rgba(239,68,68,0.25)] bg-[rgba(239,68,68,0.08)] px-4 py-3 text-[11px] font-black uppercase tracking-[0.18em] text-red-300 transition hover:bg-[rgba(239,68,68,0.14)]"
+              >
+                <Trash2 size={14} />
+                Excluir documento
+              </button>
+            ) : null}
           </div>
         </aside>
       </div>

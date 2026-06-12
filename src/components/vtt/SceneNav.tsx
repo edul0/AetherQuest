@@ -40,8 +40,10 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId }: any) {
   }, [cenaAtivaId, onSelectCena, salaId]);
 
   const criarNovaCena = async () => {
-    const nome = `Setor ${cenas.length + 1}`;
-    await supabase.from("cenas").insert([{ sala_id: salaId, nome }]);
+    const usados = new Set(cenas.map((cena) => cena.nome));
+    let numero = cenas.length + 1;
+    while (usados.has(`Setor ${numero}`)) numero += 1;
+    await supabase.from("cenas").insert([{ sala_id: salaId, nome: `Setor ${numero}` }]);
   };
 
   return (
