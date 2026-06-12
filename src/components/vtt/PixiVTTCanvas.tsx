@@ -92,6 +92,19 @@ function snapPoint(point: Point, prefs: SceneViewPreferences) {
   return { x: Math.round(point.x / grid) * grid, y: Math.round(point.y / grid) * grid };
 }
 
+function idlePhase(id: string) {
+  let acc = 0;
+  for (let i = 0; i < id.length; i += 1) acc = (acc + id.charCodeAt(i) * 31) % 6283;
+  return acc / 1000;
+}
+
+type CombatFloater = {
+  key: string;
+  tokenId: string;
+  text: string;
+  tone: "damage" | "miss" | "heal";
+};
+
 export default function PixiVTTCanvas({
   cenaId,
   mapaUrl,
@@ -124,6 +137,7 @@ export default function PixiVTTCanvas({
   const [canvasError, setCanvasError] = useState("");
   const [cutoutImages, setCutoutImages] = useState<Record<string, string>>({});
   const [imageSizes, setImageSizes] = useState<Record<string, { width: number; height: number }>>({});
+  const [combatFloaters, setCombatFloaters] = useState<CombatFloater[]>([]);
 
   const fichaIds = useMemo(() => tokens.map((token) => token.ficha_id).filter((id): id is string => Boolean(id)), [tokens]);
   const fichasMap = useTokenFichaSync(fichaIds);
@@ -180,6 +194,7 @@ export default function PixiVTTCanvas({
         const yAnchor = mode === "standee" ? 0.94 : 0.5;
         const processedCutout = cutoutImages[url];
         const useBlendFallback = cutout && (!processedCutout || processedCutout === url);
+        const phase = idlePhase(token.id);
         return {
           id: token.id,
           url: cutout ? processedCutout ?? url : url,
@@ -187,7 +202,7 @@ export default function PixiVTTCanvas({
           label: tokenName(token, ficha),
           mode,
           cutout,
-          style: {
+          wrapperStyle: {
             position: "absolute",
             left: 0,
             top: 0,
@@ -195,6 +210,8 @@ export default function PixiVTTCanvas({
             height,
             transform: `translate3d(${(token.x - camera.x) * camera.zoom - width / 2}px, ${(token.y - camera.y) * camera.zoom - height * yAnchor}px, 0)`,
             zIndex: 4 + (token.z_index ?? 0),
+          } satisfies React.CSSProperties,
+          imgStyle: {
             border: mode === "standee" ? "none" : "1px solid rgba(165, 243, 252, 0.35)",
             borderRadius: mode === "portrait" ? "9999px" : mode === "top" ? "30%" : "0px",
             objectFit: mode === "portrait" ? "cover" : "contain",
@@ -202,6 +219,8 @@ export default function PixiVTTCanvas({
             backgroundColor: "transparent",
             filter: useBlendFallback ? "contrast(1.08) saturate(1.12)" : "none",
             mixBlendMode: useBlendFallback ? "multiply" : "normal",
+            animationDelay: `${-((phase * 1000) % 3600).toFixed(0)}ms`,
+            animationDuration: `${(3400 + ((phase * 700) % 1700)).toFixed(0)}ms`,
           } satisfies React.CSSProperties,
         };
       })
@@ -304,6 +323,20 @@ export default function PixiVTTCanvas({
   }, []);
 
   useEffect(() => {
+    const handleCombatFloat = (event: Event) => {
+      const detail = (event as CustomEvent<{ tokenId?: string; text?: string; tone?: CombatFloater["tone"] }>).detail;
+      if (!detail?.tokenId || !detail.text) return;
+      const key = `float-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setCombatFloaters((current) => [...current, { key, tokenId: detail.tokenId!, text: detail.text!, tone: detail.tone ?? "damage" }]);
+      window.setTimeout(() => {
+        setCombatFloaters((current) => current.filter((entry) => entry.key !== key));
+      }, 1700);
+    };
+    window.addEventListener("aq-combat-float", handleCombatFloat as EventListener);
+    return () => window.removeEventListener("aq-combat-float", handleCombatFloat as EventListener);
+  }, []);
+
+  useEffect(() => {
     let destroyed = false;
     const boot = async () => {
       if (!hostRef.current || appRef.current) return;
@@ -345,6 +378,21 @@ export default function PixiVTTCanvas({
       tokenLayerRef.current = tokenLayer;
       fogLayerRef.current = fogLayer;
       measureLayerRef.current = measureLayer;
+
+      // respiracao sutil dos tokens desenhados em Pixi (os com imagem animam via CSS)
+      app.ticker.add(() => {
+        const layer = tokenLayerRef.current;
+        if (!layer) return;
+        const t = performance.now() / 1000;
+        for (const child of layer.children) {
+          const meta = child as any;
+          if (meta.__idle && typeof meta.__baseY === "number") {
+            child.y = meta.__baseY + Math.sin(t * 1.7 + (meta.__phase ?? 0)) * 2.2;
+            const breathe = 1 + Math.sin(t * 1.7 + (meta.__phase ?? 0) + 0.9) * 0.012;
+            child.scale.set(breathe);
+          }
+        }
+      });
     };
     void boot();
     return () => {
@@ -636,12 +684,15 @@ export default function PixiVTTCanvas({
       wrapper.eventMode = scenePreferences.toolMode === "select" ? "static" : "none";
       wrapper.cursor = scenePreferences.toolMode === "select" ? "grab" : "default";
       wrapper.on("pointerdown", (event: any) => beginTokenDrag(event, token));
+      (wrapper as any).__baseY = token.y;
+      (wrapper as any).__phase = idlePhase(token.id);
 
       const shadow = new PIXI.Graphics();
       shadow.ellipse(0, tokenPx * 0.48, tokenPx * 0.42, tokenPx * 0.13).fill({ color: 0x000000, alpha: 0.42 });
       wrapper.addChild(shadow);
 
       const imageUrl = tokenVisual(token, ficha);
+      (wrapper as any).__idle = !imageUrl;
       const isSelected = selectedTokenId === token.id;
       const ring = new PIXI.Graphics();
       if (isSelected) {
@@ -777,18 +828,43 @@ export default function PixiVTTCanvas({
           <div className="aq-board-aura aq-board-aura-2" />
         </div>
       ) : null}
-      {mapaUrl && domMapStyle ? <img src={mapaUrl} alt="" aria-hidden="true" className="pointer-events-none max-w-none object-fill opacity-95" style={domMapStyle} /> : null}
+      {mapaUrl && domMapStyle ? (
+        <div className="aq-map-board pointer-events-none" style={domMapStyle} aria-hidden="true">
+          <img src={mapaUrl} alt="" className="h-full w-full max-w-none object-fill opacity-95" />
+          <div className="aq-map-depth" />
+        </div>
+      ) : null}
       {tokenImageOverlays.map((tokenImage) => (
-        <img
-          key={tokenImage.id}
-          src={tokenImage.url}
-          alt=""
-          aria-hidden="true"
-          title={tokenImage.label}
-          className={`pointer-events-none shadow-[0_12px_34px_rgba(0,0,0,0.55)] ${tokenImage.mode === "standee" ? "drop-shadow-[0_18px_18px_rgba(0,0,0,0.62)]" : ""}`}
-          style={tokenImage.style}
-        />
+        <div key={tokenImage.id} className="pointer-events-none" style={tokenImage.wrapperStyle} aria-hidden="true">
+          <img
+            src={tokenImage.url}
+            alt=""
+            title={tokenImage.label}
+            className={`h-full w-full max-w-none shadow-[0_12px_34px_rgba(0,0,0,0.55)] ${tokenImage.mode === "standee" ? "aq-token-sway drop-shadow-[0_18px_18px_rgba(0,0,0,0.62)]" : "aq-token-bob"}`}
+            style={tokenImage.imgStyle}
+          />
+        </div>
       ))}
+
+      {/* floating combat numbers */}
+      {combatFloaters.map((floater) => {
+        const token = tokens.find((entry) => entry.id === floater.tokenId);
+        if (!token) return null;
+        const tokenPx = resolveTokenSize(token, size.width);
+        return (
+          <div
+            key={floater.key}
+            className="aq-float-dmg pointer-events-none fixed z-[60]"
+            data-tone={floater.tone}
+            style={{
+              left: (token.x - camera.x) * camera.zoom,
+              top: (token.y - camera.y) * camera.zoom - tokenPx * 0.55 * camera.zoom,
+            }}
+          >
+            {floater.text}
+          </div>
+        );
+      })}
 
       {/* measure distance DOM label */}
       {measureLine && measureDistanceLabel && (

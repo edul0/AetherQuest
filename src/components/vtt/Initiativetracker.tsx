@@ -12,6 +12,7 @@ interface InitiativeTrackerProps {
   onSelectToken: (token: Token | null) => void;
   selectedTokenId: string | null;
   onClose: () => void;
+  onAnnounceTurn?: (name: string) => void;
 }
 
 type InitiativeEntry = {
@@ -43,6 +44,7 @@ export default function InitiativeTracker({
   onSelectToken,
   selectedTokenId,
   onClose,
+  onAnnounceTurn,
 }: InitiativeTrackerProps) {
   const [currentTurnIndex, setCurrentTurnIndex] = useState(0);
   const [saving, setSaving] = useState<Record<string, boolean>>({});
@@ -77,7 +79,10 @@ export default function InitiativeTracker({
   }, [sorted]);
 
   const nextTurn = () => {
-    setCurrentTurnIndex((i) => (i + 1) % Math.max(1, sorted.length));
+    const next = (currentTurnIndex + 1) % Math.max(1, sorted.length);
+    const entry = sorted[next];
+    if (entry) onAnnounceTurn?.(entry.ficha?.nome_personagem ?? entry.token.nome ?? "Entidade");
+    setCurrentTurnIndex(next);
   };
 
   if (sorted.length === 0) {

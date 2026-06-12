@@ -292,6 +292,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [handoutShelfOpen, setHandoutShelfOpen] = useState(false);
   const [combatFx, setCombatFx] = useState<CinematicCombatPayload | null>(null);
   const [diceFx, setDiceFx] = useState<DiceFxPayload | null>(null);
+  const [turnBanner, setTurnBanner] = useState<string | null>(null);
   const [initiativeOpen, setInitiativeOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -324,9 +325,25 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
   const playCombatFx = useCallback((event: CinematicCombatPayload) => {
     setCombatFx(event);
+    window.dispatchEvent(
+      new CustomEvent("aq-combat-float", {
+        detail: {
+          tokenId: event.targetTokenId,
+          text: event.hit ? `-${event.appliedDamage}` : "ESQUIVOU",
+          tone: event.hit ? "damage" : "miss",
+        },
+      }),
+    );
     window.setTimeout(() => {
       setCombatFx((current) => (current?.id === event.id ? null : current));
     }, 3600);
+  }, []);
+
+  const playTurnBanner = useCallback((name: string) => {
+    setTurnBanner(name);
+    window.setTimeout(() => {
+      setTurnBanner((current) => (current === name ? null : current));
+    }, 2600);
   }, []);
 
   const playDiceFx = useCallback((event: DiceFxPayload) => {
@@ -350,6 +367,10 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       .on("broadcast", { event: "cinematic_roll" }, ({ payload }) => {
         playDiceFx(payload as DiceFxPayload);
       })
+      .on("broadcast", { event: "turn_announce" }, ({ payload }) => {
+        const name = (payload as { name?: string })?.name;
+        if (name) playTurnBanner(name);
+      })
       .subscribe();
 
     combatChannelRef.current = channel;
@@ -358,7 +379,19 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       combatChannelRef.current = null;
       supabase.removeChannel(channel);
     };
-  }, [activeMesa, playCombatFx, playDiceFx, salaAtiva?.id]);
+  }, [activeMesa, playCombatFx, playDiceFx, playTurnBanner, salaAtiva?.id]);
+
+  const publishTurnAnnounce = useCallback(
+    (name: string) => {
+      playTurnBanner(name);
+      void combatChannelRef.current?.send({
+        type: "broadcast",
+        event: "turn_announce",
+        payload: { name },
+      });
+    },
+    [playTurnBanner],
+  );
 
   const publishDiceFx = useCallback(
     (event: DiceFxPayload) => {
@@ -1046,10 +1079,19 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               onSelectToken={setSelectedToken}
               selectedTokenId={selectedToken?.id ?? null}
               onClose={() => setInitiativeOpen(false)}
+              onAnnounceTurn={publishTurnAnnounce}
             />
           ) : null}
           <CombatCinematicOverlay event={combatFx} />
           <DiceCinematicOverlay event={diceFx} />
+          {turnBanner ? (
+            <div className="pointer-events-none fixed inset-x-0 top-[18vh] z-[78] flex justify-center px-4">
+              <div className="aq-turn-banner">
+                <span className="aq-kicker">Ordem de combate</span>
+                <span className={`${cinzel.className} aq-turn-name`}>Turno de {turnBanner}</span>
+              </div>
+            </div>
+          ) : null}
         </>
       ) : null}
 

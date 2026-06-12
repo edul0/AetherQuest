@@ -2525,3 +2525,135 @@ label {
     max-width: min(46rem, calc(100vw - 30rem)) !important;
   }
 }
+
+/* ── Living tabletop: idle animations, combat floaters, map depth ─────── */
+
+/* respiracao dos retratos circulares e visao de topo */
+@keyframes aq-token-bob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3.5px) scale(1.014); }
+}
+
+.aq-token-bob {
+  animation: aq-token-bob 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* standees balancam suavemente apoiados na base */
+@keyframes aq-token-sway {
+  0%, 100% { transform: rotate(-1.3deg); }
+  50% { transform: rotate(1.3deg); }
+}
+
+.aq-token-sway {
+  transform-origin: 50% 100%;
+  animation: aq-token-sway 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* numeros de dano flutuantes sobre o token atingido */
+.aq-float-dmg {
+  transform: translateX(-50%);
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ff7b72;
+  text-shadow:
+    0 0 14px rgba(239, 68, 68, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.8);
+  animation: aq-float-rise 1.65s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.aq-float-dmg[data-tone="miss"] {
+  font-size: 0.95rem;
+  letter-spacing: 0.22em;
+  color: #cbd5e1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.aq-float-dmg[data-tone="heal"] {
+  color: #86efac;
+  text-shadow:
+    0 0 14px rgba(34, 197, 94, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+@keyframes aq-float-rise {
+  0% { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.7); }
+  16% { opacity: 1; transform: translateX(-50%) translateY(-6px) scale(1.18); }
+  32% { transform: translateX(-50%) translateY(-14px) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-52px) scale(0.92); }
+}
+
+/* anuncio de turno transmitido para toda a mesa */
+.aq-turn-banner {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  border: 1px solid rgba(174, 224, 232, 0.26);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(157, 226, 234, 0.14), transparent 70%),
+    rgba(5, 14, 23, 0.88);
+  padding: 0.8rem 2rem;
+  box-shadow:
+    0 0 38px rgba(74, 217, 217, 0.18),
+    0 18px 48px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(16px);
+  animation: aq-turn-pop 2.6s ease both;
+}
+
+.aq-turn-name {
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--aq-title);
+  text-shadow: 0 0 20px rgba(74, 217, 217, 0.4);
+}
+
+@keyframes aq-turn-pop {
+  0% { opacity: 0; transform: translateY(-18px) scale(0.94); }
+  10% { opacity: 1; transform: translateY(0) scale(1); }
+  86% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-10px) scale(0.97); }
+}
+
+/* mapa como tabuleiro fisico: borda, sombra projetada e luz de cena */
+.aq-map-board {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, 0.6),
+    0 6px 22px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(174, 224, 232, 0.12);
+}
+
+.aq-map-board img {
+  filter: saturate(1.07) contrast(1.05);
+}
+
+.aq-map-depth {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(234, 244, 246, 0.07), transparent 46%),
+    radial-gradient(ellipse at 50% 115%, rgba(2, 8, 14, 0.34), transparent 58%);
+  box-shadow:
+    inset 0 0 110px rgba(2, 8, 14, 0.5),
+    inset 0 1px 0 rgba(234, 244, 246, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aq-token-bob,
+  .aq-token-sway,
+  .aq-float-dmg,
+  .aq-turn-banner {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
