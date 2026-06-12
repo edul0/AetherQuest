@@ -40,7 +40,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0b1f33",
+  themeColor: "#10201a",
 }
 
 export default function RootLayout({
@@ -50,7 +50,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR">
-      <body className={`${cinzel.variable} ${lora.variable} bg-[#0a0f12] text-[#e2dfd2]`}>
+      <body className={`${cinzel.variable} ${lora.variable} bg-[#10201a] text-[#d9d3b8]`}>
         <AuthSessionBanner />
         {children}
       </body>
