@@ -293,6 +293,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [combatFx, setCombatFx] = useState<CinematicCombatPayload | null>(null);
   const [diceFx, setDiceFx] = useState<DiceFxPayload | null>(null);
   const [turnBanner, setTurnBanner] = useState<string | null>(null);
+  const [sceneIntro, setSceneIntro] = useState<string | null>(null);
   const [initiativeOpen, setInitiativeOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -371,6 +372,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         const name = (payload as { name?: string })?.name;
         if (name) playTurnBanner(name);
       })
+      .on("broadcast", { event: "map_ping" }, ({ payload }) => {
+        if (payload) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: payload }));
+      })
       .subscribe();
 
     combatChannelRef.current = channel;
@@ -392,6 +396,28 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     },
     [playTurnBanner],
   );
+
+  const chatAuthor = useMemo(() => {
+    if (role === "mestre") return "Mestre";
+    return fichas.find((entry) => entry.id === fichaEscolhidaId)?.nome_personagem;
+  }, [fichaEscolhidaId, fichas, role]);
+
+  useEffect(() => {
+    const handlePingRequest = (event: Event) => {
+      const detail = (event as CustomEvent<{ x: number; y: number }>).detail;
+      if (!detail) return;
+      const ping = {
+        id: `ping-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        x: detail.x,
+        y: detail.y,
+        author: chatAuthor ?? "Aventureiro",
+      };
+      window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: ping }));
+      void combatChannelRef.current?.send({ type: "broadcast", event: "map_ping", payload: ping });
+    };
+    window.addEventListener("aq-map-ping-request", handlePingRequest as EventListener);
+    return () => window.removeEventListener("aq-map-ping-request", handlePingRequest as EventListener);
+  }, [chatAuthor]);
 
   const publishDiceFx = useCallback(
     (event: DiceFxPayload) => {
@@ -418,10 +444,6 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   );
 
   const fichaSelecionada = selectedToken?.ficha_id ? fichasMap[selectedToken.ficha_id] ?? null : null;
-  const chatAuthor = useMemo(() => {
-    if (role === "mestre") return "Mestre";
-    return fichas.find((entry) => entry.id === fichaEscolhidaId)?.nome_personagem;
-  }, [fichaEscolhidaId, fichas, role]);
   const fichaHref = (fichaId: string) => `/fichas/${fichaId}${salaAtiva?.id ? `?mesa=${encodeURIComponent(salaAtiva.id)}` : ""}`;
   const mesasDisponiveis = useMemo(() => salas.filter((sala) => sala.status !== "arquivada"), [salas]);
   const mesasNaoAtivas = useMemo(() => mesasDisponiveis.filter((sala) => sala.id !== salaAtiva?.id), [mesasDisponiveis, salaAtiva?.id]);
@@ -681,6 +703,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       return next;
     });
   }, [cenaAtiva?.id, cenaAtiva?.grid_size, cenaAtiva?.grid_opacity, cenaAtiva?.show_grid, cenaAtiva?.map_scale, cenaAtiva?.map_offset_x, cenaAtiva?.map_offset_y, cenaAtiva?.snap_to_grid]);
+
+  useEffect(() => {
+    if (!activeMesa || !cenaAtiva?.nome) return;
+    setSceneIntro(cenaAtiva.nome);
+    const timer = window.setTimeout(() => setSceneIntro(null), 2300);
+    return () => window.clearTimeout(timer);
+    // dispara apenas na troca de cena (nome usado so para exibicao)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeMesa, cenaAtiva?.id]);
 
   useEffect(() => setRoomNameDraft(salaAtiva?.nome ?? ""), [salaAtiva?.id, salaAtiva?.nome]);
   useEffect(() => setShellOpen(!activeMesa), [activeMesa]);
@@ -1089,6 +1120,14 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               <div className="aq-turn-banner">
                 <span className="aq-kicker">Ordem de combate</span>
                 <span className={`${cinzel.className} aq-turn-name`}>Turno de {turnBanner}</span>
+              </div>
+            </div>
+          ) : null}
+          {sceneIntro ? (
+            <div className="aq-scene-intro pointer-events-none fixed inset-0 z-[76] flex items-center justify-center">
+              <div className="aq-scene-intro-card">
+                <span className="aq-kicker">Cena</span>
+                <span className={`${cinzel.className} aq-scene-intro-name`}>{sceneIntro}</span>
               </div>
             </div>
           ) : null}

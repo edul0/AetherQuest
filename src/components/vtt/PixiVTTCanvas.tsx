@@ -30,6 +30,7 @@ interface VTTCanvasProps {
   onFichasMapChange?: (map: Record<string, FichaVTTSnapshot>) => void;
   onTokensChange?: (tokens: Token[]) => void;
   scenePreferences: SceneViewPreferences;
+  canEditScene?: boolean;
 }
 
 const DEFAULT_CAMERA: Camera = { x: 0, y: 0, zoom: 1 };
@@ -105,6 +106,13 @@ type CombatFloater = {
   tone: "damage" | "miss" | "heal";
 };
 
+type MapPing = {
+  id: string;
+  x: number;
+  y: number;
+  author?: string;
+};
+
 export default function PixiVTTCanvas({
   cenaId,
   mapaUrl,
@@ -113,6 +121,7 @@ export default function PixiVTTCanvas({
   onFichasMapChange,
   onTokensChange,
   scenePreferences,
+  canEditScene = false,
 }: VTTCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const pixiRef = useRef<PixiModule | null>(null);
@@ -135,6 +144,9 @@ export default function PixiVTTCanvas({
   const pendingMapOffsetRef = useRef<Point | null>(null);
   const sizeInflightRef = useRef(new Set<string>());
   const cutoutInflightRef = useRef(new Set<string>());
+  const fogPersistTimerRef = useRef<number | null>(null);
+  const fogPersistUnavailableRef = useRef(false);
+  const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
 
   const [tokens, setTokens] = useState<Token[]>([]);
   const [camera, setCamera] = useState<Camera>(DEFAULT_CAMERA);
@@ -147,6 +159,7 @@ export default function PixiVTTCanvas({
   const [cutoutImages, setCutoutImages] = useState<Record<string, string>>({});
   const [imageSizes, setImageSizes] = useState<Record<string, { width: number; height: number }>>({});
   const [combatFloaters, setCombatFloaters] = useState<CombatFloater[]>([]);
+  const [mapPings, setMapPings] = useState<MapPing[]>([]);
 
   const fichaIds = useMemo(() => tokens.map((token) => token.ficha_id).filter((id): id is string => Boolean(id)), [tokens]);
   const fichasMap = useTokenFichaSync(fichaIds);
@@ -350,6 +363,65 @@ export default function PixiVTTCanvas({
     return () => window.removeEventListener("resize", resize);
   }, []);
 
+  // ── nevoa de guerra: carregada da cena e sincronizada com os jogadores ──
+  useEffect(() => {
+    let active = true;
+
+    const loadFog = async () => {
+      const { data, error } = await supabase.from("cenas").select("fog_cells").eq("id", cenaId).maybeSingle();
+      if (!active || error || !data) return;
+      const cells = Array.isArray((data as { fog_cells?: unknown }).fog_cells) ? ((data as { fog_cells: string[] }).fog_cells) : [];
+      const next = new Set(cells);
+      fogMapRef.current = next;
+      setFogMap(next);
+    };
+
+    void loadFog();
+
+    const channel = supabase
+      .channel(`fog_sync_${cenaId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "cenas", filter: `id=eq.${cenaId}` }, (payload) => {
+        if (canEditScene) return; // quem pinta a nevoa e a fonte da verdade
+        const cells = Array.isArray((payload.new as { fog_cells?: unknown })?.fog_cells) ? ((payload.new as { fog_cells: string[] }).fog_cells) : [];
+        const next = new Set(cells);
+        fogMapRef.current = next;
+        setFogMap(next);
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [canEditScene, cenaId]);
+
+  const persistFog = useCallback(() => {
+    if (!canEditScene || fogPersistUnavailableRef.current) return;
+    if (fogPersistTimerRef.current) window.clearTimeout(fogPersistTimerRef.current);
+    fogPersistTimerRef.current = window.setTimeout(async () => {
+      const cells = Array.from(fogMapRef.current);
+      const { error } = await withFreshSession(() => supabase.from("cenas").update({ fog_cells: cells }).eq("id", cenaId));
+      if (error) {
+        // banco sem a coluna fog_cells: segue funcionando localmente
+        fogPersistUnavailableRef.current = true;
+        console.warn("[PixiVTTCanvas] nevoa nao persistida:", error.message);
+      }
+    }, 600);
+  }, [canEditScene, cenaId]);
+
+  useEffect(() => {
+    const handleMapPing = (event: Event) => {
+      const detail = (event as CustomEvent<MapPing>).detail;
+      if (!detail?.id) return;
+      setMapPings((current) => [...current.filter((ping) => ping.id !== detail.id), detail]);
+      window.setTimeout(() => {
+        setMapPings((current) => current.filter((ping) => ping.id !== detail.id));
+      }, 2400);
+    };
+    window.addEventListener("aq-map-ping", handleMapPing as EventListener);
+    return () => window.removeEventListener("aq-map-ping", handleMapPing as EventListener);
+  }, []);
+
   useEffect(() => {
     const handleCombatFloat = (event: Event) => {
       const detail = (event as CustomEvent<{ tokenId?: string; text?: string; tone?: CombatFloater["tone"] }>).detail;
@@ -534,18 +606,22 @@ export default function PixiVTTCanvas({
     [worldToCell, screenToWorld],
   );
 
-  const toggleFogCell = useCallback((cellKey: string, painting: boolean) => {
-    setFogMap((current) => {
-      const next = new Set(current);
-      if (painting) {
-        next.add(cellKey);
-      } else {
-        next.delete(cellKey);
-      }
-      fogMapRef.current = next;
-      return next;
-    });
-  }, []);
+  const toggleFogCell = useCallback(
+    (cellKey: string, painting: boolean) => {
+      setFogMap((current) => {
+        const next = new Set(current);
+        if (painting) {
+          next.add(cellKey);
+        } else {
+          next.delete(cellKey);
+        }
+        fogMapRef.current = next;
+        return next;
+      });
+      persistFog();
+    },
+    [persistFog],
+  );
 
   const updatePinchIfNeeded = (nextPointers: Map<number, Point>) => {
     if (nextPointers.size < 2) return false;
@@ -577,6 +653,18 @@ export default function PixiVTTCanvas({
     event.currentTarget.setPointerCapture(event.pointerId);
     pointersRef.current.set(event.pointerId, point);
     if (updatePinchIfNeeded(pointersRef.current)) return;
+
+    // duplo clique/toque no tabuleiro = ping para a mesa inteira
+    if (scenePreferences.toolMode === "select" || scenePreferences.toolMode === "pan") {
+      const now = performance.now();
+      const last = lastTapRef.current;
+      lastTapRef.current = { t: now, x: point.x, y: point.y };
+      if (last && now - last.t < 360 && Math.hypot(point.x - last.x, point.y - last.y) < 28) {
+        lastTapRef.current = null;
+        const world = screenToWorld(point);
+        window.dispatchEvent(new CustomEvent("aq-map-ping-request", { detail: { x: world.x, y: world.y } }));
+      }
+    }
 
     if (scenePreferences.toolMode === "measure") {
       const worldPoint = screenToWorld(point);
@@ -717,18 +805,19 @@ export default function PixiVTTCanvas({
       grid.stroke({ width: 1 / camera.zoom, color: 0x4ad9d9, alpha: scenePreferences.gridOpacity });
     }
 
-    // ── fog of war ────────────────────────────────────────────────────────
+    // ── fog of war (mestre enxerga atraves; jogador nao) ─────────────────
     if (fogLayer) {
       fogLayer.clear();
       if (fogMap.size > 0) {
         const gs = scenePreferences.gridSize || 50;
+        const fogAlpha = canEditScene ? 0.55 : 0.94;
         fogMap.forEach((key) => {
           const [gx, gy] = key.split(",").map(Number);
-          fogLayer.rect(gx * gs, gy * gs, gs, gs).fill({ color: 0x000000, alpha: 0.82 });
+          fogLayer.rect(gx * gs, gy * gs, gs, gs).fill({ color: 0x02080e, alpha: fogAlpha });
         });
       }
     }
-  }, [camera, fogMap, scenePreferences.gridOpacity, scenePreferences.gridSize, scenePreferences.showGrid, size.height, size.width]);
+  }, [camera, canEditScene, fogMap, scenePreferences.gridOpacity, scenePreferences.gridSize, scenePreferences.showGrid, size.height, size.width]);
 
   // ── tokens (separate effect: not rebuilt on every camera/pan frame) ─────
   useEffect(() => {
@@ -918,6 +1007,20 @@ export default function PixiVTTCanvas({
             className={`h-full w-full max-w-none shadow-[0_12px_34px_rgba(0,0,0,0.55)] ${tokenImage.mode === "standee" ? "aq-token-sway drop-shadow-[0_18px_18px_rgba(0,0,0,0.62)]" : "aq-token-bob"}`}
             style={tokenImage.imgStyle}
           />
+        </div>
+      ))}
+
+      {/* map pings */}
+      {mapPings.map((ping) => (
+        <div
+          key={ping.id}
+          className="aq-map-ping pointer-events-none fixed z-[58]"
+          style={{ left: (ping.x - camera.x) * camera.zoom, top: (ping.y - camera.y) * camera.zoom }}
+        >
+          <span className="aq-map-ping-ring" />
+          <span className="aq-map-ping-ring aq-map-ping-ring-2" />
+          <span className="aq-map-ping-core" />
+          {ping.author ? <span className="aq-map-ping-author">{ping.author}</span> : null}
         </div>
       ))}
 
