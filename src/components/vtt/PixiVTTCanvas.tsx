@@ -53,9 +53,9 @@ const CONDITION_HEX: Record<string, number> = {
 };
 
 function resolveTokenSize(token: Token, viewportWidth: number) {
-  const base = viewportWidth < 768 ? 132 : 116;
+  const base = viewportWidth < 768 ? 104 : 94;
   const multiplier = Number(token.size ?? 1);
-  return clamp(base * (Number.isFinite(multiplier) ? multiplier : 1), 88, viewportWidth < 768 ? 260 : 240);
+  return clamp(base * (Number.isFinite(multiplier) ? multiplier : 1), 76, viewportWidth < 768 ? 210 : 190);
 }
 
 function tokenConditions(token: Token) {
@@ -241,12 +241,12 @@ export default function PixiVTTCanvas({
         const base = tokenPx;
         const width =
           mode === "standee"
-            ? clamp(base * 1.72 * aspect, base * 0.55, base * 1.5)
+            ? clamp(base * 1.5 * aspect, base * 0.5, base * 1.3)
             : mode === "top"
-              ? base * 0.96
-              : base * 0.86;
-        const height = mode === "standee" ? base * 1.72 : mode === "top" ? base * 0.96 : base * 0.86;
-        const yAnchor = mode === "standee" ? 0.96 : 0.5;
+              ? base * 0.94
+              : base * 0.84;
+        const height = mode === "standee" ? base * 1.5 : mode === "top" ? base * 0.94 : base * 0.84;
+        const yAnchor = mode === "standee" ? 0.95 : 0.5;
         const processedCutout = cutoutImages[url];
         const useBlendFallback = cutout && (!processedCutout || processedCutout === url);
         const phase = idlePhase(token.id);
