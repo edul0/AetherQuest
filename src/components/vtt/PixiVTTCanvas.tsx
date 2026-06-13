@@ -173,6 +173,8 @@ export default function PixiVTTCanvas({
   const sizeRef = useRef({ width: 1, height: 1 });
   const boardPlaneRef = useRef<HTMLDivElement | null>(null);
   const perspRef = useRef(false);
+  const lightingRef = useRef<HTMLDivElement | null>(null);
+  const darknessRef = useRef(false);
 
   const [tokens, setTokens] = useState<Token[]>([]);
   const [zoomPct, setZoomPct] = useState(100);
@@ -310,6 +312,7 @@ export default function PixiVTTCanvas({
   useEffect(() => { floatersRef.current = combatFloaters; }, [combatFloaters]);
   useEffect(() => { measureLineRef.current = measureLine; }, [measureLine]);
   useEffect(() => { ambianceRef.current = scenePreferences.ambiance; }, [scenePreferences.ambiance]);
+  useEffect(() => { darknessRef.current = scenePreferences.darkness; }, [scenePreferences.darkness]);
   useEffect(() => {
     gridParamsRef.current = { show: scenePreferences.showGrid, size: scenePreferences.gridSize || 50, opacity: scenePreferences.gridOpacity };
     gridOriginRef.current = ""; // forca redesenho do grid
@@ -678,6 +681,38 @@ export default function PixiVTTCanvas({
           measureElRef.current.style.top = `${pr.y - 44}px`;
         }
 
+        // ── escuridao dinamica: trevas com pocas de luz nos personagens ───
+        const lightEl = lightingRef.current;
+        if (lightEl) {
+          if (!darknessRef.current) {
+            if (lightEl.style.opacity !== "0") {
+              lightEl.style.opacity = "0";
+              lightEl.style.maskImage = "none";
+              (lightEl.style as any).webkitMaskImage = "none";
+            }
+          } else {
+            lightEl.style.opacity = canEditScene ? "0.58" : "0.95";
+            const toks = latestTokensRef.current;
+            if (toks.length) {
+              let mask = "";
+              for (const token of toks) {
+                if (token.visible_to_players === false && !canEditScene) continue;
+                const a = anim.get(token.id) ?? { x: token.x, y: token.y };
+                const pr = project((a.x - cam.x) * z, (a.y - cam.y) * z);
+                const R = Math.max(40, resolveTokenSize(token, sizeRef.current.width) * 2.7 * z * pr.k);
+                mask += `${mask ? "," : ""}radial-gradient(circle ${R.toFixed(0)}px at ${pr.x.toFixed(0)}px ${pr.y.toFixed(0)}px, transparent 0%, transparent 54%, black 100%)`;
+              }
+              lightEl.style.maskImage = mask || "none";
+              (lightEl.style as any).webkitMaskImage = mask || "none";
+              (lightEl.style as any).maskComposite = "intersect";
+              (lightEl.style as any).webkitMaskComposite = "source-in";
+            } else {
+              lightEl.style.maskImage = "none";
+              (lightEl.style as any).webkitMaskImage = "none";
+            }
+          }
+        }
+
         // ── atmosfera (particulas em tela cheia) ──────────────────────────
         const parts = particlesRef.current;
         if (parts.length) {
@@ -910,8 +945,8 @@ export default function PixiVTTCanvas({
     if (scenePreferences.toolMode === "select") {
       const token = hitTokenAt(screenToWorld(point));
       if (token) {
+        // tocar = selecionar (no pointerUp); arrastar = mover. NAO abre a ficha no toque.
         dragRef.current = { type: "token", tokenId: token.id, startPointer: point, startToken: { x: token.x, y: token.y }, moved: false };
-        onSelectToken(token);
       } else {
         // arrastar o vazio no modo selecao = pan da camera (otimo no touch)
         onSelectToken(null);
@@ -940,6 +975,9 @@ export default function PixiVTTCanvas({
       return;
     }
     if (drag.type === "token") {
+      // limiar: so vira "arrasto" depois de mover ~9px — um toque curto continua sendo seleção
+      const moveDist = Math.hypot(point.x - drag.startPointer.x, point.y - drag.startPointer.y);
+      if (!drag.moved && moveDist < 9) return;
       const z = renderCamRef.current.zoom;
       const next = snapPoint(
         {
@@ -1271,6 +1309,14 @@ export default function PixiVTTCanvas({
           {/* o canvas Pixi (grid, fog, aneis dos tokens) e anexado aqui */}
         </div>
       </div>
+
+      {/* escuridao dinamica (poças de luz nos personagens) */}
+      <div
+        ref={lightingRef}
+        className="pointer-events-none fixed inset-0 z-[9]"
+        aria-hidden="true"
+        style={{ opacity: 0, background: "radial-gradient(circle at 50% 40%, #050b1a, #02050d)", transition: "opacity 500ms ease" }}
+      />
       {tokenImageOverlays.map((tokenImage) => (
         <div
           key={tokenImage.id}

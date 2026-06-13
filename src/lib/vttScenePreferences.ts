@@ -14,6 +14,7 @@ export const DEFAULT_SCENE_VIEW_PREFERENCES: SceneViewPreferences = {
   toolMode: "select",
   snapToGrid: true,
   ambiance: "dust",
+  darkness: false,
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -31,6 +32,7 @@ export function normalizeScenePreferences(input?: Partial<SceneViewPreferences>)
     toolMode: input?.toolMode ?? DEFAULT_SCENE_VIEW_PREFERENCES.toolMode,
     snapToGrid: input?.snapToGrid ?? DEFAULT_SCENE_VIEW_PREFERENCES.snapToGrid,
     ambiance: AMBIANCE_VALUES.includes(input?.ambiance as AmbiancePreset) ? (input!.ambiance as AmbiancePreset) : DEFAULT_SCENE_VIEW_PREFERENCES.ambiance,
+    darkness: input?.darkness ?? DEFAULT_SCENE_VIEW_PREFERENCES.darkness,
   };
 }
 
