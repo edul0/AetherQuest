@@ -1,6 +1,8 @@
-import { SceneViewPreferences } from "./types";
+import { AmbiancePreset, SceneViewPreferences } from "./types";
 
 const STORAGE_PREFIX = "aq:scene-view:";
+
+const AMBIANCE_VALUES: AmbiancePreset[] = ["none", "dust", "embers", "snow", "arcane", "rain"];
 
 export const DEFAULT_SCENE_VIEW_PREFERENCES: SceneViewPreferences = {
   gridSize: 50,
@@ -11,6 +13,7 @@ export const DEFAULT_SCENE_VIEW_PREFERENCES: SceneViewPreferences = {
   mapOffsetY: 0,
   toolMode: "select",
   snapToGrid: true,
+  ambiance: "dust",
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -27,6 +30,7 @@ export function normalizeScenePreferences(input?: Partial<SceneViewPreferences>)
     mapOffsetY: Number(input?.mapOffsetY ?? DEFAULT_SCENE_VIEW_PREFERENCES.mapOffsetY),
     toolMode: input?.toolMode ?? DEFAULT_SCENE_VIEW_PREFERENCES.toolMode,
     snapToGrid: input?.snapToGrid ?? DEFAULT_SCENE_VIEW_PREFERENCES.snapToGrid,
+    ambiance: AMBIANCE_VALUES.includes(input?.ambiance as AmbiancePreset) ? (input!.ambiance as AmbiancePreset) : DEFAULT_SCENE_VIEW_PREFERENCES.ambiance,
   };
 }
 

@@ -186,6 +186,8 @@ export interface FichaVTTSnapshot {
 
 export type VTTToolMode = "select" | "pan" | "measure" | "map" | "fog";
 
+export type AmbiancePreset = "none" | "dust" | "embers" | "snow" | "arcane" | "rain";
+
 export interface SceneViewPreferences {
   gridSize: number;
   gridOpacity: number;
@@ -195,4 +197,5 @@ export interface SceneViewPreferences {
   mapOffsetY: number;
   toolMode: VTTToolMode;
   snapToGrid: boolean;
+  ambiance: AmbiancePreset;
 }

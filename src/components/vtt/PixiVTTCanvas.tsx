@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, RotateCcw, X } from "lucide-react";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
-import { FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
+import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
 
 type Point = { x: number; y: number };
@@ -138,8 +138,6 @@ export default function PixiVTTCanvas({
   const overlayDivRefs = useRef(new Map<string, HTMLDivElement>());
   const overlayMetaRef = useRef(new Map<string, { width: number; height: number; yAnchor: number }>());
   const pixiWrapperRefs = useRef(new Map<string, any>());
-  const cameraRafRef = useRef<number | null>(null);
-  const pendingCameraRef = useRef<Camera | null>(null);
   const mapRafRef = useRef<number | null>(null);
   const pendingMapOffsetRef = useRef<Point | null>(null);
   const sizeInflightRef = useRef(new Set<string>());
@@ -148,8 +146,31 @@ export default function PixiVTTCanvas({
   const fogPersistUnavailableRef = useRef(false);
   const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
 
+  // ── motor de camera dirigido pelo ticker (suave + inercial) ────────────
+  const renderCamRef = useRef<Camera>({ ...DEFAULT_CAMERA }); // o que e desenhado (interpolado)
+  const targetCamRef = useRef<Camera>({ ...DEFAULT_CAMERA }); // para onde a camera caminha
+  const camVelRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const panSampleRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  const mapDivRef = useRef<HTMLDivElement | null>(null);
+  const mapFrameRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
+  const tokenAnimRef = useRef(new Map<string, { x: number; y: number }>());
+  const dragTokenPosRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const gridParamsRef = useRef({ show: true, size: 50, opacity: 0.12 });
+  const gridOriginRef = useRef<string>("");
+  const atmosphereLayerRef = useRef<any>(null);
+  const particlesRef = useRef<Array<{ s: any; vx: number; vy: number; sway: number; phase: number; baseAlpha: number; spin: number }>>([]);
+  const ambianceRef = useRef<AmbiancePreset>("dust");
+  const pingElRefs = useRef(new Map<string, HTMLDivElement>());
+  const floaterElRefs = useRef(new Map<string, HTMLDivElement>());
+  const measureElRef = useRef<HTMLDivElement | null>(null);
+  const mapPingsRef = useRef<MapPing[]>([]);
+  const floatersRef = useRef<CombatFloater[]>([]);
+  const measureLineRef = useRef<{ start: Point; end: Point } | null>(null);
+  const zoomPctRef = useRef(100);
+  const sizeRef = useRef({ width: 1, height: 1 });
+
   const [tokens, setTokens] = useState<Token[]>([]);
-  const [camera, setCamera] = useState<Camera>(DEFAULT_CAMERA);
+  const [zoomPct, setZoomPct] = useState(100);
   const [fogMap, setFogMap] = useState<FogMap>(new Set<string>());
   const [measureLine, setMeasureLine] = useState<{ start: Point; end: Point } | null>(null);
   const fogMapRef = useRef<FogMap>(new Set<string>());
@@ -163,7 +184,20 @@ export default function PixiVTTCanvas({
 
   const fichaIds = useMemo(() => tokens.map((token) => token.ficha_id).filter((id): id is string => Boolean(id)), [tokens]);
   const fichasMap = useTokenFichaSync(fichaIds);
-  const screenToWorld = useCallback((point: Point, cam = camera) => ({ x: cam.x + point.x / cam.zoom, y: cam.y + point.y / cam.zoom }), [camera]);
+  const screenToWorld = useCallback((point: Point, cam?: Camera) => {
+    const c = cam ?? renderCamRef.current;
+    return { x: c.x + point.x / c.zoom, y: c.y + point.y / c.zoom };
+  }, []);
+
+  // camera alvo; renderCam persegue no ticker. So o zoom (raro) toca o React p/ o HUD.
+  const setCameraTarget = useCallback((next: Camera) => {
+    targetCamRef.current = { x: next.x, y: next.y, zoom: clamp(next.zoom, 0.35, 3.6) };
+    const pct = Math.round(targetCamRef.current.zoom * 100);
+    if (pct !== zoomPctRef.current) {
+      zoomPctRef.current = pct;
+      setZoomPct(pct);
+    }
+  }, []);
 
   const mapFrame = useMemo(() => {
     if (!mapaUrl || !mapSize) return null;
@@ -179,20 +213,11 @@ export default function PixiVTTCanvas({
     };
   }, [mapSize, mapaUrl, scenePreferences.mapOffsetX, scenePreferences.mapOffsetY, scenePreferences.mapScale, size.height, size.width]);
 
-  const domMapStyle = useMemo<React.CSSProperties | undefined>(() => {
-    if (!mapFrame) return undefined;
-    return {
-      position: "absolute",
-      left: 0,
-      top: 0,
-      width: mapFrame.width * camera.zoom,
-      height: mapFrame.height * camera.zoom,
-      transform: `translate3d(${(mapFrame.x - camera.x) * camera.zoom}px, ${(mapFrame.y - camera.y) * camera.zoom}px, 0)`,
-      transformOrigin: "0 0",
-      zIndex: 1,
-    };
-  }, [camera.x, camera.y, camera.zoom, mapFrame]);
+  useEffect(() => {
+    mapFrameRef.current = mapFrame;
+  }, [mapFrame]);
 
+  // tamanho dos overlays calculado em zoom=1; o ticker aplica translate+scale por frame.
   const tokenImageOverlays = useMemo(() => {
     return tokens
       .map((token) => {
@@ -205,7 +230,7 @@ export default function PixiVTTCanvas({
         const requestedMode = tokenVisualMode(token, ficha);
         const mode = requestedMode === "portrait" && natural && aspect < 0.82 ? "standee" : requestedMode;
         const cutout = shouldCutoutWhite(token, ficha) || mode === "standee";
-        const base = tokenPx * camera.zoom;
+        const base = tokenPx;
         const width =
           mode === "standee"
             ? clamp(base * 1.45 * aspect, base * 0.46, base * 1.25)
@@ -227,13 +252,15 @@ export default function PixiVTTCanvas({
           width,
           height,
           yAnchor,
+          zIndex: 4 + (token.z_index ?? 0),
           wrapperStyle: {
             position: "absolute",
             left: 0,
             top: 0,
             width,
             height,
-            transform: `translate3d(${(token.x - camera.x) * camera.zoom - width / 2}px, ${(token.y - camera.y) * camera.zoom - height * yAnchor}px, 0)`,
+            transformOrigin: "0 0",
+            willChange: "transform",
             zIndex: 4 + (token.z_index ?? 0),
           } satisfies React.CSSProperties,
           imgStyle: {
@@ -250,13 +277,22 @@ export default function PixiVTTCanvas({
         };
       })
       .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
-  }, [camera.x, camera.y, camera.zoom, cutoutImages, fichasMap, imageSizes, size.width, tokens]);
+  }, [cutoutImages, fichasMap, imageSizes, size.width, tokens]);
 
   useEffect(() => {
     const map = overlayMetaRef.current;
     map.clear();
     tokenImageOverlays.forEach((overlay) => map.set(overlay.id, { width: overlay.width, height: overlay.height, yAnchor: overlay.yAnchor }));
   }, [tokenImageOverlays]);
+
+  useEffect(() => { mapPingsRef.current = mapPings; }, [mapPings]);
+  useEffect(() => { floatersRef.current = combatFloaters; }, [combatFloaters]);
+  useEffect(() => { measureLineRef.current = measureLine; }, [measureLine]);
+  useEffect(() => { ambianceRef.current = scenePreferences.ambiance; }, [scenePreferences.ambiance]);
+  useEffect(() => {
+    gridParamsRef.current = { show: scenePreferences.showGrid, size: scenePreferences.gridSize || 50, opacity: scenePreferences.gridOpacity };
+    gridOriginRef.current = ""; // forca redesenho do grid
+  }, [scenePreferences.showGrid, scenePreferences.gridSize, scenePreferences.gridOpacity]);
 
   useEffect(() => {
     const urls = tokens
@@ -357,7 +393,11 @@ export default function PixiVTTCanvas({
   useEffect(() => onFichasMapChange?.(fichasMap), [fichasMap, onFichasMapChange]);
 
   useEffect(() => {
-    const resize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
+    const resize = () => {
+      const next = { width: window.innerWidth, height: window.innerHeight };
+      sizeRef.current = next;
+      setSize(next);
+    };
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
@@ -469,27 +509,144 @@ export default function PixiVTTCanvas({
       const tokenLayer = new PIXI.Container();
       const fogLayer = new PIXI.Graphics();
       const measureLayer = new PIXI.Graphics();
+      const atmosphere = new PIXI.Container(); // tela cheia, acima do mundo
       tokenLayer.sortableChildren = true;
       world.addChild(grid, tokenLayer, fogLayer, measureLayer);
       app.stage.addChild(world);
+      app.stage.addChild(atmosphere);
       appRef.current = app;
       worldRef.current = world;
       gridRef.current = grid;
       tokenLayerRef.current = tokenLayer;
       fogLayerRef.current = fogLayer;
       measureLayerRef.current = measureLayer;
+      atmosphereLayerRef.current = atmosphere;
 
-      // respiracao sutil dos tokens desenhados em Pixi (os com imagem animam via CSS)
-      app.ticker.add(() => {
-        const layer = tokenLayerRef.current;
-        if (!layer) return;
+      // ── TICKER UNIFICADO: dono unico de toda a animacao por frame ───────
+      app.ticker.add((ticker: any) => {
+        const dragging = dragRef.current != null;
+        const cam = renderCamRef.current;
+        const target = targetCamRef.current;
+        const dt = Math.min(2.5, (ticker?.deltaTime ?? 1));
+
+        // inercia: empurra o alvo quando ha velocidade residual (pos-fling)
+        const vel = camVelRef.current;
+        if (!dragging && (Math.abs(vel.x) > 0.01 || Math.abs(vel.y) > 0.01)) {
+          target.x += vel.x * dt;
+          target.y += vel.y * dt;
+          vel.x *= 0.9;
+          vel.y *= 0.9;
+          if (Math.abs(vel.x) < 0.01) vel.x = 0;
+          if (Math.abs(vel.y) < 0.01) vel.y = 0;
+        }
+
+        // renderCam persegue o alvo (suavizacao critica, snappy mas fluida)
+        const k = dragging ? 0.5 : 0.2;
+        cam.x += (target.x - cam.x) * k * dt;
+        cam.y += (target.y - cam.y) * k * dt;
+        cam.zoom += (target.zoom - cam.zoom) * Math.min(1, 0.28 * dt);
+        if (Math.abs(cam.x - target.x) < 0.05) cam.x = target.x;
+        if (Math.abs(cam.y - target.y) < 0.05) cam.y = target.y;
+        if (Math.abs(cam.zoom - target.zoom) < 0.0005) cam.zoom = target.zoom;
+
+        const z = cam.zoom;
+        world.position.set(-cam.x * z, -cam.y * z);
+        world.scale.set(z);
+
+        // ── grid: redesenha so quando a origem em celulas muda ────────────
+        const gp = gridParamsRef.current;
+        if (gp.show) {
+          const gs = gp.size;
+          const ox = Math.floor(cam.x / gs);
+          const oy = Math.floor(cam.y / gs);
+          const sig = `${ox},${oy},${z.toFixed(2)},${gs},${gp.opacity}`;
+          if (sig !== gridOriginRef.current) {
+            gridOriginRef.current = sig;
+            grid.clear();
+            const startX = ox * gs - gs * 2;
+            const startY = oy * gs - gs * 2;
+            const endX = cam.x + sizeRef.current.width / z + gs * 2;
+            const endY = cam.y + sizeRef.current.height / z + gs * 2;
+            for (let x = startX; x <= endX; x += gs) { grid.moveTo(x, startY); grid.lineTo(x, endY); }
+            for (let y = startY; y <= endY; y += gs) { grid.moveTo(startX, y); grid.lineTo(endX, y); }
+            grid.stroke({ width: 1 / z, color: 0x8ab8ff, alpha: gp.opacity });
+          }
+        } else if (gridOriginRef.current !== "off") {
+          grid.clear();
+          gridOriginRef.current = "off";
+        }
+
+        // ── tokens: anima posicao (glide remoto) + idle ───────────────────
         const t = performance.now() / 1000;
-        for (const child of layer.children) {
-          const meta = child as any;
-          if (meta.__idle && typeof meta.__baseY === "number") {
-            child.y = meta.__baseY + Math.sin(t * 1.8 + (meta.__phase ?? 0)) * 3.4;
-            const breathe = 1 + Math.sin(t * 1.8 + (meta.__phase ?? 0) + 0.9) * 0.02;
-            child.scale.set(breathe);
+        const anim = tokenAnimRef.current;
+        const dragPos = dragTokenPosRef.current;
+        for (const token of latestTokensRef.current) {
+          const tx = dragPos && dragPos.id === token.id ? dragPos.x : token.x;
+          const ty = dragPos && dragPos.id === token.id ? dragPos.y : token.y;
+          let a = anim.get(token.id);
+          if (!a) { a = { x: tx, y: ty }; anim.set(token.id, a); }
+          if (dragPos && dragPos.id === token.id) { a.x = tx; a.y = ty; }
+          else { a.x += (tx - a.x) * Math.min(1, 0.28 * dt); a.y += (ty - a.y) * Math.min(1, 0.28 * dt); }
+
+          const wrapper = pixiWrapperRefs.current.get(token.id);
+          if (wrapper) {
+            wrapper.x = a.x;
+            if (wrapper.__idle) {
+              wrapper.y = a.y + Math.sin(t * 1.8 + (wrapper.__phase ?? 0)) * 3.4;
+              wrapper.scale.set(1 + Math.sin(t * 1.8 + (wrapper.__phase ?? 0) + 0.9) * 0.02);
+            } else {
+              wrapper.y = a.y;
+            }
+          }
+          const div = overlayDivRefs.current.get(token.id);
+          const meta = overlayMetaRef.current.get(token.id);
+          if (div && meta) {
+            const sx = (a.x - cam.x) * z - (meta.width * z) / 2;
+            const sy = (a.y - cam.y) * z - meta.height * z * meta.yAnchor;
+            div.style.transform = `translate3d(${sx}px,${sy}px,0) scale(${z})`;
+          }
+        }
+
+        // ── mapa (div DOM) ────────────────────────────────────────────────
+        const frame = mapFrameRef.current;
+        const mapDiv = mapDivRef.current;
+        if (frame && mapDiv) {
+          mapDiv.style.width = `${frame.width * z}px`;
+          mapDiv.style.height = `${frame.height * z}px`;
+          mapDiv.style.transformOrigin = "0 0";
+          mapDiv.style.transform = `translate3d(${(frame.x - cam.x) * z}px,${(frame.y - cam.y) * z}px,0)`;
+        }
+
+        // ── FX transitorios colados ao mundo (ping/dano/regua) ────────────
+        for (const ping of mapPingsRef.current) {
+          const el = pingElRefs.current.get(ping.id);
+          if (el) { el.style.left = `${(ping.x - cam.x) * z}px`; el.style.top = `${(ping.y - cam.y) * z}px`; }
+        }
+        for (const fl of floatersRef.current) {
+          const el = floaterElRefs.current.get(fl.key);
+          const a = anim.get(fl.tokenId);
+          if (el && a) { el.style.left = `${(a.x - cam.x) * z}px`; el.style.top = `${(a.y - cam.y) * z - 44 * z}px`; }
+        }
+        const ml = measureLineRef.current;
+        if (ml && measureElRef.current) {
+          measureElRef.current.style.left = `${(ml.end.x - cam.x) * z}px`;
+          measureElRef.current.style.top = `${(ml.end.y - cam.y) * z - 44}px`;
+        }
+
+        // ── atmosfera (particulas em tela cheia) ──────────────────────────
+        const parts = particlesRef.current;
+        if (parts.length) {
+          const W = sizeRef.current.width;
+          const H = sizeRef.current.height;
+          for (const p of parts) {
+            p.s.x += p.vx * dt + Math.sin(t * 0.6 + p.phase) * p.sway * dt;
+            p.s.y += p.vy * dt;
+            p.s.rotation += p.spin * dt;
+            p.s.alpha = p.baseAlpha * (0.65 + 0.35 * Math.sin(t * 1.2 + p.phase));
+            if (p.s.y > H + 20) { p.s.y = -20; p.s.x = Math.random() * W; }
+            else if (p.s.y < -20) { p.s.y = H + 20; p.s.x = Math.random() * W; }
+            if (p.s.x > W + 20) p.s.x = -20;
+            else if (p.s.x < -20) p.s.x = W + 20;
           }
         }
       });
@@ -561,31 +718,22 @@ export default function PixiVTTCanvas({
     if (error) console.error("[PixiVTTCanvas] erro ao mover token:", error);
   }, []);
 
-  // atualizacoes de camera passam por rAF: pointermove dispara a 125-1000Hz,
-  // mas so vale a pena renderizar uma vez por frame
-  const scheduleCamera = useCallback((next: Camera) => {
-    pendingCameraRef.current = next;
-    if (cameraRafRef.current != null) return;
-    cameraRafRef.current = requestAnimationFrame(() => {
-      cameraRafRef.current = null;
-      if (pendingCameraRef.current) setCamera(pendingCameraRef.current);
-    });
-  }, []);
-
   useEffect(() => {
     return () => {
-      if (cameraRafRef.current != null) cancelAnimationFrame(cameraRafRef.current);
       if (mapRafRef.current != null) cancelAnimationFrame(mapRafRef.current);
     };
   }, []);
 
+  // o zoom ancora no ponto da tela; o ticker interpola ate o alvo.
   const zoomAt = useCallback(
-    (screenPoint: Point, targetZoom: number, baseCamera = camera, baseScreenPoint = screenPoint) => {
+    (screenPoint: Point, targetZoom: number, baseCamera?: Camera, baseScreenPoint?: Point) => {
+      const base = baseCamera ?? targetCamRef.current;
+      const anchor = baseScreenPoint ?? screenPoint;
       const nextZoom = clamp(targetZoom, 0.35, 3.6);
-      const world = screenToWorld(baseScreenPoint, baseCamera);
-      scheduleCamera({ x: world.x - screenPoint.x / nextZoom, y: world.y - screenPoint.y / nextZoom, zoom: nextZoom });
+      const world = { x: base.x + anchor.x / base.zoom, y: base.y + anchor.y / base.zoom };
+      setCameraTarget({ x: world.x - screenPoint.x / nextZoom, y: world.y - screenPoint.y / nextZoom, zoom: nextZoom });
     },
-    [camera, scheduleCamera, screenToWorld],
+    [setCameraTarget],
   );
 
   const pointerFromEvent = (event: PointerEvent): Point => {
@@ -629,7 +777,7 @@ export default function PixiVTTCanvas({
     const nextCenter = center(a, b);
     const nextDistance = distance(a, b);
     if (dragRef.current?.type !== "pinch") {
-      dragRef.current = { type: "pinch", center: nextCenter, distance: nextDistance, camera };
+      dragRef.current = { type: "pinch", center: nextCenter, distance: nextDistance, camera: { ...targetCamRef.current } };
       return true;
     }
     const factor = nextDistance / Math.max(1, dragRef.current.distance);
@@ -688,7 +836,9 @@ export default function PixiVTTCanvas({
       return;
     }
     if (scenePreferences.toolMode === "pan") {
-      dragRef.current = { type: "camera", startPointer: point, startCamera: camera };
+      camVelRef.current = { x: 0, y: 0 };
+      panSampleRef.current = { x: targetCamRef.current.x, y: targetCamRef.current.y, t: performance.now() };
+      dragRef.current = { type: "camera", startPointer: point, startCamera: { ...targetCamRef.current } };
       onSelectToken(null);
     }
   };
@@ -713,40 +863,39 @@ export default function PixiVTTCanvas({
       return;
     }
     if (drag.type === "token") {
+      const z = renderCamRef.current.zoom;
       const next = snapPoint(
         {
-          x: drag.startToken.x + (point.x - drag.startPointer.x) / camera.zoom,
-          y: drag.startToken.y + (point.y - drag.startPointer.y) / camera.zoom,
+          x: drag.startToken.x + (point.x - drag.startPointer.x) / z,
+          y: drag.startToken.y + (point.y - drag.startPointer.y) / z,
         },
         scenePreferences,
       );
       dragRef.current = { ...drag, moved: true, lastPoint: next };
-      // manipulacao direta durante o arrasto: nada de re-render React/Pixi por frame
-      const wrapper = pixiWrapperRefs.current.get(drag.tokenId);
-      if (wrapper) {
-        wrapper.x = next.x;
-        wrapper.y = next.y;
-        wrapper.__baseY = next.y;
-      }
-      const div = overlayDivRefs.current.get(drag.tokenId);
-      const meta = overlayMetaRef.current.get(drag.tokenId);
-      if (div && meta) {
-        div.style.transform = `translate3d(${(next.x - camera.x) * camera.zoom - meta.width / 2}px, ${(next.y - camera.y) * camera.zoom - meta.height * meta.yAnchor}px, 0)`;
-      }
+      // o ticker posiciona via dragTokenPosRef; sem re-render React por frame
+      dragTokenPosRef.current = { id: drag.tokenId, x: next.x, y: next.y };
       return;
     }
     if (drag.type === "camera") {
-      scheduleCamera({
-        ...drag.startCamera,
-        x: drag.startCamera.x - (point.x - drag.startPointer.x) / drag.startCamera.zoom,
-        y: drag.startCamera.y - (point.y - drag.startPointer.y) / drag.startCamera.zoom,
-      });
+      const z = drag.startCamera.zoom;
+      const nx = drag.startCamera.x - (point.x - drag.startPointer.x) / z;
+      const ny = drag.startCamera.y - (point.y - drag.startPointer.y) / z;
+      const prev = panSampleRef.current;
+      const now = performance.now();
+      if (prev) {
+        const dtms = Math.max(8, now - prev.t);
+        // velocidade em unidades-mundo por frame (~16ms) para a inercia
+        camVelRef.current = { x: ((nx - prev.x) / dtms) * 16, y: ((ny - prev.y) / dtms) * 16 };
+      }
+      panSampleRef.current = { x: nx, y: ny, t: now };
+      setCameraTarget({ x: nx, y: ny, zoom: drag.startCamera.zoom });
       return;
     }
     if (drag.type === "map") {
+      const z = renderCamRef.current.zoom;
       pendingMapOffsetRef.current = {
-        x: Math.round(drag.startOffset.x + (point.x - drag.startPointer.x) / camera.zoom),
-        y: Math.round(drag.startOffset.y + (point.y - drag.startPointer.y) / camera.zoom),
+        x: Math.round(drag.startOffset.x + (point.x - drag.startPointer.x) / z),
+        y: Math.round(drag.startOffset.y + (point.y - drag.startPointer.y) / z),
       };
       if (mapRafRef.current != null) return;
       mapRafRef.current = requestAnimationFrame(() => {
@@ -765,9 +914,12 @@ export default function PixiVTTCanvas({
       const token = latestTokensRef.current.find((entry) => entry.id === drag.tokenId);
       if (drag.moved && drag.lastPoint) {
         const finalPoint = drag.lastPoint;
+        const anim = tokenAnimRef.current.get(drag.tokenId);
+        if (anim) { anim.x = finalPoint.x; anim.y = finalPoint.y; } // sem glide no proprio arrasto
         setTokens((current) => current.map((entry) => (entry.id === drag.tokenId ? { ...entry, ...finalPoint } : entry)));
         void persistToken(drag.tokenId, finalPoint);
       }
+      dragTokenPosRef.current = null;
       if (token && !drag.moved) onSelectToken(selectedTokenId === token.id ? null : token);
     }
     if (drag?.type === "measure") {
@@ -777,47 +929,72 @@ export default function PixiVTTCanvas({
     if (pointersRef.current.size === 0) dragRef.current = null;
   };
 
+  // nevoa em coordenadas-mundo (acompanha o world automaticamente); redesenha so quando muda
   useEffect(() => {
-    const world = worldRef.current;
-    const grid = gridRef.current;
     const fogLayer = fogLayerRef.current;
-    if (!world || !grid) return;
-
-    world.position.set(-camera.x * camera.zoom, -camera.y * camera.zoom);
-    world.scale.set(camera.zoom);
-
-    // ── grid ──────────────────────────────────────────────────────────────
-    grid.clear();
-    if (scenePreferences.showGrid) {
-      const gridSize = scenePreferences.gridSize || 50;
-      const startX = Math.floor(camera.x / gridSize) * gridSize - gridSize * 2;
-      const startY = Math.floor(camera.y / gridSize) * gridSize - gridSize * 2;
-      const endX = camera.x + size.width / camera.zoom + gridSize * 2;
-      const endY = camera.y + size.height / camera.zoom + gridSize * 2;
-      for (let x = startX; x <= endX; x += gridSize) {
-        grid.moveTo(x, startY);
-        grid.lineTo(x, endY);
-      }
-      for (let y = startY; y <= endY; y += gridSize) {
-        grid.moveTo(startX, y);
-        grid.lineTo(endX, y);
-      }
-      grid.stroke({ width: 1 / camera.zoom, color: 0x4ad9d9, alpha: scenePreferences.gridOpacity });
+    if (!fogLayer) return;
+    fogLayer.clear();
+    if (fogMap.size > 0) {
+      const gs = scenePreferences.gridSize || 50;
+      const fogAlpha = canEditScene ? 0.55 : 0.94;
+      fogMap.forEach((key) => {
+        const [gx, gy] = key.split(",").map(Number);
+        fogLayer.rect(gx * gs, gy * gs, gs, gs).fill({ color: 0x02080e, alpha: fogAlpha });
+      });
     }
+  }, [canEditScene, fogMap, scenePreferences.gridSize]);
 
-    // ── fog of war (mestre enxerga atraves; jogador nao) ─────────────────
-    if (fogLayer) {
-      fogLayer.clear();
-      if (fogMap.size > 0) {
-        const gs = scenePreferences.gridSize || 50;
-        const fogAlpha = canEditScene ? 0.55 : 0.94;
-        fogMap.forEach((key) => {
-          const [gx, gy] = key.split(",").map(Number);
-          fogLayer.rect(gx * gs, gy * gs, gs, gs).fill({ color: 0x02080e, alpha: fogAlpha });
-        });
+  // ── atmosfera: (re)cria particulas quando o preset ou o tamanho mudam ──
+  useEffect(() => {
+    const PIXI = pixiRef.current;
+    const layer = atmosphereLayerRef.current;
+    if (!PIXI || !layer) return;
+
+    layer.removeChildren();
+    particlesRef.current = [];
+
+    const preset = scenePreferences.ambiance;
+    if (preset === "none") return;
+
+    const W = Math.max(1, size.width);
+    const H = Math.max(1, size.height);
+    const area = W * H;
+
+    type Spec = { count: number; color: number; rMin: number; rMax: number; vyMin: number; vyMax: number; vx: number; sway: number; alpha: number; blur?: boolean };
+    const specs: Record<Exclude<AmbiancePreset, "none">, Spec> = {
+      dust:   { count: Math.round(area / 26000), color: 0xd9e6ff, rMin: 0.6, rMax: 1.8, vyMin: -0.05, vyMax: 0.12, vx: 0.08, sway: 0.5, alpha: 0.35 },
+      embers: { count: Math.round(area / 30000), color: 0xff9d4a, rMin: 0.8, rMax: 2.2, vyMin: -0.9, vyMax: -0.35, vx: 0.06, sway: 0.7, alpha: 0.7 },
+      snow:   { count: Math.round(area / 14000), color: 0xeaf2ff, rMin: 1.0, rMax: 2.8, vyMin: 0.4, vyMax: 1.1, vx: 0.05, sway: 0.9, alpha: 0.85 },
+      arcane: { count: Math.round(area / 30000), color: 0x8ab8ff, rMin: 1.0, rMax: 2.6, vyMin: -0.5, vyMax: -0.15, vx: 0.05, sway: 0.8, alpha: 0.6 },
+      rain:   { count: Math.round(area / 9000), color: 0x9fc0ff, rMin: 0.5, rMax: 1.0, vyMin: 6.5, vyMax: 9.5, vx: -0.6, sway: 0.05, alpha: 0.45 },
+    };
+    const spec = specs[preset];
+    const count = clamp(spec.count, 14, 220);
+
+    for (let i = 0; i < count; i += 1) {
+      const g = new PIXI.Graphics();
+      const r = spec.rMin + Math.random() * (spec.rMax - spec.rMin);
+      if (preset === "rain") {
+        g.rect(-r * 0.5, -r * 5, r, r * 10).fill({ color: spec.color, alpha: 1 });
+      } else {
+        g.circle(0, 0, r).fill({ color: spec.color, alpha: 1 });
       }
+      g.x = Math.random() * W;
+      g.y = Math.random() * H;
+      const baseAlpha = spec.alpha * (0.5 + Math.random() * 0.5);
+      g.alpha = baseAlpha;
+      layer.addChild(g);
+      particlesRef.current.push({
+        s: g,
+        vx: spec.vx * (0.4 + Math.random()) * (Math.random() < 0.5 ? -1 : 1) + (preset === "rain" ? spec.vx : 0),
+        vy: spec.vyMin + Math.random() * (spec.vyMax - spec.vyMin),
+        sway: spec.sway * (0.5 + Math.random()),
+        phase: Math.random() * Math.PI * 2,
+        baseAlpha,
+        spin: preset === "rain" ? 0 : (Math.random() - 0.5) * 0.02,
+      });
     }
-  }, [camera, canEditScene, fogMap, scenePreferences.gridOpacity, scenePreferences.gridSize, scenePreferences.showGrid, size.height, size.width]);
+  }, [scenePreferences.ambiance, size.width, size.height]);
 
   // ── tokens (separate effect: not rebuilt on every camera/pan frame) ─────
   useEffect(() => {
@@ -851,16 +1028,16 @@ export default function PixiVTTCanvas({
       const isSelected = selectedTokenId === token.id;
       const ring = new PIXI.Graphics();
       if (isSelected) {
-        ring.circle(0, 0, tokenPx * 0.52).stroke({ color: 0x4ad9d9, alpha: 0.34, width: 7 });
-        ring.circle(0, 0, tokenPx * 0.6).stroke({ color: 0x4ad9d9, alpha: 0.12, width: 12 });
+        ring.circle(0, 0, tokenPx * 0.52).stroke({ color: 0x8ab8ff, alpha: 0.34, width: 7 });
+        ring.circle(0, 0, tokenPx * 0.6).stroke({ color: 0x8ab8ff, alpha: 0.12, width: 12 });
       }
-      ring.circle(0, 0, tokenPx * 0.45).fill({ color: isSelected ? 0x4ad9d9 : 0x050a10, alpha: imageUrl ? (isSelected ? 0.2 : 0.08) : isSelected ? 0.42 : 0.78 });
-      ring.circle(0, 0, tokenPx * 0.41).stroke({ color: token.visible_to_players === false ? 0xf59e0b : 0x4ad9d9, alpha: isSelected ? 1 : 0.55, width: 3 });
+      ring.circle(0, 0, tokenPx * 0.45).fill({ color: isSelected ? 0x8ab8ff : 0x060b18, alpha: imageUrl ? (isSelected ? 0.2 : 0.08) : isSelected ? 0.42 : 0.78 });
+      ring.circle(0, 0, tokenPx * 0.41).stroke({ color: token.visible_to_players === false ? 0xf59e0b : 0x8ab8ff, alpha: isSelected ? 1 : 0.55, width: 3 });
       wrapper.addChild(ring);
 
       if (!imageUrl) {
         const body = new PIXI.Graphics();
-        body.circle(0, 0, tokenPx * 0.38).fill({ color: Number.parseInt((token.cor || "#4ad9d9").replace("#", ""), 16) || 0x4ad9d9, alpha: 0.94 });
+        body.circle(0, 0, tokenPx * 0.38).fill({ color: Number.parseInt((token.cor || "#8ab8ff").replace("#", ""), 16) || 0x8ab8ff, alpha: 0.94 });
         wrapper.addChild(body);
         const label = new PIXI.Text({ text: initials(token, ficha), style: { fill: 0xffffff, fontSize: Math.max(18, tokenPx * 0.24), fontWeight: "900", align: "center" } });
         label.anchor.set(0.5);
@@ -888,8 +1065,8 @@ export default function PixiVTTCanvas({
       const plate = new PIXI.Graphics();
       plate
         .roundRect(-plateWidth / 2, name.y - 3, plateWidth, plateHeight, plateHeight / 2)
-        .fill({ color: 0x050a10, alpha: 0.74 })
-        .stroke({ color: isSelected ? 0x4ad9d9 : 0xffffff, alpha: isSelected ? 0.45 : 0.1, width: 1 });
+        .fill({ color: 0x060b18, alpha: 0.74 })
+        .stroke({ color: isSelected ? 0x8ab8ff : 0xffffff, alpha: isSelected ? 0.45 : 0.1, width: 1 });
       wrapper.addChild(plate, name);
 
       // ── condition badge dots ──────────────────────────────────────────
@@ -912,6 +1089,12 @@ export default function PixiVTTCanvas({
       tokenLayer.addChild(wrapper);
     });
     tokenLayer.sortChildren();
+
+    // limpa posicoes animadas de tokens que sairam da cena
+    const liveIds = new Set(tokens.map((token) => token.id));
+    for (const id of Array.from(tokenAnimRef.current.keys())) {
+      if (!liveIds.has(id)) tokenAnimRef.current.delete(id);
+    }
   }, [fichasMap, scenePreferences.toolMode, selectedTokenId, size.width, tokens]);
 
   // ── measure line (separate Pixi layer) ─────────────────────────────────
@@ -966,7 +1149,7 @@ export default function PixiVTTCanvas({
   return (
     <div
       ref={hostRef}
-      className="fixed inset-0 overflow-hidden touch-none select-none bg-[#050a10]"
+      className="fixed inset-0 overflow-hidden touch-none select-none bg-[#060b18]"
       style={{ cursor: scenePreferences.toolMode === "fog" ? "crosshair" : scenePreferences.toolMode === "measure" ? "crosshair" : "default" }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -974,17 +1157,22 @@ export default function PixiVTTCanvas({
       onPointerCancel={handlePointerUp}
       onWheel={(event) => {
         event.preventDefault();
-        zoomAt({ x: event.clientX, y: event.clientY }, camera.zoom * (event.deltaY > 0 ? 0.9 : 1.1));
+        zoomAt({ x: event.clientX, y: event.clientY }, targetCamRef.current.zoom * (event.deltaY > 0 ? 0.9 : 1.1));
       }}
     >
-      {!mapaUrl || !domMapStyle ? (
+      {!mapaUrl ? (
         <div className="aq-board-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">
           <div className="aq-board-aura" />
           <div className="aq-board-aura aq-board-aura-2" />
         </div>
       ) : null}
-      {mapaUrl && domMapStyle ? (
-        <div className="aq-map-board pointer-events-none" style={domMapStyle} aria-hidden="true">
+      {mapaUrl ? (
+        <div
+          ref={mapDivRef}
+          className="aq-map-board pointer-events-none absolute left-0 top-0"
+          aria-hidden="true"
+          style={{ zIndex: 1 }}
+        >
           <img src={mapaUrl} alt="" className="h-full w-full max-w-none object-fill opacity-95" />
           <div className="aq-map-depth" />
         </div>
@@ -1010,12 +1198,12 @@ export default function PixiVTTCanvas({
         </div>
       ))}
 
-      {/* map pings */}
+      {/* map pings (posicionados pelo ticker) */}
       {mapPings.map((ping) => (
         <div
           key={ping.id}
-          className="aq-map-ping pointer-events-none fixed z-[58]"
-          style={{ left: (ping.x - camera.x) * camera.zoom, top: (ping.y - camera.y) * camera.zoom }}
+          ref={(el) => { if (el) pingElRefs.current.set(ping.id, el); else pingElRefs.current.delete(ping.id); }}
+          className="aq-map-ping pointer-events-none absolute z-[58]"
         >
           <span className="aq-map-ping-ring" />
           <span className="aq-map-ping-ring aq-map-ping-ring-2" />
@@ -1024,35 +1212,24 @@ export default function PixiVTTCanvas({
         </div>
       ))}
 
-      {/* floating combat numbers */}
-      {combatFloaters.map((floater) => {
-        const token = tokens.find((entry) => entry.id === floater.tokenId);
-        if (!token) return null;
-        const tokenPx = resolveTokenSize(token, size.width);
-        return (
-          <div
-            key={floater.key}
-            className="aq-float-dmg pointer-events-none fixed z-[60]"
-            data-tone={floater.tone}
-            style={{
-              left: (token.x - camera.x) * camera.zoom,
-              top: (token.y - camera.y) * camera.zoom - tokenPx * 0.55 * camera.zoom,
-            }}
-          >
-            {floater.text}
-          </div>
-        );
-      })}
+      {/* floating combat numbers (posicionados pelo ticker) */}
+      {combatFloaters.map((floater) => (
+        <div
+          key={floater.key}
+          ref={(el) => { if (el) floaterElRefs.current.set(floater.key, el); else floaterElRefs.current.delete(floater.key); }}
+          className="aq-float-dmg pointer-events-none absolute z-[60]"
+          data-tone={floater.tone}
+        >
+          {floater.text}
+        </div>
+      ))}
 
-      {/* measure distance DOM label */}
+      {/* measure distance DOM label (posicionado pelo ticker) */}
       {measureLine && measureDistanceLabel && (
         <div
-          className="pointer-events-none fixed z-50 rounded-2xl border border-yellow-400/40 bg-[#050a10]/90 px-3 py-1.5 text-center backdrop-blur-sm"
-          style={{
-            left: (measureLine.end.x - camera.x) * camera.zoom,
-            top: (measureLine.end.y - camera.y) * camera.zoom - 44,
-            transform: "translateX(-50%)",
-          }}
+          ref={measureElRef}
+          className="pointer-events-none absolute z-50 rounded-2xl border border-yellow-400/40 bg-[#060b18]/90 px-3 py-1.5 text-center backdrop-blur-sm"
+          style={{ transform: "translateX(-50%)" }}
         >
           <div className="text-sm font-black text-yellow-300">{measureDistanceLabel.meters}m</div>
           <div className="text-[9px] font-bold uppercase tracking-widest text-yellow-500/70">{measureDistanceLabel.cells} quadrados</div>
@@ -1068,24 +1245,24 @@ export default function PixiVTTCanvas({
         </div>
       )}
 
-      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(circle_at_50%_18%,rgba(74,217,217,0.07),transparent_42%),radial-gradient(ellipse_at_center,transparent_52%,rgba(2,8,14,0.5)_100%),linear-gradient(to_bottom,rgba(0,0,0,0.04),rgba(0,0,0,0.26))]" />
-      <div className="fixed left-1/2 top-[126px] z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#4ad9d9]/16 bg-[#050a10]/82 px-2 py-1.5 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:left-auto md:right-4 md:top-[4.6rem] md:translate-x-0">
-        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, camera.zoom * 1.12)} aria-label="Aproximar">
+      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(circle_at_50%_18%,rgba(138,184,255,0.07),transparent_42%),radial-gradient(ellipse_at_center,transparent_52%,rgba(2,6,14,0.5)_100%),linear-gradient(to_bottom,rgba(0,0,0,0.04),rgba(0,0,0,0.26))]" />
+      <div className="fixed left-1/2 top-[126px] z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#8ab8ff]/16 bg-[#060b18]/82 px-2 py-1.5 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:left-auto md:right-4 md:top-[4.6rem] md:translate-x-0">
+        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
           <Plus size={15} />
         </button>
-        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, camera.zoom * 0.88)} aria-label="Afastar">
+        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
           <Minus size={15} />
         </button>
-        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => setCamera(DEFAULT_CAMERA)} aria-label="Resetar câmera">
+        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget({ ...DEFAULT_CAMERA }); }} aria-label="Resetar câmera">
           <RotateCcw size={15} />
         </button>
         <div className="px-2 text-right">
-          <div className="font-mono text-[11px] font-black tracking-[0.12em] text-white">{Math.round(camera.zoom * 100)}%</div>
+          <div className="font-mono text-[11px] font-black tracking-[0.12em] text-white">{zoomPct}%</div>
           <div className="text-[8px] uppercase tracking-[0.16em] text-slate-400">{statusText}</div>
         </div>
       </div>
-      {mapaUrl && !domMapStyle && !canvasError ? (
-        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-cyan-400/20 bg-[#050a10]/85 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.22em] text-cyan-200 backdrop-blur-md">
+      {mapaUrl && !mapSize && !canvasError ? (
+        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#8ab8ff]/20 bg-[#060b18]/85 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.22em] text-[#a7c6ff] backdrop-blur-md">
           Carregando mapa...
         </div>
       ) : null}

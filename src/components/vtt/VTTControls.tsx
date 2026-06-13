@@ -8,8 +8,10 @@ import {
   ChevronRight,
   ChevronUp,
   Cloud,
+  CloudRain,
   Crosshair,
   Dice5,
+  Flame,
   Grid2x2,
   Hand,
   ImageMinus,
@@ -19,10 +21,24 @@ import {
   Plus,
   RefreshCcw,
   Ruler,
+  Slash,
   SlidersHorizontal,
+  Snowflake,
+  Sparkles,
   Users,
+  Wind,
   X,
 } from "lucide-react";
+import type { AmbiancePreset } from "@/src/lib/types";
+
+const AMBIANCE_OPTIONS: Array<{ id: AmbiancePreset; label: string; icon: typeof Wind }> = [
+  { id: "none", label: "Limpo", icon: Slash },
+  { id: "dust", label: "Poeira", icon: Wind },
+  { id: "snow", label: "Neve", icon: Snowflake },
+  { id: "embers", label: "Brasas", icon: Flame },
+  { id: "arcane", label: "Arcano", icon: Sparkles },
+  { id: "rain", label: "Chuva", icon: CloudRain },
+];
 import { supabase } from "@/src/lib/supabase";
 import { SceneViewPreferences, VTTToolMode } from "@/src/lib/types";
 import { selectVTTGrid, selectVTTToolMode, useVTTStore } from "@/src/store/useVTTStore";
@@ -221,6 +237,33 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
               </button>
             );
           })}
+        </div>
+
+        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(5,10,16,0.68)] p-3">
+          <div className="mb-3 flex items-center gap-2 text-[var(--aq-title)]">
+            <Wind size={15} className="text-[var(--aq-accent)]" />
+            <span className="text-xs font-black uppercase tracking-[0.18em]">Atmosfera da cena</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {AMBIANCE_OPTIONS.map((option) => {
+              const Icon = option.icon;
+              const active = (mergedPreferences.ambiance ?? "dust") === option.id;
+              return (
+                <button
+                  key={option.id}
+                  onClick={() => onPreferencesChange({ ambiance: option.id })}
+                  className={`rounded-xl border px-2 py-2.5 text-[9px] font-black uppercase tracking-[0.14em] transition-all ${
+                    active
+                      ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.16)] text-[var(--aq-accent)]"
+                      : "border-[var(--aq-border)] bg-[rgba(8,15,28,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
+                  }`}
+                >
+                  <Icon size={14} className="mx-auto mb-1.5" />
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2">

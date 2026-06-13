@@ -48,6 +48,7 @@ type Cena = {
   map_offset_x?: number | null;
   map_offset_y?: number | null;
   snap_to_grid?: boolean | null;
+  ambiance?: string | null;
 };
 
 type FichaListItem = {
@@ -174,6 +175,7 @@ function sceneToPreferences(cena: Cena | null, current: SceneViewPreferences): S
     mapOffsetX: cena?.map_offset_x ?? DEFAULT_SCENE_VIEW_PREFERENCES.mapOffsetX,
     mapOffsetY: cena?.map_offset_y ?? DEFAULT_SCENE_VIEW_PREFERENCES.mapOffsetY,
     snapToGrid: cena?.snap_to_grid ?? DEFAULT_SCENE_VIEW_PREFERENCES.snapToGrid,
+    ambiance: (cena?.ambiance as SceneViewPreferences["ambiance"]) ?? DEFAULT_SCENE_VIEW_PREFERENCES.ambiance,
     toolMode: current.toolMode,
   });
 }
@@ -187,6 +189,7 @@ function scenePatch(preferences: SceneViewPreferences) {
     map_offset_x: preferences.mapOffsetX,
     map_offset_y: preferences.mapOffsetY,
     snap_to_grid: preferences.snapToGrid,
+    ambiance: preferences.ambiance,
   };
 }
 
