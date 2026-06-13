@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, RotateCcw, X } from "lucide-react";
+import { Box, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
@@ -34,6 +34,9 @@ interface VTTCanvasProps {
 }
 
 const DEFAULT_CAMERA: Camera = { x: 0, y: 0, zoom: 1 };
+const PERSPECTIVE_ANGLE = 34; // inclinacao da mesa 3D em graus
+const PERSPECTIVE_PX = 1200; // distancia da camera (perspective CSS)
+const PERSP_KEY = "aq:tabletop-3d";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -168,9 +171,12 @@ export default function PixiVTTCanvas({
   const measureLineRef = useRef<{ start: Point; end: Point } | null>(null);
   const zoomPctRef = useRef(100);
   const sizeRef = useRef({ width: 1, height: 1 });
+  const boardPlaneRef = useRef<HTMLDivElement | null>(null);
+  const perspRef = useRef(false);
 
   const [tokens, setTokens] = useState<Token[]>([]);
   const [zoomPct, setZoomPct] = useState(100);
+  const [perspective, setPerspective] = useState(false);
   const [fogMap, setFogMap] = useState<FogMap>(new Set<string>());
   const [measureLine, setMeasureLine] = useState<{ start: Point; end: Point } | null>(null);
   const fogMapRef = useRef<FogMap>(new Set<string>());
@@ -284,6 +290,21 @@ export default function PixiVTTCanvas({
     map.clear();
     tokenImageOverlays.forEach((overlay) => map.set(overlay.id, { width: overlay.width, height: overlay.height, yAnchor: overlay.yAnchor }));
   }, [tokenImageOverlays]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const stored = window.localStorage.getItem(PERSP_KEY);
+    setPerspective(stored === null ? true : stored === "1"); // mesa 3D ligada por padrao
+  }, []);
+
+  useEffect(() => {
+    perspRef.current = perspective;
+    const plane = boardPlaneRef.current;
+    if (plane) {
+      plane.style.transform = perspective ? `rotateX(${PERSPECTIVE_ANGLE}deg)` : "none";
+    }
+    if (typeof window !== "undefined") window.localStorage.setItem(PERSP_KEY, perspective ? "1" : "0");
+  }, [perspective]);
 
   useEffect(() => { mapPingsRef.current = mapPings; }, [mapPings]);
   useEffect(() => { floatersRef.current = combatFloaters; }, [combatFloaters]);
@@ -492,8 +513,9 @@ export default function PixiVTTCanvas({
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         powerPreference: "high-performance",
       });
-      app.stage.eventMode = "static";
-      app.stage.hitArea = app.screen;
+      // hit-test e gestos sao tratados no host (DOM), nao no Pixi —
+      // assim a inclinacao 3D da mesa nao quebra o clique/arraste.
+      app.stage.eventMode = "none";
       Object.assign(app.canvas.style, {
         position: "absolute",
         inset: "0",
@@ -501,8 +523,9 @@ export default function PixiVTTCanvas({
         width: "100%",
         height: "100%",
         touchAction: "none",
+        pointerEvents: "none",
       });
-      hostRef.current.appendChild(app.canvas);
+      (boardPlaneRef.current ?? hostRef.current).appendChild(app.canvas);
 
       const world = new PIXI.Container();
       const grid = new PIXI.Graphics();
@@ -576,6 +599,25 @@ export default function PixiVTTCanvas({
           gridOriginRef.current = "off";
         }
 
+        // ── projecao 2.5D: chao (mapa/grid no canvas) inclina via CSS;
+        //    sprites/labels billboardam na posicao projetada (estilo TaleSpire)
+        const persp = perspRef.current;
+        const Wp = sizeRef.current.width;
+        const Hp = sizeRef.current.height;
+        const cxp = Wp / 2;
+        const cyp = Hp / 2;
+        const radTheta = (PERSPECTIVE_ANGLE * Math.PI) / 180;
+        const sinT = Math.sin(radTheta);
+        const cosT = Math.cos(radTheta);
+        const project = (fx: number, fy: number) => {
+          if (!persp) return { x: fx, y: fy, k: 1 };
+          const u = fx - cxp;
+          const v = fy - cyp;
+          const denom = PERSPECTIVE_PX - v * sinT;
+          const k = denom > 1 ? PERSPECTIVE_PX / denom : 1;
+          return { x: cxp + u * k, y: cyp + v * cosT * k, k };
+        };
+
         // ── tokens: anima posicao (glide remoto) + idle ───────────────────
         const t = performance.now() / 1000;
         const anim = tokenAnimRef.current;
@@ -601,9 +643,11 @@ export default function PixiVTTCanvas({
           const div = overlayDivRefs.current.get(token.id);
           const meta = overlayMetaRef.current.get(token.id);
           if (div && meta) {
-            const sx = (a.x - cam.x) * z - (meta.width * z) / 2;
-            const sy = (a.y - cam.y) * z - meta.height * z * meta.yAnchor;
-            div.style.transform = `translate3d(${sx}px,${sy}px,0) scale(${z})`;
+            const pr = project((a.x - cam.x) * z, (a.y - cam.y) * z);
+            const s = z * pr.k;
+            const left = pr.x - (meta.width * s) / 2;
+            const top = pr.y - meta.height * s * meta.yAnchor;
+            div.style.transform = `translate3d(${left}px,${top}px,0) scale(${s})`;
           }
         }
 
@@ -617,20 +661,21 @@ export default function PixiVTTCanvas({
           mapDiv.style.transform = `translate3d(${(frame.x - cam.x) * z}px,${(frame.y - cam.y) * z}px,0)`;
         }
 
-        // ── FX transitorios colados ao mundo (ping/dano/regua) ────────────
+        // ── FX transitorios billboard na posicao projetada ───────────────
         for (const ping of mapPingsRef.current) {
           const el = pingElRefs.current.get(ping.id);
-          if (el) { el.style.left = `${(ping.x - cam.x) * z}px`; el.style.top = `${(ping.y - cam.y) * z}px`; }
+          if (el) { const pr = project((ping.x - cam.x) * z, (ping.y - cam.y) * z); el.style.left = `${pr.x}px`; el.style.top = `${pr.y}px`; }
         }
         for (const fl of floatersRef.current) {
           const el = floaterElRefs.current.get(fl.key);
           const a = anim.get(fl.tokenId);
-          if (el && a) { el.style.left = `${(a.x - cam.x) * z}px`; el.style.top = `${(a.y - cam.y) * z - 44 * z}px`; }
+          if (el && a) { const pr = project((a.x - cam.x) * z, (a.y - cam.y) * z); el.style.left = `${pr.x}px`; el.style.top = `${pr.y - 44}px`; }
         }
         const ml = measureLineRef.current;
         if (ml && measureElRef.current) {
-          measureElRef.current.style.left = `${(ml.end.x - cam.x) * z}px`;
-          measureElRef.current.style.top = `${(ml.end.y - cam.y) * z - 44}px`;
+          const pr = project((ml.end.x - cam.x) * z, (ml.end.y - cam.y) * z);
+          measureElRef.current.style.left = `${pr.x}px`;
+          measureElRef.current.style.top = `${pr.y - 44}px`;
         }
 
         // ── atmosfera (particulas em tela cheia) ──────────────────────────
@@ -738,7 +783,17 @@ export default function PixiVTTCanvas({
 
   const pointerFromEvent = (event: PointerEvent): Point => {
     const rect = hostRef.current?.getBoundingClientRect();
-    return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
+    const raw = { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
+    if (!perspRef.current) return raw;
+    // inverso da projecao 2.5D: tela inclinada -> plano achatado
+    const W = sizeRef.current.width;
+    const H = sizeRef.current.height;
+    const radTheta = (PERSPECTIVE_ANGLE * Math.PI) / 180;
+    const sx = raw.x - W / 2;
+    const sy = raw.y - H / 2;
+    const k = 1 + (sy * Math.tan(radTheta)) / PERSPECTIVE_PX;
+    if (Math.abs(k) < 0.0001) return raw;
+    return { x: W / 2 + sx / k, y: H / 2 + sy / (Math.cos(radTheta) * k) };
   };
 
   const worldToCell = useCallback(
@@ -785,15 +840,20 @@ export default function PixiVTTCanvas({
     return true;
   };
 
-  const beginTokenDrag = (event: any, token: Token) => {
-    if (scenePreferences.toolMode !== "select") return;
-    const nativeEvent = event?.nativeEvent ?? event;
-    nativeEvent.preventDefault?.();
-    nativeEvent.stopPropagation?.();
-    const point = pointerFromEvent(nativeEvent as PointerEvent);
-    pointersRef.current.set(nativeEvent.pointerId ?? 1, point);
-    dragRef.current = { type: "token", tokenId: token.id, startPointer: point, startToken: { x: token.x, y: token.y }, moved: false };
-    onSelectToken(token);
+  // hit-test em espaco-mundo (independe da inclinacao 3D), do topo para baixo
+  const hitTokenAt = (worldPoint: Point): Token | null => {
+    const list = latestTokensRef.current;
+    let best: Token | null = null;
+    let bestZ = -Infinity;
+    for (const token of list) {
+      const a = tokenAnimRef.current.get(token.id) ?? { x: token.x, y: token.y };
+      const radius = resolveTokenSize(token, sizeRef.current.width) * 0.52;
+      if (Math.hypot(worldPoint.x - a.x, worldPoint.y - a.y) <= radius) {
+        const zi = token.z_index ?? 0;
+        if (zi >= bestZ) { bestZ = zi; best = token; }
+      }
+    }
+    return best;
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -835,11 +895,28 @@ export default function PixiVTTCanvas({
       onSelectToken(null);
       return;
     }
-    if (scenePreferences.toolMode === "pan") {
+    const startPan = () => {
       camVelRef.current = { x: 0, y: 0 };
       panSampleRef.current = { x: targetCamRef.current.x, y: targetCamRef.current.y, t: performance.now() };
       dragRef.current = { type: "camera", startPointer: point, startCamera: { ...targetCamRef.current } };
+    };
+
+    if (scenePreferences.toolMode === "pan") {
+      startPan();
       onSelectToken(null);
+      return;
+    }
+
+    if (scenePreferences.toolMode === "select") {
+      const token = hitTokenAt(screenToWorld(point));
+      if (token) {
+        dragRef.current = { type: "token", tokenId: token.id, startPointer: point, startToken: { x: token.x, y: token.y }, moved: false };
+        onSelectToken(token);
+      } else {
+        // arrastar o vazio no modo selecao = pan da camera (otimo no touch)
+        onSelectToken(null);
+        startPan();
+      }
     }
   };
 
@@ -1012,9 +1089,7 @@ export default function PixiVTTCanvas({
       wrapper.y = token.y;
       wrapper.rotation = ((token.rotation ?? 0) * Math.PI) / 180;
       wrapper.zIndex = token.z_index ?? 0;
-      wrapper.eventMode = scenePreferences.toolMode === "select" ? "static" : "none";
-      wrapper.cursor = scenePreferences.toolMode === "select" ? "grab" : "default";
-      wrapper.on("pointerdown", (event: any) => beginTokenDrag(event, token));
+      wrapper.eventMode = "none"; // input tratado no host (DOM)
       (wrapper as any).__baseY = token.y;
       (wrapper as any).__phase = idlePhase(token.id);
       pixiWrapperRefs.current.set(token.id, wrapper);
@@ -1160,23 +1235,36 @@ export default function PixiVTTCanvas({
         zoomAt({ x: event.clientX, y: event.clientY }, targetCamRef.current.zoom * (event.deltaY > 0 ? 0.9 : 1.1));
       }}
     >
-      {!mapaUrl ? (
-        <div className="aq-board-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">
-          <div className="aq-board-aura" />
-          <div className="aq-board-aura aq-board-aura-2" />
-        </div>
-      ) : null}
-      {mapaUrl ? (
+      {/* plano da mesa (chao): mapa + grid/canvas Pixi — inclina em 3D */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ perspective: perspective ? `${PERSPECTIVE_PX}px` : undefined, perspectiveOrigin: "50% 50%" }}
+      >
         <div
-          ref={mapDivRef}
-          className="aq-map-board pointer-events-none absolute left-0 top-0"
-          aria-hidden="true"
-          style={{ zIndex: 1 }}
+          ref={boardPlaneRef}
+          className="pointer-events-none absolute inset-0"
+          style={{ transformOrigin: "50% 50%", transition: "transform 260ms ease" }}
         >
-          <img src={mapaUrl} alt="" className="h-full w-full max-w-none object-fill opacity-95" />
-          <div className="aq-map-depth" />
+          {!mapaUrl ? (
+            <div className="aq-board-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">
+              <div className="aq-board-aura" />
+              <div className="aq-board-aura aq-board-aura-2" />
+            </div>
+          ) : null}
+          {mapaUrl ? (
+            <div
+              ref={mapDivRef}
+              className="aq-map-board pointer-events-none absolute left-0 top-0"
+              aria-hidden="true"
+              style={{ zIndex: 1 }}
+            >
+              <img src={mapaUrl} alt="" className="h-full w-full max-w-none object-fill opacity-95" />
+              <div className="aq-map-depth" />
+            </div>
+          ) : null}
+          {/* o canvas Pixi (grid, fog, aneis dos tokens) e anexado aqui */}
         </div>
-      ) : null}
+      </div>
       {tokenImageOverlays.map((tokenImage) => (
         <div
           key={tokenImage.id}
@@ -1255,6 +1343,15 @@ export default function PixiVTTCanvas({
         </button>
         <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget({ ...DEFAULT_CAMERA }); }} aria-label="Resetar câmera">
           <RotateCcw size={15} />
+        </button>
+        <button
+          className={`rounded-full border p-2.5 transition ${perspective ? "border-[#8ab8ff]/60 bg-[#8ab8ff]/20 text-[#cfe0ff]" : "border-white/8 bg-white/5 text-white hover:bg-white/10"}`}
+          onClick={() => setPerspective((v) => !v)}
+          aria-label="Alternar mesa 3D"
+          aria-pressed={perspective}
+          title="Mesa 3D (perspectiva)"
+        >
+          <Box size={15} />
         </button>
         <div className="px-2 text-right">
           <div className="font-mono text-[11px] font-black tracking-[0.12em] text-white">{zoomPct}%</div>
