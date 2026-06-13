@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Cinzel, Inter } from "next/font/google";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, X } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
 import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
@@ -13,6 +13,7 @@ import { DEFAULT_SCENE_VIEW_PREFERENCES, normalizeScenePreferences } from "@/src
 import { PRESETS } from "@/src/lib/constants";
 import { useHandoutsSync } from "@/src/hooks/useHandoutsSync";
 import { useWakeLock } from "@/src/hooks/useWakeLock";
+import { useAmbientAudio } from "@/src/hooks/useAmbientAudio";
 import { PageLayout, PageShell, Card, CardHeader, CardContent, Button, Input, Badge, Alert, Select, H1, H2, Body, Caption, StatCard, StatGrid, Separator, FormGroup } from "@/src/components/ui";
 import type { SelectOption } from "@/src/components/ui/Select";
 
@@ -302,12 +303,14 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [sceneIntro, setSceneIntro] = useState<string | null>(null);
   const [initiativeOpen, setInitiativeOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPersistedRef = useRef("");
   const combatChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const handouts = useHandoutsSync(salaAtiva?.id, cenaAtiva?.id);
   const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
   useWakeLock(activeMesa);
+  useAmbientAudio(scenePreferences.ambiance, soundOn && activeMesa);
 
   useEffect(() => {
     const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -1146,6 +1149,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           <div className="aq-hud-brand">
             <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{role === "mestre" ? "Dominio do Mestre" : "Mesa do Jogador"}</div>
           </div>
+          <button onClick={() => setSoundOn((current) => !current)} className="aq-hud-icon" aria-label="Som ambiente" aria-pressed={soundOn} title={soundOn ? "Silenciar ambiente" : "Som ambiente"}>{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
           <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button>
           <button onClick={toggleFullscreen} className="aq-hud-icon" aria-label={isFullscreen ? "Sair de tela cheia" : "Tela cheia"} title={isFullscreen ? "Sair de tela cheia" : "Tela cheia"}>{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-menu">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Menu"}</button>
