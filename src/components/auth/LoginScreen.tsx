@@ -68,6 +68,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
   const [confirmPassword, setConfirmPassword] = useState("");
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [pendingConfirmEmail, setPendingConfirmEmail] = useState<string | null>(null);
   const [hasActiveSession, setHasActiveSession] = useState(false);
   const redirectingRef = useRef(false);
 
@@ -179,6 +180,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
 
     setSending(true);
     setFeedback("");
+    setPendingConfirmEmail(null);
     redirectingRef.current = false;
 
     try {
@@ -189,6 +191,9 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
 
       if (error) {
         clearAuthHandoff();
+        if (error.message.toLowerCase().includes("email not confirmed")) {
+          setPendingConfirmEmail(email.trim());
+        }
         setFeedback(humanizeAuthError(error.message));
         return;
       }
@@ -262,6 +267,39 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
     }
   };
 
+  const reenviarConfirmacao = async () => {
+    const target = (pendingConfirmEmail ?? email).trim();
+    if (!target) {
+      setFeedback("Informe o email para reenviar a confirmacao.");
+      return;
+    }
+
+    setSending(true);
+    setFeedback("");
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: target,
+        options: {
+          emailRedirectTo: `${window.location.origin}/login?next=${encodeURIComponent(destinationPath)}`,
+        },
+      });
+
+      if (error) {
+        setFeedback(humanizeAuthError(error.message));
+        return;
+      }
+
+      setFeedback("Reenviamos a confirmacao. Verifique a caixa de entrada E a pasta de spam.");
+    } catch (error) {
+      console.error("[login] erro ao reenviar confirmacao", error);
+      setFeedback("Nao foi possivel reenviar agora. Tente novamente em instantes.");
+    } finally {
+      setSending(false);
+    }
+  };
+
   const enviarLinkMagico = async () => {
     if (!email.trim()) {
       setFeedback("Informe um email para receber o link.");
@@ -284,7 +322,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
         return;
       }
 
-      setFeedback("Link magico enviado. Use isso so se preferir entrar sem senha.");
+      setFeedback("Link magico enviado. Confira a caixa de entrada E o spam (pode demorar 1-2 min).");
     } catch (error) {
       console.error("[login] erro inesperado no magic link", error);
       setFeedback("Nao foi possivel enviar o link agora. Tente novamente em instantes.");
@@ -312,7 +350,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
         return;
       }
 
-      setFeedback("Enviamos um email de recuperacao. Abra o link recebido para redefinir sua senha.");
+      setFeedback("Email de recuperacao enviado. Abra o link (confira tambem o spam) para redefinir a senha.");
     } catch (error) {
       console.error("[login] erro inesperado no reset", error);
       setFeedback("Nao foi possivel enviar o email de recuperacao agora. Tente novamente em instantes.");
@@ -491,6 +529,17 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
               {/* Secondary Actions */}
               {mode === "signin" && (
                 <>
+                  {pendingConfirmEmail && (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      className="w-full mt-3"
+                      onClick={reenviarConfirmacao}
+                      disabled={sending}
+                    >
+                      Reenviar email de confirmação
+                    </Button>
+                  )}
                   <Button
                     variant="secondary"
                     size="md"
