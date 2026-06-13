@@ -34,7 +34,7 @@ interface VTTCanvasProps {
 }
 
 const DEFAULT_CAMERA: Camera = { x: 0, y: 0, zoom: 1 };
-const PERSPECTIVE_ANGLE = 34; // inclinacao da mesa 3D em graus
+const PERSPECTIVE_ANGLE = 38; // inclinacao da mesa 3D em graus
 const PERSPECTIVE_PX = 1200; // distancia da camera (perspective CSS)
 const PERSP_KEY = "aq:tabletop-3d";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -53,9 +53,9 @@ const CONDITION_HEX: Record<string, number> = {
 };
 
 function resolveTokenSize(token: Token, viewportWidth: number) {
-  const base = viewportWidth < 768 ? 96 : 82;
+  const base = viewportWidth < 768 ? 132 : 116;
   const multiplier = Number(token.size ?? 1);
-  return clamp(base * (Number.isFinite(multiplier) ? multiplier : 1), 64, viewportWidth < 768 ? 164 : 150);
+  return clamp(base * (Number.isFinite(multiplier) ? multiplier : 1), 88, viewportWidth < 768 ? 260 : 240);
 }
 
 function tokenConditions(token: Token) {
@@ -239,12 +239,12 @@ export default function PixiVTTCanvas({
         const base = tokenPx;
         const width =
           mode === "standee"
-            ? clamp(base * 1.45 * aspect, base * 0.46, base * 1.25)
+            ? clamp(base * 1.72 * aspect, base * 0.55, base * 1.5)
             : mode === "top"
-              ? base * 0.92
-              : base * 0.82;
-        const height = mode === "standee" ? base * 1.45 : mode === "top" ? base * 0.92 : base * 0.82;
-        const yAnchor = mode === "standee" ? 0.94 : 0.5;
+              ? base * 0.96
+              : base * 0.86;
+        const height = mode === "standee" ? base * 1.72 : mode === "top" ? base * 0.96 : base * 0.86;
+        const yAnchor = mode === "standee" ? 0.96 : 0.5;
         const processedCutout = cutoutImages[url];
         const useBlendFallback = cutout && (!processedCutout || processedCutout === url);
         const phase = idlePhase(token.id);
@@ -1224,8 +1224,14 @@ export default function PixiVTTCanvas({
   return (
     <div
       ref={hostRef}
-      className="fixed inset-0 overflow-hidden touch-none select-none bg-[#060b18]"
-      style={{ cursor: scenePreferences.toolMode === "fog" ? "crosshair" : scenePreferences.toolMode === "measure" ? "crosshair" : "default" }}
+      className="fixed inset-0 overflow-hidden touch-none select-none bg-[#03060e]"
+      style={{
+        cursor: scenePreferences.toolMode === "fog" ? "crosshair" : scenePreferences.toolMode === "measure" ? "crosshair" : "default",
+        background:
+          "radial-gradient(ellipse 130% 80% at 50% 122%, rgba(94,150,232,0.12), transparent 60%)," +
+          "radial-gradient(ellipse 95% 60% at 50% -12%, rgba(139,124,246,0.12), transparent 55%)," +
+          "radial-gradient(circle at 50% 42%, #0c1830 0%, #070e1d 56%, #03060e 100%)",
+      }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
