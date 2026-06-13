@@ -198,4 +198,5 @@ export interface SceneViewPreferences {
   toolMode: VTTToolMode;
   snapToGrid: boolean;
   ambiance: AmbiancePreset;
+  darkness: boolean;
 }

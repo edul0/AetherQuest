@@ -15,8 +15,10 @@ import {
   Grid2x2,
   Hand,
   ImageMinus,
+  Flashlight,
   Map as MapIcon,
   MousePointer2,
+  Moon,
   Move,
   Plus,
   RefreshCcw,
@@ -264,6 +266,18 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
               );
             })}
           </div>
+          <button
+            onClick={() => onPreferencesChange({ darkness: !mergedPreferences.darkness })}
+            className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[10px] font-black uppercase tracking-[0.16em] transition-all ${
+              mergedPreferences.darkness
+                ? "border-[var(--aq-border-strong)] bg-[rgba(139,124,246,0.18)] text-[var(--aq-accent)]"
+                : "border-[var(--aq-border)] bg-[rgba(8,15,28,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
+            }`}
+            title="Mergulha a cena em trevas; só o entorno dos personagens fica visível"
+          >
+            {mergedPreferences.darkness ? <Flashlight size={14} /> : <Moon size={14} />}
+            {mergedPreferences.darkness ? "Escuridão ativa" : "Escuridão"}
+          </button>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2">
