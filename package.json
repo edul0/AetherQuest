@@ -9,9 +9,6 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.69.0",
-    "@react-three/drei": "^9.122.0",
-    "@react-three/fiber": "^8.18.0",
     "@supabase/supabase-js": "^2.39.0",
     "framer-motion": "^11.0.8",
     "lucide-react": "^0.344.0",
@@ -19,7 +16,6 @@
     "pixi.js": "^8.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "three": "^0.169.0",
     "zustand": "^4.5.5"
   },
   "devDependencies": {
