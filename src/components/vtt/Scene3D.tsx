@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls, Grid, Sky, Billboard } from "@react-three/drei";
 import * as THREE from "three";
-import { Boxes, Eraser, Hand, Trees, Flame, Layers, X } from "lucide-react";
+import { Boxes, Eraser, Hand, Trees, Flame, Layers, Wand2, Loader2, X } from "lucide-react";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
 import type { FichaVTTSnapshot, Token } from "@/src/lib/types";
@@ -266,6 +266,10 @@ export default function Scene3D({ cenaId, salaId, canEdit = false, selectedToken
   const [tool, setTool] = useState<string>("select");
   const [level, setLevel] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState("");
+  const [aiReplace, setAiReplace] = useState(true);
 
   const fichaIds = useMemo(() => tokens.map((t) => t.ficha_id).filter((id): id is string => Boolean(id)), [tokens]);
   const fichasMap = useTokenFichaSync(fichaIds);
@@ -331,9 +335,38 @@ export default function Scene3D({ cenaId, salaId, canEdit = false, selectedToken
     await withFreshSession(() => supabase.from("scene_props").delete().eq("id", id));
   };
 
+  const buildWithAI = async () => {
+    const prompt = aiPrompt.trim();
+    if (!prompt || aiBusy) return;
+    setAiBusy(true);
+    setAiMsg("Construindo o cenário...");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setAiMsg("Faça login novamente."); setAiBusy(false); return; }
+      const res = await fetch("/api/build-scene", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ prompt, cenaId, salaId, mode: aiReplace ? "replace" : "add" }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setAiMsg(json?.error || "Não foi possível construir o cenário.");
+      } else {
+        setAiMsg(`Cenário pronto: ${json.count} peças.`);
+        setAiPrompt("");
+        if (aiReplace) setProps([]); // o realtime traz as novas peças
+      }
+    } catch (error: any) {
+      setAiMsg(`Erro: ${error?.message ?? "tente de novo"}`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[2] bg-[#0a0e16]">
-      <Canvas dpr={[1, 2]} camera={{ position: [9, 10, 13], fov: 50 }} gl={{ antialias: true }}>
+      <Canvas dpr={[1, 1.5]} frameloop="demand" camera={{ position: [9, 10, 13], fov: 50 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
         <Suspense fallback={null}>
           <SceneContents
             props={props}
@@ -356,11 +389,42 @@ export default function Scene3D({ cenaId, salaId, canEdit = false, selectedToken
 
       {canEdit ? (
         <>
+          {/* chat da IA: descreva o cenário e a IA constrói */}
+          <div className="fixed inset-x-3 bottom-[170px] z-[50] mx-auto max-w-xl md:bottom-24">
+            <div className="rounded-2xl border border-[var(--aq-border-strong)] bg-[rgba(6,11,24,0.92)] p-2.5 shadow-[0_10px_34px_rgba(0,0,0,0.45)] backdrop-blur-md">
+              <div className="mb-2 flex items-center gap-2 px-1">
+                <Wand2 size={14} className="text-[var(--aq-accent)]" />
+                <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)]">Construir com IA</span>
+                <button
+                  onClick={() => setAiReplace((v) => !v)}
+                  className={`ml-auto rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] transition ${aiReplace ? "border-[#8ab8ff]/55 bg-[rgba(138,184,255,0.16)] text-[var(--aq-accent)]" : "border-[var(--aq-border)] text-[var(--aq-text-muted)]"}`}
+                  title="Substituir limpa o cenário antes de gerar"
+                >
+                  {aiReplace ? "Substituir cena" : "Adicionar"}
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") buildWithAI(); }}
+                  placeholder="Ex: uma masmorra de pedra com tochas e uma sala com baús"
+                  disabled={aiBusy}
+                  className="aq-input !rounded-xl !px-3 !py-2.5 text-sm"
+                />
+                <button onClick={buildWithAI} disabled={aiBusy || !aiPrompt.trim()} className="aq-button-primary !rounded-xl !px-4 disabled:opacity-50">
+                  {aiBusy ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />}
+                </button>
+              </div>
+              {aiMsg ? <div className="mt-2 px-1 text-[11px] text-[var(--aq-text-muted)]">{aiMsg}</div> : null}
+            </div>
+          </div>
+
           <button
             onClick={() => setPaletteOpen((v) => !v)}
             className="fixed bottom-[104px] right-3 z-[50] flex items-center gap-2 rounded-full border border-[var(--aq-border-strong)] bg-[rgba(6,11,24,0.92)] px-4 py-3 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-md md:bottom-5 md:right-4"
           >
-            <Boxes size={15} /> Construir
+            <Boxes size={15} /> Manual
           </button>
 
           {paletteOpen ? (
