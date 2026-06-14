@@ -1386,28 +1386,28 @@ export default function PixiVTTCanvas({
       )}
 
       <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(circle_at_50%_18%,rgba(138,184,255,0.07),transparent_42%),radial-gradient(ellipse_at_center,transparent_52%,rgba(2,6,14,0.5)_100%),linear-gradient(to_bottom,rgba(0,0,0,0.04),rgba(0,0,0,0.26))]" />
-      <div className="fixed left-1/2 top-[126px] z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#8ab8ff]/16 bg-[#060b18]/82 px-2 py-1.5 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:left-auto md:right-4 md:top-[4.6rem] md:translate-x-0">
-        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
-          <Plus size={15} />
+      <div className="fixed right-2 top-[120px] z-40 flex items-center gap-1 rounded-full border border-[#8ab8ff]/16 bg-[#060b18]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
+        <button className="rounded-full border border-white/8 bg-white/5 p-2 text-white transition hover:bg-white/10 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
+          <Plus size={14} />
         </button>
-        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
-          <Minus size={15} />
+        <button className="rounded-full border border-white/8 bg-white/5 p-2 text-white transition hover:bg-white/10 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
+          <Minus size={14} />
         </button>
-        <button className="rounded-full border border-white/8 bg-white/5 p-2.5 text-white transition hover:bg-white/10" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget({ ...DEFAULT_CAMERA }); }} aria-label="Resetar câmera">
-          <RotateCcw size={15} />
+        <button className="hidden rounded-full border border-white/8 bg-white/5 p-2 text-white transition hover:bg-white/10 md:inline-flex md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget({ ...DEFAULT_CAMERA }); }} aria-label="Resetar câmera">
+          <RotateCcw size={14} />
         </button>
         <button
-          className={`rounded-full border p-2.5 transition ${perspective ? "border-[#8ab8ff]/60 bg-[#8ab8ff]/20 text-[#cfe0ff]" : "border-white/8 bg-white/5 text-white hover:bg-white/10"}`}
+          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#8ab8ff]/60 bg-[#8ab8ff]/20 text-[#cfe0ff]" : "border-white/8 bg-white/5 text-white hover:bg-white/10"}`}
           onClick={() => setPerspective((v) => !v)}
           aria-label="Alternar mesa 3D"
           aria-pressed={perspective}
           title="Mesa 3D (perspectiva)"
         >
-          <Box size={15} />
+          <Box size={14} />
         </button>
-        <div className="px-2 text-right">
-          <div className="font-mono text-[11px] font-black tracking-[0.12em] text-white">{zoomPct}%</div>
-          <div className="text-[8px] uppercase tracking-[0.16em] text-slate-400">{statusText}</div>
+        <div className="px-1.5 text-right md:px-2">
+          <div className="font-mono text-[10px] font-black tracking-[0.1em] text-white md:text-[11px]">{zoomPct}%</div>
+          <div className="hidden text-[8px] uppercase tracking-[0.16em] text-slate-400 md:block">{statusText}</div>
         </div>
       </div>
       {mapaUrl && !mapSize && !canvasError ? (
