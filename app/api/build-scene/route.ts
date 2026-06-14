@@ -95,35 +95,62 @@ export async function POST(req: Request) {
   // gerar o cenário com o Gemini (saída estruturada em JSON)
   let props: Array<{ kind: string; gx: number; gy: number; gz: number; rot: number; tint?: string }> = [];
   try {
-    const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ role: "user", parts: [{ text: `Construa este cenário: ${prompt}` }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: SCHEMA,
-          maxOutputTokens: 8192,
-          temperature: 0.8,
-        },
-      }),
+    // tenta vários modelos: nomes/cotas do free tier variam por conta e região
+    const candidates = [
+      process.env.GEMINI_MODEL,
+      "gemini-2.0-flash",
+      "gemini-2.0-flash-001",
+      "gemini-flash-latest",
+      "gemini-1.5-flash",
+      "gemini-1.5-flash-latest",
+    ].filter((m): m is string => Boolean(m));
+
+    const reqBody = JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ role: "user", parts: [{ text: `Construa este cenário: ${prompt}` }] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: SCHEMA,
+        maxOutputTokens: 8192,
+        temperature: 0.8,
+      },
     });
 
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      console.error("[build-scene] Gemini HTTP", res.status, detail.slice(0, 400));
-      const friendly = res.status === 400 || res.status === 403
-        ? "Chave do Gemini inválida ou sem permissão. Confira a GEMINI_API_KEY."
-        : res.status === 429
-          ? "Limite de uso do Gemini atingido. Espere um pouco e tente de novo."
-          : `Falha na IA (HTTP ${res.status}).`;
+    let data: any = null;
+    let lastErr = "";
+    let lastStatus = 0;
+    for (const model of candidates) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: reqBody,
+      });
+      if (res.ok) {
+        data = await res.json();
+        break;
+      }
+      lastStatus = res.status;
+      try {
+        const errJson = await res.json();
+        lastErr = errJson?.error?.message || JSON.stringify(errJson).slice(0, 300);
+      } catch {
+        lastErr = (await res.text().catch(() => "")).slice(0, 300);
+      }
+      console.error(`[build-scene] Gemini ${model} -> HTTP ${res.status}: ${lastErr}`);
+      if (res.status === 403) break; // chave sem permissão: trocar modelo não resolve
+    }
+
+    if (!data) {
+      const friendly =
+        lastStatus === 403
+          ? `Chave do Gemini sem permissão. Detalhe do Google: ${lastErr}`
+          : lastStatus === 429
+            ? `Cota do Gemini indisponível nesse projeto/modelo. Detalhe do Google: ${lastErr}`
+            : `Falha na IA (HTTP ${lastStatus || "?"}). Detalhe: ${lastErr}`;
       return NextResponse.json({ error: friendly }, { status: 502 });
     }
 
-    const data = await res.json();
     const blocked = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason === "SAFETY";
     if (blocked) {
       return NextResponse.json({ error: "A IA recusou esse pedido. Descreva de outro jeito." }, { status: 422 });
