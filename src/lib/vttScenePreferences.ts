@@ -6,7 +6,7 @@ const AMBIANCE_VALUES: AmbiancePreset[] = ["none", "dust", "embers", "snow", "ar
 
 export const DEFAULT_SCENE_VIEW_PREFERENCES: SceneViewPreferences = {
   gridSize: 50,
-  gridOpacity: 0.12,
+  gridOpacity: 0.08,
   showGrid: true,
   mapScale: 1,
   mapOffsetX: 0,

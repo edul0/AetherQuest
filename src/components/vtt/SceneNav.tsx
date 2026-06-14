@@ -58,11 +58,8 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId }: any) {
           <button
             key={cena.id}
             onClick={() => onSelectCena(cena)}
-            className={`aq-vtt-chip h-10 whitespace-nowrap rounded-[16px] px-4 py-0 ${
-              cenaAtivaId === cena.id
-                ? "border-[var(--aq-border-strong)] bg-[rgba(157,226,234,0.13)] text-[var(--aq-title)] shadow-[0_0_16px_rgba(157,226,234,0.1)]"
-                : ""
-            }`}
+            data-active={cenaAtivaId === cena.id}
+            className="aq-vtt-chip h-10 whitespace-nowrap px-4 py-0"
           >
             {cena.nome}
           </button>
