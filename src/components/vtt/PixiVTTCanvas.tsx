@@ -34,7 +34,7 @@ interface VTTCanvasProps {
 }
 
 const DEFAULT_CAMERA: Camera = { x: 0, y: 0, zoom: 1 };
-const PERSPECTIVE_ANGLE = 38; // inclinacao da mesa 3D em graus
+const PERSPECTIVE_ANGLE = 24; // inclinacao da mesa 3D em graus (sutil, sem distorcer)
 const PERSPECTIVE_PX = 1200; // distancia da camera (perspective CSS)
 const PERSP_KEY = "aq:tabletop-3d";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -595,7 +595,7 @@ export default function PixiVTTCanvas({
             const endY = cam.y + sizeRef.current.height / z + gs * 2;
             for (let x = startX; x <= endX; x += gs) { grid.moveTo(x, startY); grid.lineTo(x, endY); }
             for (let y = startY; y <= endY; y += gs) { grid.moveTo(startX, y); grid.lineTo(endX, y); }
-            grid.stroke({ width: 1 / z, color: 0x8ab8ff, alpha: gp.opacity });
+            grid.stroke({ width: 1 / z, color: 0xc2cede, alpha: gp.opacity });
           }
         } else if (gridOriginRef.current !== "off") {
           grid.clear();
@@ -1265,9 +1265,8 @@ export default function PixiVTTCanvas({
       style={{
         cursor: scenePreferences.toolMode === "fog" ? "crosshair" : scenePreferences.toolMode === "measure" ? "crosshair" : "default",
         background:
-          "radial-gradient(ellipse 130% 80% at 50% 122%, rgba(94,150,232,0.12), transparent 60%)," +
-          "radial-gradient(ellipse 95% 60% at 50% -12%, rgba(139,124,246,0.12), transparent 55%)," +
-          "radial-gradient(circle at 50% 42%, #0c1830 0%, #070e1d 56%, #03060e 100%)",
+          "radial-gradient(ellipse 120% 70% at 50% 118%, rgba(70,90,120,0.10), transparent 60%)," +
+          "radial-gradient(circle at 50% 38%, #141a24 0%, #0a0e16 58%, #05070c 100%)",
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -1384,19 +1383,19 @@ export default function PixiVTTCanvas({
         </div>
       )}
 
-      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(circle_at_50%_18%,rgba(138,184,255,0.07),transparent_42%),radial-gradient(ellipse_at_center,transparent_52%,rgba(2,6,14,0.5)_100%),linear-gradient(to_bottom,rgba(0,0,0,0.04),rgba(0,0,0,0.26))]" />
+      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_60%,rgba(2,4,9,0.42)_100%)]" />
       <div className="fixed right-2 top-[120px] z-40 flex items-center gap-1 rounded-full border border-[#8ab8ff]/16 bg-[#060b18]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
-        <button className="rounded-full border border-white/8 bg-white/5 p-2 text-white transition hover:bg-white/10 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
+        <button className="rounded-full border border-[#8ab8ff]/18 bg-gradient-to-b from-[#26385c]/80 to-[#0d1628]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(206,224,255,0.12)] transition hover:border-[#8ab8ff]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
           <Plus size={14} />
         </button>
-        <button className="rounded-full border border-white/8 bg-white/5 p-2 text-white transition hover:bg-white/10 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
+        <button className="rounded-full border border-[#8ab8ff]/18 bg-gradient-to-b from-[#26385c]/80 to-[#0d1628]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(206,224,255,0.12)] transition hover:border-[#8ab8ff]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
           <Minus size={14} />
         </button>
-        <button className="hidden rounded-full border border-white/8 bg-white/5 p-2 text-white transition hover:bg-white/10 md:inline-flex md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget({ ...DEFAULT_CAMERA }); }} aria-label="Resetar câmera">
+        <button className="hidden rounded-full border border-[#8ab8ff]/18 bg-gradient-to-b from-[#26385c]/80 to-[#0d1628]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(206,224,255,0.12)] transition hover:border-[#8ab8ff]/45 active:scale-90 md:inline-flex md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget({ ...DEFAULT_CAMERA }); }} aria-label="Resetar câmera">
           <RotateCcw size={14} />
         </button>
         <button
-          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#8ab8ff]/60 bg-[#8ab8ff]/20 text-[#cfe0ff]" : "border-white/8 bg-white/5 text-white hover:bg-white/10"}`}
+          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#8ab8ff]/60 bg-[#8ab8ff]/20 text-[#cfe0ff]" : "border-[#8ab8ff]/18 bg-gradient-to-b from-[#26385c]/80 to-[#0d1628]/80 text-white shadow-[inset_0_1px_0_rgba(206,224,255,0.12)] hover:border-[#8ab8ff]/45 active:scale-90"}`}
           onClick={() => setPerspective((v) => !v)}
           aria-label="Alternar mesa 3D"
           aria-pressed={perspective}

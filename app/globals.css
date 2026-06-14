@@ -293,9 +293,14 @@ label {
 
 .aq-button-primary {
   border: 1px solid rgba(168, 200, 240, 0.5);
-  background: linear-gradient(135deg, rgba(166, 200, 255, 0.96), rgba(94, 150, 232, 0.92));
+  background: linear-gradient(180deg, rgba(176, 208, 255, 0.98), rgba(88, 144, 226, 0.94));
   color: #081226;
-  box-shadow: 0 10px 26px rgba(4, 9, 18, 0.24), 0 0 20px rgba(138, 184, 255, 0.2);
+  box-shadow: 0 10px 26px rgba(4, 9, 18, 0.28), 0 0 20px rgba(138, 184, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.aq-button-primary:active,
+.aq-button-secondary:active {
+  transform: translateY(0) scale(0.97);
 }
 
 .aq-button-compact {
@@ -312,15 +317,16 @@ label {
 
 .aq-button-secondary {
   border: 1px solid var(--aq-border);
-  background: rgba(30, 51, 88, 0.42);
+  background: linear-gradient(180deg, rgba(36, 54, 86, 0.55), rgba(18, 28, 48, 0.48));
   color: var(--aq-text);
+  box-shadow: inset 0 1px 0 rgba(206, 224, 255, 0.08);
   backdrop-filter: var(--aq-blur);
 }
 
 .aq-button-secondary:hover {
   border-color: var(--aq-border-strong);
   color: var(--aq-accent);
-  background: rgba(142, 218, 230, 0.1);
+  background: linear-gradient(180deg, rgba(46, 66, 104, 0.62), rgba(24, 36, 60, 0.52));
 }
 
 .aq-input {
@@ -556,12 +562,12 @@ label {
 }
 
 .aq-vtt-strip {
-  border: 1px solid rgba(174, 224, 232, 0.24);
-  border-radius: 24px;
-  background:
-    linear-gradient(180deg, rgba(34, 58, 94, 0.62), rgba(12, 35, 53, 0.48)),
-    radial-gradient(circle at top, rgba(157, 226, 234, 0.08), transparent 58%);
-  box-shadow: 0 14px 32px rgba(3, 6, 13, 0.18);
+  border: 1px solid rgba(168, 200, 240, 0.2);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(26, 40, 66, 0.78), rgba(11, 19, 34, 0.72));
+  box-shadow:
+    0 12px 30px rgba(2, 5, 12, 0.36),
+    inset 0 1px 0 rgba(206, 224, 255, 0.1);
   backdrop-filter: var(--aq-blur);
 }
 
@@ -570,35 +576,37 @@ label {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: 1px solid rgba(174, 224, 232, 0.16);
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, rgba(41, 90, 114, 0.34), rgba(20, 52, 72, 0.28));
+  border: 1px solid rgba(168, 200, 240, 0.16);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(36, 54, 86, 0.5), rgba(18, 28, 48, 0.42));
   padding: 0.55rem 0.9rem;
-  font-size: 0.58rem;
+  font-size: 0.6rem;
   font-weight: 800;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--aq-text-muted);
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  box-shadow: inset 0 1px 0 rgba(206, 224, 255, 0.08);
   transition:
     border-color 140ms ease,
     color 140ms ease,
-    background-color 140ms ease,
-    transform 140ms ease;
+    background 140ms ease,
+    transform 120ms ease,
+    box-shadow 140ms ease;
 }
 
 .aq-vtt-chip:hover {
-  border-color: rgba(142, 218, 230, 0.36);
+  border-color: rgba(138, 184, 255, 0.4);
   color: var(--aq-title);
-  background: rgba(142, 218, 230, 0.08);
+  background: linear-gradient(180deg, rgba(46, 66, 104, 0.6), rgba(24, 36, 60, 0.5));
 }
 
+.aq-vtt-chip:active { transform: scale(0.96); }
+
 .aq-vtt-chip[data-active="true"] {
-  border-color: rgba(174, 224, 232, 0.44);
-  background: linear-gradient(135deg, rgba(157, 226, 234, 0.18), rgba(121, 185, 148, 0.12));
-  color: var(--aq-accent);
-  box-shadow: 0 0 18px rgba(157, 226, 234, 0.1);
+  border-color: rgba(138, 184, 255, 0.55);
+  background: linear-gradient(180deg, rgba(138, 184, 255, 0.22), rgba(94, 150, 232, 0.16));
+  color: #cfe0ff;
+  box-shadow: inset 0 1px 0 rgba(206, 224, 255, 0.16), 0 0 16px rgba(138, 184, 255, 0.18);
 }
 
 .aq-compact-roster {
@@ -916,17 +924,32 @@ label {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--aq-border);
-  border-radius: 16px;
-  background: rgba(17, 31, 54, 0.72);
+  border: 1px solid rgba(168, 200, 240, 0.22);
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(30, 46, 76, 0.85), rgba(13, 22, 40, 0.8));
   color: var(--aq-title);
-  box-shadow: 0 12px 28px rgba(4, 8, 16, 0.16);
+  box-shadow:
+    0 10px 24px rgba(2, 5, 12, 0.4),
+    inset 0 1px 0 rgba(206, 224, 255, 0.12);
   backdrop-filter: var(--aq-blur);
   transition:
     transform var(--aq-transition-fast),
     border-color var(--aq-transition-fast),
     background var(--aq-transition-fast),
-    color var(--aq-transition-fast);
+    color var(--aq-transition-fast),
+    box-shadow var(--aq-transition-fast);
+}
+
+.aq-hud-icon:active,
+.aq-hud-menu:active {
+  transform: translateY(0) scale(0.94);
+}
+
+.aq-hud-icon[aria-pressed="true"] {
+  border-color: rgba(138, 184, 255, 0.6);
+  background: linear-gradient(180deg, rgba(138, 184, 255, 0.24), rgba(94, 150, 232, 0.18));
+  color: #cfe0ff;
+  box-shadow: inset 0 1px 0 rgba(206, 224, 255, 0.18), 0 0 16px rgba(138, 184, 255, 0.22);
 }
 
 .aq-hud-icon {
@@ -2625,50 +2648,33 @@ label {
   100% { opacity: 0; transform: translateY(-10px) scale(0.97); }
 }
 
-/* mapa como tabuleiro fisico: borda, sombra projetada e luz de cena */
+/* mapa: tabuleiro limpo — borda fina neutra, sombra suave para assentar na mesa */
 .aq-map-board {
-  border-radius: 16px;
-  overflow: visible;
-  border: 2px solid rgba(138, 184, 255, 0.32);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(226, 232, 245, 0.14);
   box-shadow:
-    0 0 0 6px rgba(8, 16, 28, 0.9),
-    0 0 0 7px rgba(138, 184, 255, 0.22),
-    0 60px 120px -20px rgba(0, 0, 0, 0.85),
-    0 24px 60px rgba(0, 0, 0, 0.6),
-    0 0 90px rgba(94, 150, 232, 0.22);
-}
-
-/* halo arcano projetado sob/atras da mesa — faz o tabuleiro "flutuar" iluminado */
-.aq-map-board::before {
-  content: "";
-  position: absolute;
-  inset: -14%;
-  z-index: -1;
-  border-radius: 40px;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 46%, rgba(94, 150, 232, 0.28), transparent 62%),
-    radial-gradient(ellipse at 50% 80%, rgba(139, 124, 246, 0.18), transparent 66%);
-  filter: blur(26px);
+    0 40px 80px -28px rgba(0, 0, 0, 0.7),
+    0 14px 36px rgba(0, 0, 0, 0.45);
 }
 
 .aq-map-board img {
-  border-radius: 13px;
-  filter: saturate(1.12) contrast(1.08) brightness(1.02);
+  border-radius: 14px;
+  filter: saturate(1.02) contrast(1.02);
 }
 
+/* iluminação de cena bem discreta: leve brilho no topo, sombra no rodapé */
 .aq-map-depth {
   position: absolute;
   inset: 0;
-  border-radius: 13px;
+  border-radius: 14px;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% -6%, rgba(207, 224, 255, 0.16), transparent 42%),
-    radial-gradient(ellipse at 50% 120%, rgba(2, 6, 14, 0.5), transparent 60%);
+    radial-gradient(ellipse at 50% -4%, rgba(255, 255, 255, 0.06), transparent 40%),
+    radial-gradient(ellipse at 50% 118%, rgba(0, 0, 0, 0.32), transparent 58%);
   box-shadow:
-    inset 0 0 150px rgba(2, 6, 14, 0.62),
-    inset 0 2px 0 rgba(207, 224, 255, 0.14),
-    inset 0 0 0 1px rgba(138, 184, 255, 0.16);
+    inset 0 0 90px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 @media (prefers-reduced-motion: reduce) {
