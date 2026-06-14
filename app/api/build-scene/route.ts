@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
@@ -12,61 +11,57 @@ const KINDS = [
   "water", "campfire", "torch",
 ] as const;
 
+// Esquema de saída estruturada do Gemini (subconjunto OpenAPI; tipos em maiúsculas)
 const SCHEMA = {
-  type: "object",
-  additionalProperties: false,
+  type: "OBJECT",
   properties: {
     props: {
-      type: "array",
+      type: "ARRAY",
       items: {
-        type: "object",
-        additionalProperties: false,
+        type: "OBJECT",
         properties: {
-          kind: { type: "string", enum: KINDS as unknown as string[] },
-          gx: { type: "integer" },
-          gy: { type: "integer" },
-          gz: { type: "integer" },
-          rot: { type: "integer", enum: [0, 1, 2, 3] },
-          tint: { type: "string" },
+          kind: { type: "STRING", enum: KINDS as unknown as string[] },
+          gx: { type: "INTEGER" },
+          gy: { type: "INTEGER" },
+          gz: { type: "INTEGER" },
+          rot: { type: "INTEGER" },
+          tint: { type: "STRING" },
         },
         required: ["kind", "gx", "gy", "gz", "rot"],
       },
     },
   },
   required: ["props"],
-} as const;
+};
 
 const SYSTEM = `Você é um designer de cenários para um tabletop 3D (estilo TaleSpire / Ordem Paranormal).
-Você recebe a descrição de um ambiente e devolve a lista de peças que o compõem, posicionadas numa grade.
+Recebe a descrição de um ambiente e devolve a lista de peças que o compõem, posicionadas numa grade.
 
 Peças disponíveis (kind):
 - floor_stone (piso de pedra), floor_grass (grama), floor_wood (tábuas de madeira)
-- wall (parede; use rot 0 ou 2 para orientar no eixo X, 1 ou 3 no eixo Z)
-- pillar (pilar/coluna), crate (caixa/baú)
+- wall (parede; rot 0/2 orienta no eixo X, 1/3 no eixo Z)
+- pillar (pilar), crate (caixa/baú)
 - rock (rocha), tree (árvore), bush (arbusto)
 - water (água), campfire (fogueira, emite luz), torch (tocha, emite luz)
 
-Regras de posicionamento:
-- gx e gy são coordenadas inteiras da célula, no intervalo de -14 a 14.
-- gz é o nível de altura (0 = chão). Use 0 para piso/objetos no chão; empilhe paredes/pisos em gz maior só quando fizer sentido (andares, plataformas). Máximo gz 4.
-- rot é 0,1,2,3 (quartos de volta). Relevante para paredes.
-- tint é opcional: cor hex (#rrggbb) para variar o material.
+Posicionamento:
+- gx, gy: célula inteira, intervalo -14 a 14.
+- gz: nível de altura (0 = chão). Use 0 para piso e objetos no chão; empilhe (gz maior) só para andares/plataformas. Máx gz 4.
+- rot: 0,1,2,3 (quartos de volta), relevante para paredes.
+- tint: opcional, cor hex #rrggbb para variar o material.
 
-Diretrizes de qualidade:
-- Construa um piso coerente sob a área usada (não deixe objetos flutuando no vazio).
-- Paredes devem formar contornos/cômodos contínuos, não blocos soltos.
-- Distribua vegetação/rochas de forma natural, não em grade perfeita.
-- Coloque fogueiras/tochas onde dão clima (entradas, centro de salas).
-- Seja generoso mas eficiente: no máximo 130 peças. Priorize legibilidade do cenário.
-- Centralize o cenário em torno de (0,0).
-
-Responda SOMENTE no formato JSON especificado.`;
+Qualidade:
+- Coloque piso coerente sob a área usada (nada flutuando no vazio).
+- Paredes formam contornos/cômodos contínuos, não blocos soltos.
+- Vegetação e rochas distribuídas de forma natural (não em grade perfeita).
+- Fogueiras/tochas onde dão clima (entradas, centro de salas).
+- No máximo 130 peças; priorize legibilidade. Centralize em (0,0).`;
 
 export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
-      { error: "IA não configurada: defina ANTHROPIC_API_KEY nas variáveis de ambiente da Vercel." },
+      { error: "IA não configurada: defina GEMINI_API_KEY nas variáveis de ambiente." },
       { status: 503 },
     );
   }
@@ -97,29 +92,44 @@ export async function POST(req: Request) {
     auth: { persistSession: false },
   });
 
-  // gerar o cenário com a Claude (saída estruturada)
+  // gerar o cenário com o Gemini (saída estruturada em JSON)
   let props: Array<{ kind: string; gx: number; gy: number; gz: number; rot: number; tint?: string }> = [];
   try {
-    const anthropic = new Anthropic({ apiKey });
-    const params = {
-      model: "claude-opus-4-8",
-      max_tokens: 8000,
-      system: SYSTEM,
-      output_config: {
-        format: { type: "json_schema", schema: SCHEMA },
-        effort: "low",
-      },
-      messages: [{ role: "user", content: `Construa este cenário: ${prompt}` }],
-    };
-    const message = (await anthropic.messages.create(params as any)) as Anthropic.Message;
+    const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: `Construa este cenário: ${prompt}` }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: SCHEMA,
+          maxOutputTokens: 8192,
+          temperature: 0.8,
+        },
+      }),
+    });
 
-    if (message.stop_reason === "refusal") {
-      return NextResponse.json({ error: "A IA recusou esse pedido. Tente descrever de outro jeito." }, { status: 422 });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      console.error("[build-scene] Gemini HTTP", res.status, detail.slice(0, 400));
+      const friendly = res.status === 400 || res.status === 403
+        ? "Chave do Gemini inválida ou sem permissão. Confira a GEMINI_API_KEY."
+        : res.status === 429
+          ? "Limite de uso do Gemini atingido. Espere um pouco e tente de novo."
+          : `Falha na IA (HTTP ${res.status}).`;
+      return NextResponse.json({ error: friendly }, { status: 502 });
     }
 
-    const textBlock = message.content.find((b) => b.type === "text");
-    const raw = textBlock && textBlock.type === "text" ? textBlock.text : "{}";
-    const parsed = JSON.parse(raw) as { props?: typeof props };
+    const data = await res.json();
+    const blocked = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason === "SAFETY";
+    if (blocked) {
+      return NextResponse.json({ error: "A IA recusou esse pedido. Descreva de outro jeito." }, { status: 422 });
+    }
+    const text: string = data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text ?? "").join("") ?? "{}";
+    const parsed = JSON.parse(text) as { props?: typeof props };
     props = Array.isArray(parsed.props) ? parsed.props : [];
   } catch (error: any) {
     console.error("[build-scene] erro na IA:", error?.message ?? error);
@@ -149,7 +159,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "A IA não retornou peças. Tente detalhar mais o cenário." }, { status: 422 });
   }
 
-  // substituir limpa o que já existe na cena
   if (mode === "replace") {
     const { error: delError } = await supabase.from("scene_props").delete().eq("cena_id", cenaId);
     if (delError) {
