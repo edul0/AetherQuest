@@ -636,11 +636,10 @@ export default function PixiVTTCanvas({
           const wrapper = pixiWrapperRefs.current.get(token.id);
           if (wrapper) {
             wrapper.x = a.x;
+            wrapper.y = a.y;
             if (wrapper.__idle) {
-              wrapper.y = a.y + Math.sin(t * 1.8 + (wrapper.__phase ?? 0)) * 3.4;
-              wrapper.scale.set(1 + Math.sin(t * 1.8 + (wrapper.__phase ?? 0) + 0.9) * 0.02);
-            } else {
-              wrapper.y = a.y;
+              // respiracao: pulso de escala sutil, sem flutuar
+              wrapper.scale.set(1 + (Math.sin(t * 1.4 + (wrapper.__phase ?? 0)) * 0.5 + 0.5) * 0.04);
             }
           }
           const div = overlayDivRefs.current.get(token.id);

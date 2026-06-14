@@ -2531,26 +2531,27 @@ label {
 
 /* ── Living tabletop: idle animations, combat floaters, map depth ─────── */
 
-/* respiracao dos retratos circulares e visao de topo */
-@keyframes aq-token-bob {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-6px) scale(1.025); }
+/* respiracao: nada de flutuar — corpo expande/contrai sutilmente (inspira/expira) */
+@keyframes aq-token-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.012, 1.03); }
 }
 
 .aq-token-bob {
-  animation: aq-token-bob 3.2s ease-in-out infinite;
+  transform-origin: 50% 92%;
+  animation: aq-token-breathe 4.4s ease-in-out infinite;
   will-change: transform;
 }
 
-/* standees balancam suavemente apoiados na base */
-@keyframes aq-token-sway {
-  0%, 100% { transform: rotate(-1.8deg) translateY(0); }
-  50% { transform: rotate(1.8deg) translateY(-2px); }
+/* standees: respiram apoiados na base, com um sopro de vida quase imperceptivel */
+@keyframes aq-token-breathe-stand {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  50% { transform: scale(1.016, 1.04) rotate(0.5deg); }
 }
 
 .aq-token-sway {
   transform-origin: 50% 100%;
-  animation: aq-token-sway 4.2s ease-in-out infinite;
+  animation: aq-token-breathe-stand 4.6s ease-in-out infinite;
   will-change: transform;
 }
 
@@ -2884,3 +2885,123 @@ label {
   background-repeat: no-repeat;
   opacity: 0.8;
 }
+
+/* ── Tray de dados (rolagem ampla) ────────────────────────────────────── */
+.aq-dice-tray {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.7rem;
+  border: 1px solid var(--aq-border);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(138, 184, 255, 0.08), transparent 50%),
+    rgba(8, 15, 28, 0.55);
+}
+
+.aq-dice-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.3rem;
+}
+
+.aq-dice-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.2rem;
+  border: 1px solid var(--aq-border);
+  border-radius: 11px;
+  background: rgba(8, 15, 28, 0.6);
+  color: var(--aq-text-muted);
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.aq-dice-chip:hover { color: var(--aq-title); border-color: var(--aq-border-strong); }
+.aq-dice-chip[data-active="true"] {
+  border-color: rgba(138, 184, 255, 0.6);
+  background: rgba(138, 184, 255, 0.18);
+  color: var(--aq-accent);
+  transform: translateY(-1px);
+}
+
+.aq-dice-steppers { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+
+.aq-dice-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--aq-border);
+  border-radius: 12px;
+  background: rgba(8, 15, 28, 0.6);
+}
+.aq-dice-stepper-label {
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--aq-text-subtle);
+}
+.aq-dice-stepper button {
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1px solid var(--aq-border);
+  border-radius: 9px;
+  background: rgba(138, 184, 255, 0.06);
+  color: var(--aq-title);
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.aq-dice-stepper button:hover { border-color: var(--aq-border-strong); color: var(--aq-accent); }
+.aq-dice-stepper-val {
+  flex: 1;
+  text-align: center;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--aq-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.aq-dice-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+.aq-dice-mode {
+  min-height: 2rem;
+  border: 1px solid var(--aq-border);
+  border-radius: 10px;
+  background: rgba(8, 15, 28, 0.6);
+  color: var(--aq-text-muted);
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.aq-dice-mode[data-active="true"] {
+  border-color: rgba(138, 184, 255, 0.55);
+  background: rgba(138, 184, 255, 0.16);
+  color: var(--aq-accent);
+}
+
+.aq-dice-roll {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.7rem;
+  border: 1px solid rgba(168, 200, 240, 0.5);
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(166, 200, 255, 0.95), rgba(94, 150, 232, 0.92));
+  color: #081226;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 22px rgba(4, 9, 18, 0.3), 0 0 18px rgba(138, 184, 255, 0.22);
+  transition: transform 120ms ease, box-shadow 160ms ease;
+}
+.aq-dice-roll:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(4, 9, 18, 0.36), 0 0 24px rgba(138, 184, 255, 0.32); }
+.aq-dice-roll:active { transform: translateY(0) scale(0.99); }
+.aq-dice-roll:disabled { opacity: 0.6; }

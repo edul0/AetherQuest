@@ -99,6 +99,10 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
   const [sending, setSending] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [unseenCount, setUnseenCount] = useState(0);
+  const [dieSides, setDieSides] = useState(20);
+  const [dieQty, setDieQty] = useState(1);
+  const [dieMod, setDieMod] = useState(0);
+  const [dieMode, setDieMode] = useState<"sum" | "max" | "min">("sum");
   const panelOpenRef = useRef(panelOpen);
   panelOpenRef.current = panelOpen;
 
@@ -174,6 +178,25 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     await publishMessage(`Rolou ${dice}: ${result.total} (${result.summary})`, "roll");
   };
 
+  const rollStructured = async () => {
+    const qty = Math.max(1, Math.min(20, dieQty));
+    const rolls = Array.from({ length: qty }, () => Math.floor(Math.random() * dieSides) + 1);
+    const base = dieMode === "max" ? Math.max(...rolls) : dieMode === "min" ? Math.min(...rolls) : rolls.reduce((a, b) => a + b, 0);
+    const total = base + dieMod;
+    const modLabel = dieMod ? (dieMod > 0 ? `+${dieMod}` : `${dieMod}`) : "";
+    const modeLabel = dieMode === "max" ? " · maior" : dieMode === "min" ? " · menor" : "";
+    const natural = dieSides === 20 ? (dieMode === "sum" && qty === 1 ? rolls[0] : base) : null;
+
+    onCinematicRoll?.({
+      id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      author: authorName?.trim() || "Aventureiro",
+      formula: `${qty}d${dieSides}${modLabel}${modeLabel}`,
+      total,
+      natural,
+    });
+    await publishMessage(`Rolou ${qty}d${dieSides}${modLabel}${modeLabel}: ${total} [${rolls.join(", ")}]`, "roll");
+  };
+
   const sendManualMessage = async () => {
     if (!manualMessage.trim()) {
       return;
@@ -211,7 +234,57 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
           </button>
         </div>
 
-        <div className="mb-3 grid gap-2">
+        <div className="mb-3 aq-dice-tray">
+          {/* tipos de dado */}
+          <div className="aq-dice-row">
+            {[4, 6, 8, 10, 12, 20, 100].map((sides) => (
+              <button
+                key={sides}
+                onClick={() => setDieSides(sides)}
+                className="aq-dice-chip"
+                data-active={dieSides === sides}
+              >
+                d{sides}
+              </button>
+            ))}
+          </div>
+
+          {/* quantidade + modificador */}
+          <div className="aq-dice-steppers">
+            <div className="aq-dice-stepper">
+              <span className="aq-dice-stepper-label">Qtd</span>
+              <button onClick={() => setDieQty((q) => Math.max(1, q - 1))} aria-label="Menos dados">−</button>
+              <span className="aq-dice-stepper-val">{dieQty}</span>
+              <button onClick={() => setDieQty((q) => Math.min(20, q + 1))} aria-label="Mais dados">+</button>
+            </div>
+            <div className="aq-dice-stepper">
+              <span className="aq-dice-stepper-label">Mod</span>
+              <button onClick={() => setDieMod((m) => Math.max(-20, m - 1))} aria-label="Menos modificador">−</button>
+              <span className="aq-dice-stepper-val">{dieMod >= 0 ? `+${dieMod}` : dieMod}</span>
+              <button onClick={() => setDieMod((m) => Math.min(20, m + 1))} aria-label="Mais modificador">+</button>
+            </div>
+          </div>
+
+          {/* modo: somar / maior (teste OP) / menor */}
+          <div className="aq-dice-modes">
+            {([
+              { id: "sum", label: "Somar" },
+              { id: "max", label: "Maior" },
+              { id: "min", label: "Menor" },
+            ] as const).map((m) => (
+              <button key={m.id} onClick={() => setDieMode(m.id)} className="aq-dice-mode" data-active={dieMode === m.id}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <button onClick={rollStructured} className="aq-dice-roll" disabled={sending}>
+            <Dice5 size={16} />
+            Rolar {dieQty}d{dieSides}{dieMod ? (dieMod > 0 ? `+${dieMod}` : dieMod) : ""}
+            {dieMode !== "sum" ? (dieMode === "max" ? " · maior" : " · menor") : ""}
+          </button>
+
+          {/* formula livre (avancado) */}
           <div className="flex gap-2">
             <input
               value={diceFormula}
@@ -219,24 +292,14 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
               onKeyDown={(event) => {
                 if (event.key === "Enter") rollDice(diceFormula);
               }}
-              placeholder="1d20, 2d6+3..."
+              placeholder="Fórmula livre: 2d6+1d8+3"
               inputMode="text"
               autoCapitalize="none"
               className="aq-input !rounded-[0.75rem] !px-3 !py-2 text-sm"
             />
-            <button onClick={() => rollDice(diceFormula)} className="aq-button-primary !px-3 !py-2" disabled={sending}>
+            <button onClick={() => rollDice(diceFormula)} className="aq-button-secondary !px-3 !py-2" disabled={sending}>
               <Dice5 size={12} />
-              Rolar
             </button>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {["d4", "d6", "d8", "d10", "d12", "d20"].map((dice) => (
-              <button key={dice} onClick={() => rollDice(dice)} className="aq-button-secondary !px-3 !py-2">
-                <Dice5 size={12} />
-                {dice}
-              </button>
-            ))}
           </div>
         </div>
 
