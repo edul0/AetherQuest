@@ -34,7 +34,7 @@ interface VTTCanvasProps {
 }
 
 const DEFAULT_CAMERA: Camera = { x: 0, y: 0, zoom: 1 };
-const PERSPECTIVE_ANGLE = 24; // inclinacao da mesa 3D em graus (sutil, sem distorcer)
+const PERSPECTIVE_ANGLE = 34; // inclinacao da mesa 3D (tabletop estilo TaleSpire/Ordem)
 const PERSPECTIVE_PX = 1200; // distancia da camera (perspective CSS)
 const PERSP_KEY = "aq:tabletop-3d";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -175,6 +175,8 @@ export default function PixiVTTCanvas({
   const perspRef = useRef(false);
   const lightingRef = useRef<HTMLDivElement | null>(null);
   const darknessRef = useRef(false);
+  const fxLayerRef = useRef<any>(null);
+  const lungeRef = useRef<{ attackerId: string; targetId: string; hit: boolean; start: number } | null>(null);
 
   const [tokens, setTokens] = useState<Token[]>([]);
   const [zoomPct, setZoomPct] = useState(100);
@@ -501,6 +503,16 @@ export default function PixiVTTCanvas({
   }, []);
 
   useEffect(() => {
+    const handleLunge = (event: Event) => {
+      const detail = (event as CustomEvent<{ attackerId?: string; targetId?: string; hit?: boolean }>).detail;
+      if (!detail?.attackerId || !detail.targetId) return;
+      lungeRef.current = { attackerId: detail.attackerId, targetId: detail.targetId, hit: Boolean(detail.hit), start: performance.now() };
+    };
+    window.addEventListener("aq-combat-lunge", handleLunge as EventListener);
+    return () => window.removeEventListener("aq-combat-lunge", handleLunge as EventListener);
+  }, []);
+
+  useEffect(() => {
     let destroyed = false;
     const boot = async () => {
       if (!hostRef.current || appRef.current) return;
@@ -535,9 +547,10 @@ export default function PixiVTTCanvas({
       const tokenLayer = new PIXI.Container();
       const fogLayer = new PIXI.Graphics();
       const measureLayer = new PIXI.Graphics();
+      const fxLayer = new PIXI.Graphics(); // impactos de combate (mundo)
       const atmosphere = new PIXI.Container(); // tela cheia, acima do mundo
       tokenLayer.sortableChildren = true;
-      world.addChild(grid, tokenLayer, fogLayer, measureLayer);
+      world.addChild(grid, tokenLayer, fogLayer, measureLayer, fxLayer);
       app.stage.addChild(world);
       app.stage.addChild(atmosphere);
       appRef.current = app;
@@ -546,6 +559,7 @@ export default function PixiVTTCanvas({
       tokenLayerRef.current = tokenLayer;
       fogLayerRef.current = fogLayer;
       measureLayerRef.current = measureLayer;
+      fxLayerRef.current = fxLayer;
       atmosphereLayerRef.current = atmosphere;
 
       // ── TICKER UNIFICADO: dono unico de toda a animacao por frame ───────
@@ -621,6 +635,14 @@ export default function PixiVTTCanvas({
           return { x: cxp + u * k, y: cyp + v * cosT * k, k };
         };
 
+        // ── combate in-world: avanço do atacante + impacto no alvo ─────────
+        const lunge = lungeRef.current;
+        let lungeP = 1;
+        if (lunge) {
+          lungeP = (performance.now() - lunge.start) / 540;
+          if (lungeP >= 1) lungeRef.current = null;
+        }
+
         // ── tokens: anima posicao (glide remoto) + idle ───────────────────
         const t = performance.now() / 1000;
         const anim = tokenAnimRef.current;
@@ -633,23 +655,56 @@ export default function PixiVTTCanvas({
           if (dragPos && dragPos.id === token.id) { a.x = tx; a.y = ty; }
           else { a.x += (tx - a.x) * Math.min(1, 0.28 * dt); a.y += (ty - a.y) * Math.min(1, 0.28 * dt); }
 
+          // posicao renderizada = anim + (avanço de combate, se for o atacante)
+          let rx = a.x;
+          let ry = a.y;
+          let scaleBoost = 0;
+          if (lunge && lungeP < 1) {
+            if (token.id === lunge.attackerId) {
+              const tgt = anim.get(lunge.targetId);
+              if (tgt) {
+                const dx = tgt.x - a.x;
+                const dy = tgt.y - a.y;
+                const dist = Math.hypot(dx, dy) || 1;
+                const reach = Math.min(dist * 0.62, Math.max(0, dist - 46));
+                const k = Math.sin(Math.PI * lungeP);
+                rx = a.x + (dx / dist) * reach * k;
+                ry = a.y + (dy / dist) * reach * k;
+              }
+            }
+            if (token.id === lunge.targetId && lunge.hit && lungeP > 0.45 && lungeP < 0.92) {
+              scaleBoost = Math.sin(((lungeP - 0.45) / 0.47) * Math.PI) * 0.22;
+            }
+          }
+
           const wrapper = pixiWrapperRefs.current.get(token.id);
           if (wrapper) {
-            wrapper.x = a.x;
-            wrapper.y = a.y;
-            if (wrapper.__idle) {
-              // respiracao: pulso de escala sutil, sem flutuar
-              wrapper.scale.set(1 + (Math.sin(t * 1.4 + (wrapper.__phase ?? 0)) * 0.5 + 0.5) * 0.04);
-            }
+            wrapper.x = rx;
+            wrapper.y = ry;
+            const breathe = wrapper.__idle ? (Math.sin(t * 1.4 + (wrapper.__phase ?? 0)) * 0.5 + 0.5) * 0.04 : 0;
+            wrapper.scale.set(1 + breathe + scaleBoost);
           }
           const div = overlayDivRefs.current.get(token.id);
           const meta = overlayMetaRef.current.get(token.id);
           if (div && meta) {
-            const pr = project((a.x - cam.x) * z, (a.y - cam.y) * z);
-            const s = z * pr.k;
+            const pr = project((rx - cam.x) * z, (ry - cam.y) * z);
+            const s = z * pr.k * (1 + scaleBoost);
             const left = pr.x - (meta.width * s) / 2;
             const top = pr.y - meta.height * s * meta.yAnchor;
             div.style.transform = `translate3d(${left}px,${top}px,0) scale(${s})`;
+          }
+        }
+
+        // anel de impacto no alvo (coordenadas-mundo, acompanha a mesa)
+        const fxg = fxLayerRef.current;
+        if (fxg) {
+          fxg.clear();
+          if (lunge && lunge.hit && lungeP > 0.4 && lungeP < 1) {
+            const tgt = anim.get(lunge.targetId);
+            if (tgt) {
+              const prog = (lungeP - 0.4) / 0.6;
+              fxg.circle(tgt.x, tgt.y, 18 + prog * 76).stroke({ width: 5 * (1 - prog), color: 0xffe0a0, alpha: 0.85 * (1 - prog) });
+            }
           }
         }
 

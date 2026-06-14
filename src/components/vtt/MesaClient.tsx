@@ -24,7 +24,6 @@ const TokenPanel = dynamic(() => import("@/src/components/vtt/Tokenpanel"), { ss
 const Chat = dynamic(() => import("@/src/components/vtt/Chat"), { ssr: false });
 const HandoutViewer = dynamic(() => import("@/src/components/vtt/HandoutViewer"), { ssr: false });
 const InitiativeTracker = dynamic(() => import("@/src/components/vtt/Initiativetracker"), { ssr: false });
-const BattleScene = dynamic(() => import("@/src/components/vtt/BattleScene"), { ssr: false });
 
 const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
@@ -303,6 +302,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
   const playCombatFx = useCallback((event: CinematicCombatPayload) => {
     setCombatFx(event);
+    // combate acontece DENTRO do tabuleiro: avanço do atacante + impacto + dano
+    window.dispatchEvent(
+      new CustomEvent("aq-combat-lunge", {
+        detail: { attackerId: event.attackerTokenId, targetId: event.targetTokenId, hit: event.hit },
+      }),
+    );
     window.dispatchEvent(
       new CustomEvent("aq-combat-float", {
         detail: {
@@ -314,7 +319,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     );
     window.setTimeout(() => {
       setCombatFx((current) => (current?.id === event.id ? null : current));
-    }, 4200);
+    }, 2600);
   }, []);
 
   const playTurnBanner = useCallback((name: string) => {
@@ -1090,7 +1095,16 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               onAnnounceTurn={publishTurnAnnounce}
             />
           ) : null}
-          <BattleScene event={combatFx} />
+          {combatFx ? (
+            <div className="pointer-events-none fixed inset-x-0 bottom-[12vh] z-[70] flex justify-center px-4">
+              <div className="aq-combat-toast" data-hit={combatFx.hit}>
+                <span className="aq-combat-toast-names">{combatFx.attackerName} <span className="opacity-60">→</span> {combatFx.targetName}</span>
+                <span className="aq-combat-toast-result">
+                  {combatFx.hit ? `${combatFx.attackTotal} vs DEF ${combatFx.defense} · ${combatFx.appliedDamage} de dano` : `${combatFx.attackTotal} vs DEF ${combatFx.defense} · errou`}
+                </span>
+              </div>
+            </div>
+          ) : null}
           <DiceCinematicOverlay event={diceFx} />
           {turnBanner ? (
             <div className="pointer-events-none fixed inset-x-0 top-[18vh] z-[78] flex justify-center px-4">

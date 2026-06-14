@@ -3242,3 +3242,39 @@ label {
   .aq-battle-slot-ally[data-lunge="true"],
   .aq-battle-slot-foe[data-shake="true"] { animation: none; }
 }
+
+/* ── Toast de combate (in-world, não bloqueia o tabuleiro) ────────────── */
+.aq-combat-toast {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid rgba(168, 200, 240, 0.28);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(20, 30, 52, 0.92), rgba(10, 16, 30, 0.9));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(206, 224, 255, 0.12);
+  backdrop-filter: blur(10px);
+  animation: aq-combat-toast 2.6s ease both;
+}
+.aq-combat-toast[data-hit="true"] { border-color: rgba(255, 180, 90, 0.45); }
+.aq-combat-toast-names {
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #eef3ff;
+}
+.aq-combat-toast-result {
+  font-family: ui-monospace, monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: var(--aq-text-muted);
+}
+.aq-combat-toast[data-hit="true"] .aq-combat-toast-result { color: #ffd27a; }
+@keyframes aq-combat-toast {
+  0% { opacity: 0; transform: translateY(12px) scale(0.96); }
+  10% { opacity: 1; transform: translateY(0) scale(1); }
+  86% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-8px) scale(0.98); }
+}
