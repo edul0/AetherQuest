@@ -24,6 +24,7 @@ const TokenPanel = dynamic(() => import("@/src/components/vtt/Tokenpanel"), { ss
 const Chat = dynamic(() => import("@/src/components/vtt/Chat"), { ssr: false });
 const HandoutViewer = dynamic(() => import("@/src/components/vtt/HandoutViewer"), { ssr: false });
 const InitiativeTracker = dynamic(() => import("@/src/components/vtt/Initiativetracker"), { ssr: false });
+const BattleScene = dynamic(() => import("@/src/components/vtt/BattleScene"), { ssr: false });
 
 const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
@@ -70,39 +71,6 @@ type RecentSession = {
   codigo: string;
   ultimo_acesso: string;
 };
-
-function CombatCinematicOverlay({ event }: { event: CinematicCombatPayload | null }) {
-  if (!event) return null;
-
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[80] flex items-center justify-center px-4">
-      <div className="aq-combat-cinematic">
-        <div className="aq-combat-flash" data-hit={event.hit} />
-        <div className="aq-combat-die">
-          <span>{event.attackTotal}</span>
-        </div>
-        <div className="aq-combat-card">
-          <div className="aq-kicker">{event.hit ? "Impacto confirmado" : "Ataque evitado"}</div>
-          <div className="mt-2 text-xl font-black uppercase tracking-[0.08em] text-[var(--aq-title)]">
-            {event.attackerName} {"->"} {event.targetName}
-          </div>
-          <div className="mt-3 grid gap-2 text-xs text-[var(--aq-text-muted)] sm:grid-cols-2">
-            <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2">
-              <span className="block text-[9px] font-black uppercase tracking-[0.18em] text-cyan-100">Acerto</span>
-              <span className="font-mono text-base font-black text-white">{event.attackFormula}: {event.attackTotal}</span>
-              <span className="ml-2 text-[10px] uppercase tracking-widest">DEF {event.defense}</span>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2">
-              <span className="block text-[9px] font-black uppercase tracking-[0.18em] text-amber-100">Dano</span>
-              <span className="font-mono text-base font-black text-white">{event.hit ? `${event.damageFormula}: ${event.appliedDamage}` : "0"}</span>
-              {event.hit && event.afterHp !== undefined ? <span className="ml-2 text-[10px] uppercase tracking-widest">HP {event.afterHp}</span> : null}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function DiceCinematicOverlay({ event }: { event: DiceFxPayload | null }) {
   if (!event) return null;
@@ -346,7 +314,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     );
     window.setTimeout(() => {
       setCombatFx((current) => (current?.id === event.id ? null : current));
-    }, 3600);
+    }, 4200);
   }, []);
 
   const playTurnBanner = useCallback((name: string) => {
@@ -1122,7 +1090,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               onAnnounceTurn={publishTurnAnnounce}
             />
           ) : null}
-          <CombatCinematicOverlay event={combatFx} />
+          <BattleScene event={combatFx} />
           <DiceCinematicOverlay event={diceFx} />
           {turnBanner ? (
             <div className="pointer-events-none fixed inset-x-0 top-[18vh] z-[78] flex justify-center px-4">
