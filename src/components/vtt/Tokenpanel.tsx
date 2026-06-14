@@ -43,8 +43,27 @@ export type CinematicCombatPayload = {
   appliedDamage: number;
   beforeHp?: number;
   afterHp?: number;
+  // enriquecimento para a tela de batalha
+  attackerImg?: string;
+  targetImg?: string;
+  attackerHp?: number;
+  attackerMaxHp?: number;
+  targetMaxHp?: number;
   at: string;
 };
+
+function battlePortrait(ficha: FichaVTTSnapshot | null | undefined, token?: { avatar_url?: string | null }) {
+  const img = ficha?.dados?.token_images;
+  return (
+    img?.side ||
+    img?.portrait ||
+    token?.avatar_url ||
+    ficha?.avatar_url ||
+    ficha?.dados?.avatar_url ||
+    img?.top ||
+    ""
+  );
+}
 
 function HPBar({ current, max, label, color }: { current: number; max: number; label: string; color: string }) {
   const ratio = max > 0 ? Math.max(0, Math.min(1, current / max)) : 0;
@@ -420,6 +439,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       appliedDamage,
       beforeHp,
       afterHp,
+      attackerImg: battlePortrait(fichaEfetiva, token),
+      targetImg: battlePortrait(target.ficha, target.token),
+      attackerHp: fichaEfetiva.dados?.status?.vida?.atual,
+      attackerMaxHp: fichaEfetiva.dados?.status?.vida?.max,
+      targetMaxHp: target.ficha.dados?.status?.vida?.max,
       at: new Date().toISOString(),
     };
 
