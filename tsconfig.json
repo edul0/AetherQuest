@@ -5,8 +5,7 @@
       "dom.iterable",
       "esnext"
     ],
-    "target": "es2017",
-    "downlevelIteration": true,
+    "target": "es2018",
     "allowJs": true,
     "skipLibCheck": true,
     "strict": false,
@@ -14,8 +13,7 @@
     "incremental": true,
     "esModuleInterop": true,
     "module": "esnext",
-    "moduleResolution": "node",
-    "baseUrl": ".",
+    "moduleResolution": "bundler",
     "paths": {
       "@/*": [
         "./*"
@@ -23,7 +21,7 @@
     },
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "jsx": "preserve",
+    "jsx": "react-jsx",
     "plugins": [
       {
         "name": "next"
@@ -34,7 +32,8 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/types/**/*.ts"
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

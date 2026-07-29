@@ -1,18 +1,19 @@
 import MesaClient from "@/src/components/vtt/MesaClient";
 
 type MesaPageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     convite?: string;
     invite?: string;
-  };
+  }>;
 };
 
-export default function MesaPage({ searchParams }: MesaPageProps) {
+export default async function MesaPage({ searchParams }: MesaPageProps) {
+  const params = await searchParams;
   const inviteCode =
-    typeof searchParams?.convite === "string"
-      ? searchParams.convite
-      : typeof searchParams?.invite === "string"
-        ? searchParams.invite
+    typeof params?.convite === "string"
+      ? params.convite
+      : typeof params?.invite === "string"
+        ? params.invite
         : undefined;
 
   return <MesaClient inviteCode={inviteCode} />;

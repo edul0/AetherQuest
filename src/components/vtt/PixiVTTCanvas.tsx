@@ -1033,13 +1033,12 @@ export default function PixiVTTCanvas({
       const moveDist = Math.hypot(point.x - drag.startPointer.x, point.y - drag.startPointer.y);
       if (!drag.moved && moveDist < 9) return;
       const z = renderCamRef.current.zoom;
-      const next = snapPoint(
-        {
-          x: drag.startToken.x + (point.x - drag.startPointer.x) / z,
-          y: drag.startToken.y + (point.y - drag.startPointer.y) / z,
-        },
-        scenePreferences,
-      );
+      // Follow the pointer freely while dragging. Snapping on every pointer
+      // event makes the token jump one cell at a time and feels sluggish.
+      const next = {
+        x: drag.startToken.x + (point.x - drag.startPointer.x) / z,
+        y: drag.startToken.y + (point.y - drag.startPointer.y) / z,
+      };
       dragRef.current = { ...drag, moved: true, lastPoint: next };
       // o ticker posiciona via dragTokenPosRef; sem re-render React por frame
       dragTokenPosRef.current = { id: drag.tokenId, x: next.x, y: next.y };
@@ -1082,7 +1081,8 @@ export default function PixiVTTCanvas({
     if (drag?.type === "token") {
       const token = latestTokensRef.current.find((entry) => entry.id === drag.tokenId);
       if (drag.moved && drag.lastPoint) {
-        const finalPoint = drag.lastPoint;
+        // Preserve grid precision without sacrificing a smooth drag.
+        const finalPoint = snapPoint(drag.lastPoint, scenePreferences);
         const anim = tokenAnimRef.current.get(drag.tokenId);
         if (anim) { anim.x = finalPoint.x; anim.y = finalPoint.y; } // sem glide no proprio arrasto
         setTokens((current) => current.map((entry) => (entry.id === drag.tokenId ? { ...entry, ...finalPoint } : entry)));
