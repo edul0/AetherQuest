@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 // ─────────────────────────────────────────────────────────────────────────
 // Dados 3D em CSS puro: poliedros reais (d4, d6, d8, d12, d20) montados
@@ -127,7 +128,8 @@ const dodeca: V3[] = [...cube, ...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => 
 const tetra: V3[] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
 
 const shapeCache = new Map<string, Shape>();
-const plainLabel = (v: number) => (v === 6 || v === 9 ? `${v}.` : String(v));
+const plainLabel = (v: number) => String(v);
+const dottedLabel = (v: number) => (v === 6 || v === 9 ? `${v}.` : String(v));
 function shapeFor(kind: DieKind): Shape {
   const key = String(kind);
   const cached = shapeCache.get(key);
@@ -136,11 +138,11 @@ function shapeFor(kind: DieKind): Shape {
   if (kind === 4) shape = { faces: solid(tetra, tetra.map((v) => mul(v, -1)), 3, 4), label: plainLabel };
   else if (kind === 6) shape = { faces: solid(cube, octa, 4, 6), label: plainLabel };
   else if (kind === 8) shape = { faces: solid(octa, cube, 3, 8), label: plainLabel };
-  else if (kind === 12) shape = { faces: solid(dodeca, icosa, 5, 12), label: plainLabel };
-  else if (kind === 20) shape = { faces: solid(icosa, dodeca, 3, 20), label: plainLabel };
+  else if (kind === 12) shape = { faces: solid(dodeca, icosa, 5, 12), label: dottedLabel };
+  else if (kind === 20) shape = { faces: solid(icosa, dodeca, 3, 20), label: dottedLabel };
   else if (kind === "pct") shape = { faces: d10Faces(), label: (v) => `${(v - 1) * 10}`.padStart(2, "0") };
   else if (kind === "unit") shape = { faces: d10Faces(), label: (v) => String(v - 1) };
-  else shape = { faces: d10Faces(), label: (v) => (v === 10 ? "0" : plainLabel(v)) };
+  else shape = { faces: d10Faces(), label: (v) => (v === 10 ? "0" : dottedLabel(v)) };
   shapeCache.set(key, shape);
   return shape;
 }
@@ -163,7 +165,18 @@ function mat3mul(a: number[], b: number[]) {
 const apply = (m: number[], v: V3): V3 => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
 const toCss = (m: number[]) => `matrix3d(${m[0]},${m[3]},${m[6]},0,${m[1]},${m[4]},${m[7]},0,${m[2]},${m[5]},${m[8]},0,0,0,0,1)`;
 
+// d6 com pontos (pips), como o dado fisico: evita confundir 6 com 9
+const PIPS: Record<number, [number, number][]> = {
+  1: [[1, 1]],
+  2: [[0, 0], [2, 2]],
+  3: [[0, 0], [1, 1], [2, 2]],
+  4: [[0, 0], [2, 0], [0, 2], [2, 2]],
+  5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]],
+  6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]],
+};
+
 const LIGHT = norm([-0.45, -0.7, 0.85]);
+const REST_TILT = mat3mul(axisAngle([1, 0, 0], -0.36), axisAngle([0, 1, 0], 0.42));
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 type DieProps = {
@@ -176,10 +189,11 @@ type DieProps = {
   dimmed: boolean;
   tone: "normal" | "crit" | "fumble";
   seed: number;
+  label?: string | null; // valor mostrado sob o dado ao pousar
   onLanded?: () => void;
 };
 
-function Die({ kind, value, size, delay, slotX, chosen, dimmed, tone, seed, onLanded }: DieProps) {
+function Die({ kind, value, size, delay, slotX, chosen, dimmed, tone, seed, label, onLanded }: DieProps) {
   const shape = useMemo(() => shapeFor(kind), [kind]);
   const sides = kind === "pct" || kind === "unit" ? 10 : kind;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -217,7 +231,7 @@ function Die({ kind, value, size, delay, slotX, chosen, dimmed, tone, seed, onLa
       const bounce = Math.abs(Math.sin(t * Math.PI * 2.6)) * (1 - t) * (1 - t) * size * 1.6;
       const y = fromY * (1 - e) - bounce;
       const settle = t >= 1 ? Math.sin(Math.min(1, (now - start - travel) / 260) * Math.PI) * 0.06 : 0;
-      const rot = mat3mul(axisAngle(axis, spins * (1 - e) + settle), finalRot);
+      const rot = mat3mul(REST_TILT, mat3mul(axisAngle(axis, spins * (1 - e) + settle), finalRot));
       root.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
       root.style.opacity = now < start ? "0" : "1";
       el.style.transform = toCss(rot);
@@ -248,6 +262,7 @@ function Die({ kind, value, size, delay, slotX, chosen, dimmed, tone, seed, onLa
   return (
     <div ref={rootRef} className="aq-die-root" style={{ opacity: 0 }} data-chosen={chosen} data-dimmed={dimmed} data-tone={tone} data-kind={String(kind)}>
       <div ref={shadowRef} className="aq-die-shadow" style={{ width: size * 1.1, top: size * 0.62 }} />
+      {label ? <div className="aq-die-value" style={{ top: size * 0.78 }}>{label}</div> : null}
       <div className="aq-die-stage" style={{ width: size, height: size }}>
         <div ref={bodyRef} className="aq-die-body">
           {shape.faces.map((face, i) => {
@@ -258,7 +273,15 @@ function Die({ kind, value, size, delay, slotX, chosen, dimmed, tone, seed, onLa
             return (
               <div key={i} className="aq-die-face" style={{ width: w, height: w, left: -w / 2, top: -w / 2, transform: m, clipPath: clip, WebkitClipPath: clip }}>
                 <div ref={(el) => { fillRefs.current[i] = el; }} className="aq-die-fill" style={{ clipPath: clip, WebkitClipPath: clip }}>
-                  <span style={{ fontSize, transform: `translateY(${sides === 4 ? -w * 0.08 : sides === 20 || sides === 8 ? w * 0.06 : 0}px)` }}>{shape.label(face.value)}</span>
+                  {kind === 6 ? (
+                    <div className="aq-die-pips">
+                      {(PIPS[face.value] ?? []).map(([col, row], k) => (
+                        <i key={k} style={{ left: `${24 + col * 26}%`, top: `${24 + row * 26}%` }} />
+                      ))}
+                    </div>
+                  ) : (
+                    <span style={{ fontSize, transform: `translateY(${sides === 4 ? -w * 0.08 : sides === 20 || sides === 8 ? w * 0.06 : 0}px)` }}>{shape.label(face.value)}</span>
+                  )}
                 </div>
               </div>
             );
@@ -339,13 +362,15 @@ function expandDice(event: DiceRollEvent): { list: RolledDie[]; render: RenderDi
 export function DiceRoll3D({ event }: { event: DiceRollEvent | null }) {
   const [landed, setLanded] = useState(0);
   const [vw, setVw] = useState(1024);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   useEffect(() => {
     setLanded(0);
     if (typeof window !== "undefined") setVw(window.innerWidth);
   }, [event?.id]);
 
   const expanded = useMemo(() => (event ? expandDice(event) : null), [event]);
-  if (!event || !expanded) return null;
+  if (!event || !expanded || !mounted) return null;
   const { list, render } = expanded;
   const totalDice = event.dice?.length ?? event.rolls?.length ?? 1;
   const extra = totalDice - list.length;
@@ -361,28 +386,44 @@ export function DiceRoll3D({ event }: { event: DiceRollEvent | null }) {
   const gap = size * 1.2;
   const allLanded = landed >= per;
 
-  return (
+  // a conta por extenso: deixa claro como o total saiu
+  const base = pick === "max" ? Math.max(...values) : pick === "min" ? Math.min(...values) : values.reduce((sum, v) => sum + v, 0);
+  const mod = event.total - base;
+  const modText = mod ? ` ${mod > 0 ? "+" : "−"} ${Math.abs(mod)}` : "";
+  const breakdown =
+    pick === "sum"
+      ? list.length > 1 || mod
+        ? `${values.join(" + ")}${modText} = ${event.total}`
+        : null
+      : `${pick === "max" ? "maior" : "menor"} de ${values.join(", ")}: ${base}${modText ? `${modText} = ${event.total}` : ""}`;
+
+  return createPortal(
     <div className="aq-dice3d" data-tone={tone} data-done={allLanded} aria-live="polite">
       <div className="aq-dice3d-veil" />
       <div className="aq-dice3d-tray">
-        {render.map((die, i) => (
-          <Die
-            key={`${event.id}-${i}`}
-            kind={die.kind}
-            value={die.face}
-            size={size}
-            delay={i * 80}
-            slotX={(i - (per - 1) / 2) * gap}
-            chosen={allLanded && (chosenGroup === die.group || chosenGroup < 0)}
-            dimmed={allLanded && chosenGroup >= 0 && chosenGroup !== die.group}
-            tone={chosenGroup === die.group || list.length === 1 ? tone : "normal"}
-            seed={i + 1 + event.id.length}
-            onLanded={() => setLanded((n) => n + 1)}
-          />
-        ))}
+        {render.map((die, i) => {
+          const firstOfGroup = render.findIndex((other) => other.group === die.group) === i;
+          return (
+            <Die
+              key={`${event.id}-${i}`}
+              kind={die.kind}
+              value={die.face}
+              size={size}
+              delay={i * 80}
+              slotX={(i - (per - 1) / 2) * gap}
+              chosen={allLanded && (chosenGroup === die.group || chosenGroup < 0)}
+              dimmed={allLanded && chosenGroup >= 0 && chosenGroup !== die.group}
+              tone={chosenGroup === die.group || list.length === 1 ? tone : "normal"}
+              seed={i + 1 + event.id.length}
+              label={allLanded && firstOfGroup && list.length > 1 ? `d${list[die.group].sides} · ${die.value}` : null}
+              onLanded={() => setLanded((n) => n + 1)}
+            />
+          );
+        })}
       </div>
       <div className="aq-dice3d-result">
         <div className="aq-dice3d-total">{event.total}</div>
+        {breakdown ? <div className="aq-dice3d-sum">{breakdown}</div> : null}
         <div className="aq-dice3d-meta">
           {event.author} · {event.formula}
           {extra > 0 ? ` · +${extra} dados` : ""}
@@ -397,6 +438,7 @@ export function DiceRoll3D({ event }: { event: DiceRollEvent | null }) {
           ))}
         </div>
       ) : null}
-    </div>
+    </div>,
+    document.body,
   );
 }

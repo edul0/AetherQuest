@@ -3421,3 +3421,62 @@ body[data-aq-focus="1"] .aq-hud-fade {
 @media (prefers-reduced-motion: reduce) {
   .aq-dice3d-veil, .aq-dice3d-burst span, .aq-dice3d-verdict { animation: none !important; }
 }
+
+/* dados: rótulo por dado e conta por extenso */
+.aq-dice3d {
+  z-index: 9000 !important;
+}
+
+.aq-dice3d-tray {
+  margin-top: -4rem;
+}
+
+.aq-die-value {
+  position: absolute;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border: 1px solid rgba(224, 177, 90, 0.4);
+  border-radius: 999px;
+  background: rgba(14, 9, 16, 0.9);
+  padding: 0.18rem 0.55rem;
+  color: #f3d9a0;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  animation: aq-chip-pop 360ms var(--aq-ease-spring) both;
+}
+
+.aq-die-root[data-dimmed="true"] .aq-die-value {
+  opacity: 0.55;
+}
+
+.aq-dice3d-sum {
+  margin-top: 0.35rem;
+  color: #f3d9a0;
+  font-size: clamp(0.95rem, 3.6vw, 1.2rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+
+.aq-die-pips {
+  position: absolute;
+  inset: 0;
+}
+
+.aq-die-pips i {
+  position: absolute;
+  width: 15%;
+  height: 15%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 40% 35%, #fff3d0, #e0b15a 60%, #9a6a24);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 6px rgba(224, 177, 90, 0.4);
+}
+
+.aq-dice3d-result {
+  padding: 0.9rem 2rem 1rem;
+  border-radius: 28px;
+  background: radial-gradient(ellipse at center, rgba(10, 6, 14, 0.82), rgba(10, 6, 14, 0.5) 60%, transparent 78%);
+}
