@@ -2,6 +2,7 @@ import "./globals.css"
 import type { Metadata, Viewport } from "next"
 import { Cinzel, Lora } from "next/font/google"
 import AuthSessionBanner from "@/src/components/auth/AuthSessionBanner"
+import { ArcaneBackdrop } from "@/src/components/ui/ArcaneBackdrop"
 
 const cinzel = Cinzel({
   weight: ["400", "700", "900"],
@@ -50,7 +51,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR">
-      <body className={`${cinzel.variable} ${lora.variable} bg-[#0a1326] text-[#c6d4ec]`}>
+      <body className={`${cinzel.variable} ${lora.variable} text-[#c6d4ec]`}>
+        <ArcaneBackdrop />
         <AuthSessionBanner />
         {children}
       </body>

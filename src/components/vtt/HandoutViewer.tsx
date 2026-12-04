@@ -38,8 +38,8 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(7,24,39,0.72)] px-2 py-2 backdrop-blur-md lg:px-4 lg:py-4">
       <button className="absolute inset-0" onClick={onClose} aria-label="Fechar item" />
       <div className="relative z-10 grid h-[96svh] w-full max-w-6xl grid-rows-[minmax(0,1fr)_auto] overflow-hidden rounded-[18px] border border-[var(--aq-border)] bg-[linear-gradient(180deg,rgba(35,82,106,0.82),rgba(8,28,44,0.82))] shadow-[var(--aq-shadow-float)] backdrop-blur-xl lg:h-[92vh] lg:grid-cols-[minmax(0,1.2fr)_380px] lg:grid-rows-1">
-        <div className="relative flex min-h-0 items-center justify-center overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_top,rgba(157,226,234,0.14),transparent_34%),linear-gradient(180deg,rgba(18,48,68,0.72),rgba(7,24,39,0.78))] px-4 pb-20 pt-14 lg:border-b-0 lg:border-r lg:px-8 lg:py-8">
-          <div className="pointer-events-none absolute left-4 top-4 rounded-[12px] border border-[var(--aq-border)] bg-[rgba(157,226,234,0.1)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-[var(--aq-accent)] lg:left-6 lg:top-6">
+        <div className="relative flex min-h-0 items-center justify-center overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_top,rgba(138,184,255,0.14),transparent_34%),linear-gradient(180deg,rgba(18,48,68,0.72),rgba(7,24,39,0.78))] px-4 pb-20 pt-14 lg:border-b-0 lg:border-r lg:px-8 lg:py-8">
+          <div className="pointer-events-none absolute left-4 top-4 rounded-[12px] border border-[var(--aq-border)] bg-[rgba(138,184,255,0.1)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-[var(--aq-accent)] lg:left-6 lg:top-6">
             Documento Encontrado
           </div>
           <button
@@ -61,7 +61,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
             </div>
           ) : activeImage ? (
             <div className="relative flex h-full w-full items-center justify-center">
-              <div className="absolute inset-x-[8%] bottom-8 h-20 rounded-full bg-[rgba(157,226,234,0.12)] blur-3xl lg:inset-x-[20%]" />
+              <div className="absolute inset-x-[8%] bottom-8 h-20 rounded-full bg-[rgba(138,184,255,0.12)] blur-3xl lg:inset-x-[20%]" />
               <img
                 src={activeImage}
                 alt={handout.titulo}

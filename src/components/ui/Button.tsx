@@ -12,10 +12,8 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variants = {
-  primary:
-    "border border-transparent bg-aq-accent text-aq-bg-deep shadow-aq-soft hover:bg-aq-accent-strong hover:-translate-y-[1px]",
-  secondary:
-    "border border-aq-strong bg-aq-surface-glass text-aq-title backdrop-blur-aq hover:border-aq-accent hover:bg-aq-surface-soft hover:text-aq-accent",
+  primary: "aq-btn-primary",
+  secondary: "aq-btn-secondary",
   danger:
     "border border-red-300/15 bg-[rgba(180,86,86,0.14)] text-red-100 hover:bg-[rgba(180,86,86,0.2)]",
   success:
@@ -41,7 +39,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-aq font-semibold uppercase transition-all duration-200 ease-aq-smooth disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 aq-btn rounded-aq font-bold uppercase disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
       disabled={loading || props.disabled}
       {...props}
     >

@@ -29,7 +29,7 @@ const CONDITION_COLORS: Record<string, string> = {
   stunned: "#f59e0b", atordoado: "#f59e0b",
   prone: "#a78bfa", caído: "#a78bfa",
   blinded: "#374151", cego: "#374151",
-  concentration: "#4ad9d9",
+  concentration: "#8ab8ff",
 };
 
 function getConditions(token: Token): string[] {
@@ -113,14 +113,14 @@ export default function InitiativeTracker({
           <button
             onClick={rollAll}
             title="Rolar iniciativa para todos"
-            className="rounded-xl border border-[var(--aq-border)] bg-[rgba(74,217,217,0.08)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(74,217,217,0.16)]"
+            className="rounded-xl border border-[var(--aq-border)] bg-[rgba(138,184,255,0.08)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(138,184,255,0.16)]"
           >
             <Dices size={15} />
           </button>
           <button
             onClick={nextTurn}
             title="Próximo turno"
-            className="rounded-xl border border-[var(--aq-border-strong)] bg-[rgba(74,217,217,0.12)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(74,217,217,0.22)]"
+            className="rounded-xl border border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.12)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(138,184,255,0.22)]"
           >
             <SkipForward size={15} />
           </button>
@@ -147,9 +147,9 @@ export default function InitiativeTracker({
               onClick={() => onSelectToken(isSelected ? null : token)}
               className={`relative flex cursor-pointer items-center gap-2.5 rounded-2xl border px-3 py-2.5 transition-all ${
                 isCurrent
-                  ? "border-[var(--aq-accent)] bg-[rgba(74,217,217,0.12)] shadow-[0_0_14px_rgba(74,217,217,0.18)]"
+                  ? "border-[var(--aq-accent)] bg-[rgba(138,184,255,0.12)] shadow-[0_0_14px_rgba(138,184,255,0.18)]"
                   : isSelected
-                  ? "border-[var(--aq-border-strong)] bg-[rgba(74,217,217,0.06)]"
+                  ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.06)]"
                   : "border-[var(--aq-border)] bg-[rgba(5,10,16,0.55)] hover:border-[var(--aq-border-strong)]"
               } ${isDead ? "opacity-50" : ""}`}
             >
@@ -169,7 +169,7 @@ export default function InitiativeTracker({
               ) : (
                 <div
                   className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-[10px] font-black text-white"
-                  style={{ background: token.cor || "#4ad9d9" }}
+                  style={{ background: token.cor || "#8ab8ff" }}
                 >
                   {name.slice(0, 2).toUpperCase()}
                 </div>

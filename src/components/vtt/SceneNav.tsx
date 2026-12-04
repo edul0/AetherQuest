@@ -68,7 +68,7 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId }: any) {
 
       <button
         onClick={criarNovaCena}
-        className="ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] border border-[var(--aq-border)] bg-[rgba(234,244,246,0.055)] text-[var(--aq-accent)] transition-colors hover:border-[var(--aq-border-strong)] hover:bg-[rgba(157,226,234,0.12)]"
+        className="ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] border border-[var(--aq-border)] bg-[rgba(234,244,246,0.055)] text-[var(--aq-accent)] transition-colors hover:border-[var(--aq-border-strong)] hover:bg-[rgba(138,184,255,0.12)]"
         title="Criar Novo Local"
       >
         <Plus size={14} />

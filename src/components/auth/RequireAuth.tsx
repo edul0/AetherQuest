@@ -1,4 +1,5 @@
 "use client";
+import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -108,9 +109,7 @@ export default function RequireAuth({ children }: { children: React.ReactNode })
   if (checking) {
     return (
       <div className="aq-page flex items-center justify-center px-6 text-center">
-        <div className="animate-pulse font-mono text-xs uppercase tracking-[0.35em] text-[var(--aq-accent)]">
-          {status}
-        </div>
+        <SigilLoader label={status} />
       </div>
     );
   }

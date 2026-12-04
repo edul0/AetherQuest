@@ -51,7 +51,7 @@ const CONDITION_HEX: Record<string, number> = {
   stunned: 0xf59e0b, atordoado: 0xf59e0b,
   prone: 0xa78bfa, caido: 0xa78bfa,
   blinded: 0x374151, cego: 0x374151,
-  concentration: 0x4ad9d9,
+  concentration: 0x8ab8ff,
 };
 
 function resolveTokenSize(token: Token, viewportWidth: number) {

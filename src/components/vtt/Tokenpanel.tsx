@@ -111,8 +111,8 @@ function DamageControl({
             onClick={() => onTargetChange(entry)}
             className={`rounded-lg border px-2 py-2 text-[9px] font-black uppercase tracking-[0.16em] transition-all ${
               target === entry
-                ? "border-[rgba(74,217,217,0.55)] bg-[rgba(74,217,217,0.16)] text-[var(--aq-accent)]"
-                : "border-[#1a2b4c] bg-[#0a0f18] text-[#8b9bb4] hover:border-[rgba(74,217,217,0.3)]"
+                ? "border-[rgba(138,184,255,0.55)] bg-[rgba(138,184,255,0.16)] text-[var(--aq-accent)]"
+                : "border-[#1a2b4c] bg-[#0a0f18] text-[#8b9bb4] hover:border-[rgba(138,184,255,0.3)]"
             }`}
           >
             {entry === "pe" ? "PE" : entry}
@@ -122,7 +122,7 @@ function DamageControl({
 
       <div className="grid grid-cols-[1fr_86px] gap-2">
         <div className="flex items-center overflow-hidden rounded-lg" style={{ background: "#0a0f18", border: "1px solid #1a2b4c" }}>
-          <button onClick={() => onChange(Math.max(1, value - 1))} className="px-2 py-2 text-[#6b7b94] transition-colors hover:text-[#4ad9d9]">
+          <button onClick={() => onChange(Math.max(1, value - 1))} className="px-2 py-2 text-[#6b7b94] transition-colors hover:text-[#8ab8ff]">
             <ChevronLeft size={12} />
           </button>
           <input
@@ -134,7 +134,7 @@ function DamageControl({
             style={{ fontFamily: "monospace" }}
             aria-label="Quantidade"
           />
-          <button onClick={() => onChange(value + 1)} className="px-2 py-2 text-[#6b7b94] transition-colors hover:text-[#4ad9d9]">
+          <button onClick={() => onChange(value + 1)} className="px-2 py-2 text-[#6b7b94] transition-colors hover:text-[#8ab8ff]">
             <ChevronRight size={12} />
           </button>
         </div>
@@ -475,15 +475,15 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         background: "rgba(10, 15, 24, 0.97)",
         backdropFilter: "blur(16px)",
         border: "1px solid #1a2b4c",
-        boxShadow: "0 0 40px rgba(74, 217, 217, 0.06), 0 24px 64px rgba(0,0,0,0.6)",
+        boxShadow: "0 0 40px rgba(138, 184, 255, 0.06), 0 24px 64px rgba(0,0,0,0.6)",
       }}
     >
       <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid #1a2b4c", background: "rgba(5,10,16,0.72)" }}>
         <div className="flex items-center gap-2">
           <div className="h-3 w-3 rounded-full ring-1 ring-white/20" style={{ backgroundColor: token.cor || "#ef4444" }} />
-          <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: "#4ad9d9" }}>Token</span>
+          <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: "#8ab8ff" }}>Token</span>
         </div>
-        <button onClick={onClose} className="text-[#6b7b94] transition-colors hover:text-[#4ad9d9]">
+        <button onClick={onClose} className="text-[#6b7b94] transition-colors hover:text-[#8ab8ff]">
           <X size={14} />
         </button>
       </div>
@@ -500,11 +500,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
         {fichaEfetiva ? (
           <div className="space-y-3">
-            <div className="rounded-xl border border-[rgba(74,217,217,0.15)] bg-[rgba(74,217,217,0.04)] px-3 py-3">
+            <div className="rounded-xl border border-[rgba(138,184,255,0.15)] bg-[rgba(138,184,255,0.04)] px-3 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-[rgba(74,217,217,0.2)] bg-[rgba(74,217,217,0.1)]">
-                    <User size={13} style={{ color: "#4ad9d9" }} />
+                  <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-[rgba(138,184,255,0.2)] bg-[rgba(138,184,255,0.1)]">
+                    <User size={13} style={{ color: "#8ab8ff" }} />
                   </div>
                   <div>
                     <p className="text-[9px] uppercase tracking-wider" style={{ color: "#8b9bb4" }}>Ficha vinculada</p>
@@ -521,14 +521,14 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                 <div className="mt-3 grid gap-2">
                   <button
                     onClick={() => router.push(fichaHref(token.ficha_id!))}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-[rgba(74,217,217,0.24)] bg-[rgba(74,217,217,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] transition-all hover:bg-[rgba(74,217,217,0.14)]"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-[rgba(138,184,255,0.24)] bg-[rgba(138,184,255,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] transition-all hover:bg-[rgba(138,184,255,0.14)]"
                   >
                     <ScrollText size={12} />
                     Abrir ficha vinculada
                   </button>
                   <button
                     onClick={() => router.push(tokenImagesHref(token.ficha_id!))}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-[rgba(74,217,217,0.24)] bg-[rgba(74,217,217,0.05)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-text)] transition-all hover:bg-[rgba(74,217,217,0.12)] hover:text-[var(--aq-accent)]"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-[rgba(138,184,255,0.24)] bg-[rgba(138,184,255,0.05)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-text)] transition-all hover:bg-[rgba(138,184,255,0.12)] hover:text-[var(--aq-accent)]"
                   >
                     <ImageIcon size={12} />
                     Imagens do token
@@ -547,7 +547,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
             <div className="space-y-2.5">
               {vida && <HPBar current={vida.atual} max={vida.max} label="Vida" color="#f87171" />}
-              {pe && pe.max > 0 && <HPBar current={pe.atual} max={pe.max} label="PE" color="#4ad9d9" />}
+              {pe && pe.max > 0 && <HPBar current={pe.atual} max={pe.max} label="PE" color="#8ab8ff" />}
               {sanidade && sanidade.max > 0 && <HPBar current={sanidade.atual} max={sanidade.max} label="Sanidade" color="#c084fc" />}
             </div>
 
@@ -656,8 +656,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                   </div>
                 ) : null}
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => alterarStatus("pe", -1)} disabled={loading || !pe} className="rounded-lg border border-[rgba(74,217,217,0.25)] bg-[rgba(74,217,217,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] disabled:opacity-40">-1 PE</button>
-                  <button onClick={() => alterarStatus("pe", 1)} disabled={loading || !pe} className="rounded-lg border border-[rgba(74,217,217,0.25)] bg-[rgba(74,217,217,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] disabled:opacity-40">+1 PE</button>
+                  <button onClick={() => alterarStatus("pe", -1)} disabled={loading || !pe} className="rounded-lg border border-[rgba(138,184,255,0.25)] bg-[rgba(138,184,255,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] disabled:opacity-40">-1 PE</button>
+                  <button onClick={() => alterarStatus("pe", 1)} disabled={loading || !pe} className="rounded-lg border border-[rgba(138,184,255,0.25)] bg-[rgba(138,184,255,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] disabled:opacity-40">+1 PE</button>
                   <button onClick={() => alterarStatus("sanidade", -1)} disabled={loading || !sanidade} className="rounded-lg border border-[rgba(192,132,252,0.25)] bg-[rgba(192,132,252,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[#d8b4fe] disabled:opacity-40">-1 SAN</button>
                   <button onClick={() => alterarStatus("sanidade", 1)} disabled={loading || !sanidade} className="rounded-lg border border-[rgba(192,132,252,0.25)] bg-[rgba(192,132,252,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[#d8b4fe] disabled:opacity-40">+1 SAN</button>
                 </div>
@@ -690,7 +690,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
               <br />
               HP bar e sincronizacao Realtime.
             </p>
-            <button onClick={() => setShowVincular((v) => !v)} className="rounded-lg border border-[rgba(74,217,217,0.25)] bg-[rgba(74,217,217,0.08)] px-5 py-2 text-[10px] font-black uppercase tracking-widest text-[#4ad9d9] transition-all hover:bg-[rgba(74,217,217,0.15)]">
+            <button onClick={() => setShowVincular((v) => !v)} className="rounded-lg border border-[rgba(138,184,255,0.25)] bg-[rgba(138,184,255,0.08)] px-5 py-2 text-[10px] font-black uppercase tracking-widest text-[#8ab8ff] transition-all hover:bg-[rgba(138,184,255,0.15)]">
               <Sparkles size={11} className="mr-1 inline" />
               Vincular Ficha
             </button>
@@ -700,7 +700,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         {showVincular ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between pb-2" style={{ borderBottom: "1px solid #1a2b4c" }}>
-              <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: "#4ad9d9" }}>Selecionar Ficha</span>
+              <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: "#8ab8ff" }}>Selecionar Ficha</span>
               <button onClick={() => setShowVincular(false)} className="text-[#6b7b94] hover:text-white"><X size={12} /></button>
             </div>
 
@@ -709,7 +709,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                 <p className="py-4 text-center text-[10px] uppercase tracking-widest" style={{ color: "#6b7b94" }}>Nenhuma ficha encontrada</p>
               ) : (
                 fichasList.map((f) => (
-                  <button key={f.id} onClick={() => vincularFicha(f.id)} disabled={loading} className="group w-full rounded-lg border border-[#1a2b4c] bg-[rgba(5,10,16,0.8)] px-3 py-2.5 text-left transition-all hover:border-[rgba(74,217,217,0.25)] hover:bg-[rgba(74,217,217,0.06)] disabled:opacity-40">
+                  <button key={f.id} onClick={() => vincularFicha(f.id)} disabled={loading} className="group w-full rounded-lg border border-[#1a2b4c] bg-[rgba(5,10,16,0.8)] px-3 py-2.5 text-left transition-all hover:border-[rgba(138,184,255,0.25)] hover:bg-[rgba(138,184,255,0.06)] disabled:opacity-40">
                     <p className="text-[11px] font-bold text-white">{f.nome_personagem}</p>
                     <p className="mt-0.5 text-[9px] uppercase tracking-wider" style={{ color: "#6b7b94" }}>{f.sistema_preset?.replace("_", " ")}</p>
                   </button>

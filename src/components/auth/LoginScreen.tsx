@@ -1,11 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, KeyRound, Mail, Shield, Sparkles } from "lucide-react";
+import { ChevronRight, Dices, KeyRound, Mail, Map, Shield, Sparkles, Swords } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
-import { PageLayout, PageShell, Card, CardContent, Button, Input, Alert, H1, Body } from "@/src/components/ui";
+import { Button, Input, Alert } from "@/src/components/ui";
+import { Sigil } from "@/src/components/ui/Sigil";
 
 type AuthMode = "signin" | "signup" | "recovery";
+
+const ERROR_FEEDBACK = /não foi possível|inválid|não bate|expirou|erro|muitos emails|não foi confirmado|já existe|falh/i;
+const SUCCESS_FEEDBACK = /sucesso|realizado|enviado|reenviamos|criada|validado|salva/i;
+
+const BRAND_POINTS = [
+  { icon: Map, text: "Mesa em perspectiva com personagens em pé" },
+  { icon: Dices, text: "Dados na tela para a mesa inteira" },
+  { icon: Swords, text: "Combate e névoa direto no tabuleiro" },
+];
 
 type LoginScreenProps = {
   nextPath?: string;
@@ -23,7 +33,7 @@ function humanizeAuthError(message: string) {
   }
 
   if (lower.includes("invalid login credentials")) {
-    return "Email ou senha invalidos.";
+    return "Email ou senha inválidos.";
   }
 
   if (lower.includes("email not confirmed")) {
@@ -402,180 +412,153 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
     }
   };
 
+  const feedbackIsError = ERROR_FEEDBACK.test(feedback);
+  const feedbackIsSuccess = !feedbackIsError && SUCCESS_FEEDBACK.test(feedback);
+
   return (
-    <PageLayout>
-      <PageShell>
-        <div className="min-h-screen flex items-center justify-center py-12 px-4">
-          <Card glass className="w-full max-w-md">
-            <CardContent className="p-8">
-              {/* Header */}
-              <div className="text-center mb-8">
-                <div className="inline-flex items-center gap-2 mb-4 px-4 py-2 rounded-full border border-aq-strong bg-aq-accent-soft">
-                  <Shield size={16} className="text-aq-accent" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-aq-accent">
-                    {hasActiveSession ? "Sessão Validada" : "Acesso Protegido"}
-                  </span>
-                </div>
-
-                <H1 className="text-3xl mb-2">
-                  {mode === "recovery" ? "Nova Senha" : "AetherQuest"}
-                </H1>
-                <Body className="text-aq-text-muted">
-                  {mode === "recovery"
-                    ? "Defina sua nova senha"
-                    : mode === "signin"
-                    ? "Bem-vindo de volta"
-                    : "Crie sua conta"}
-                </Body>
-              </div>
-
-              {/* Alerts */}
-              {feedback && (
-                <Alert
-                  variant={
-                    feedback.includes("erro") || feedback.includes("invalido")
-                      ? "error"
-                      : feedback.includes("sucesso") || feedback.includes("realizado")
-                      ? "success"
-                      : "info"
-                  }
-                  title={
-                    feedback.includes("erro") || feedback.includes("invalido")
-                      ? "Erro"
-                      : "Info"
-                  }
-                  description={feedback}
-                  className="mb-6"
-                  onClose={() => setFeedback("")}
-                />
-              )}
-
-              {/* Mode Toggle */}
-              {mode !== "recovery" && (
-                <div className="flex gap-2 mb-6">
-                  <Button
-                    variant={mode === "signin" ? "primary" : "secondary"}
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => setMode("signin")}
-                  >
-                    Entrar
-                  </Button>
-                  <Button
-                    variant={mode === "signup" ? "primary" : "secondary"}
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => setMode("signup")}
-                  >
-                    Criar
-                  </Button>
-                </div>
-              )}
-
-              {/* Form Fields */}
-              <div className="space-y-4 mb-6">
-                {mode !== "recovery" && (
-                  <Input
-                    label="Email"
-                    type="email"
-                    icon={<Mail size={18} />}
-                    placeholder="seu@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={sending}
-                  />
-                )}
-
-                <Input
-                  label={mode === "recovery" ? "Nova Senha" : "Senha"}
-                  type="password"
-                  icon={<KeyRound size={18} />}
-                  placeholder={mode === "signin" ? "Sua senha" : "Crie uma senha"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={sending}
-                />
-
-                {mode !== "signin" && (
-                  <Input
-                    label="Confirmar Senha"
-                    type="password"
-                    icon={<KeyRound size={18} />}
-                    placeholder="Confirme a senha"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    disabled={sending}
-                  />
-                )}
-              </div>
-
-              {/* Primary Action */}
-              <Button
-                variant="primary"
-                size="lg"
-                className="w-full"
-                loading={sending}
-                onClick={mode === "signin" ? signInWithPassword : mode === "signup" ? signUpWithPassword : redefinirSenha}
-              >
-                {sending
-                  ? "Processando..."
-                  : mode === "signin"
-                  ? "Entrar"
-                  : mode === "signup"
-                  ? "Criar Conta"
-                  : "Salvar Senha"}
-              </Button>
-
-              {/* Secondary Actions */}
-              {mode === "signin" && (
-                <>
-                  {pendingConfirmEmail && (
-                    <Button
-                      variant="primary"
-                      size="md"
-                      className="w-full mt-3"
-                      onClick={reenviarConfirmacao}
-                      disabled={sending}
-                    >
-                      Reenviar email de confirmação
-                    </Button>
-                  )}
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    className="w-full mt-3"
-                    onClick={recuperarSenha}
-                    disabled={sending}
-                  >
-                    Esqueci a Senha
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    className="w-full mt-2"
-                    onClick={enviarLinkMagico}
-                    disabled={sending}
-                  >
-                    Usar Link Mágico
-                  </Button>
-                </>
-              )}
-
-              {mode === "recovery" && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  className="w-full mt-3"
-                  onClick={() => setMode("signin")}
-                  disabled={sending}
-                >
-                  Voltar ao Login
-                </Button>
-              )}
-            </CardContent>
-          </Card>
+    <main className="aq-login">
+      <section className="aq-login-brand">
+        <div className="aq-login-sigil" aria-hidden="true">
+          <Sigil />
         </div>
-      </PageShell>
-    </PageLayout>
+        <div className="aq-rise" style={{ "--i": 0 } as React.CSSProperties}>
+          <span className="aq-kicker">{hasActiveSession ? "Sessão validada" : "Acesso protegido"}</span>
+        </div>
+        <h1 className="aq-login-title aq-rise" style={{ "--i": 1 } as React.CSSProperties}>
+          <span className="aq-title-glow">Aether</span>
+          <span className="aq-shimmer-text">Quest</span>
+        </h1>
+        <p className="aq-login-lead aq-rise" style={{ "--i": 2 } as React.CSSProperties}>
+          A mesa está posta. Entre para abrir suas fichas e chamar o grupo.
+        </p>
+        <ul className="aq-login-points">
+          {BRAND_POINTS.map((point, index) => {
+            const Icon = point.icon;
+            return (
+              <li key={point.text} className="aq-rise" style={{ "--i": 3 + index } as React.CSSProperties}>
+                <span className="aq-login-point-icon">
+                  <Icon size={15} />
+                </span>
+                {point.text}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="aq-login-card aq-surface aq-rise" style={{ "--i": 2 } as React.CSSProperties}>
+        <div className="mb-6 flex items-center gap-3">
+          <span className="aq-login-badge">
+            <Shield size={16} />
+          </span>
+          <div>
+            <h2 className="aq-login-card-title">
+              {mode === "recovery" ? "Nova senha" : mode === "signin" ? "Bem-vindo de volta" : "Crie sua conta"}
+            </h2>
+            <p className="text-xs text-[var(--aq-text-muted)]">
+              {mode === "recovery" ? "Defina uma senha nova para sua conta." : mode === "signin" ? "Entre com seu email e senha." : "Leva menos de um minuto."}
+            </p>
+          </div>
+        </div>
+
+        {mode !== "recovery" && (
+          <div className="aq-login-tabs" data-mode={mode} role="tablist">
+            <span className="aq-login-tabs-indicator" aria-hidden="true" />
+            <button type="button" role="tab" aria-selected={mode === "signin"} onClick={() => setMode("signin")}>
+              Entrar
+            </button>
+            <button type="button" role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")}>
+              Criar conta
+            </button>
+          </div>
+        )}
+
+        {feedback && (
+          <Alert
+            variant={feedbackIsError ? "error" : feedbackIsSuccess ? "success" : "info"}
+            title={feedbackIsError ? "Algo deu errado" : feedbackIsSuccess ? "Pronto" : "Aviso"}
+            description={feedback}
+            className="mb-5 aq-rise"
+            onClose={() => setFeedback("")}
+          />
+        )}
+
+        <form
+          key={mode}
+          className="aq-login-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void (mode === "signin" ? signInWithPassword() : mode === "signup" ? signUpWithPassword() : redefinirSenha());
+          }}
+        >
+          {mode !== "recovery" && (
+            <Input
+              label="Email"
+              type="email"
+              autoComplete="email"
+              icon={<Mail size={17} />}
+              placeholder="seu@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={sending}
+            />
+          )}
+
+          <Input
+            label={mode === "recovery" ? "Nova senha" : "Senha"}
+            type="password"
+            autoComplete={mode === "signin" ? "current-password" : "new-password"}
+            icon={<KeyRound size={17} />}
+            placeholder={mode === "signin" ? "Sua senha" : "Crie uma senha"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={sending}
+          />
+
+          {mode !== "signin" && (
+            <Input
+              label="Confirmar senha"
+              type="password"
+              autoComplete="new-password"
+              icon={<KeyRound size={17} />}
+              placeholder="Repita a senha"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              disabled={sending}
+            />
+          )}
+
+          <Button type="submit" variant="primary" size="lg" className="mt-2 w-full" loading={sending}>
+            {sending ? "Processando..." : mode === "signin" ? "Entrar" : mode === "signup" ? "Criar conta" : "Salvar senha"}
+            {!sending ? <ChevronRight size={16} /> : null}
+          </Button>
+        </form>
+
+        {mode === "signin" && (
+          <div className="mt-4 grid gap-2">
+            {pendingConfirmEmail && (
+              <Button variant="primary" size="md" className="w-full" onClick={reenviarConfirmacao} disabled={sending}>
+                Reenviar email de confirmação
+              </Button>
+            )}
+            <div className="aq-login-divider">
+              <span>ou</span>
+            </div>
+            <Button variant="secondary" size="md" className="w-full" icon={<Sparkles size={14} />} onClick={enviarLinkMagico} disabled={sending}>
+              Entrar com link mágico
+            </Button>
+            <button type="button" className="aq-login-link" onClick={recuperarSenha} disabled={sending}>
+              Esqueci minha senha
+            </button>
+          </div>
+        )}
+
+        {mode === "recovery" && (
+          <button type="button" className="aq-login-link mt-4 w-full" onClick={() => setMode("signin")} disabled={sending}>
+            Voltar ao login
+          </button>
+        )}
+      </section>
+    </main>
   );
 }

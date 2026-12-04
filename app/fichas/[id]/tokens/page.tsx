@@ -1,4 +1,5 @@
 "use client";
+import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -296,10 +297,7 @@ export default function TokenImagesPage() {
   if (loading) {
     return (
       <main className={`aq-page flex min-h-screen items-center justify-center ${inter.className}`}>
-        <div className="flex items-center gap-3 text-[var(--aq-accent)]">
-          <Loader2 className="animate-spin" size={18} />
-          <span className="font-mono text-xs uppercase tracking-[0.35em]">Carregando imagens do token...</span>
-        </div>
+        <SigilLoader label="Carregando imagens do token" />
       </main>
     );
   }
