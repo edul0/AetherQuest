@@ -167,6 +167,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
       return;
     }
 
+    setPanelOpen(false); // abre o palco para os dados
     onCinematicRoll?.({
       id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       author: authorName?.trim() || "Aventureiro",
@@ -204,6 +205,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     const chosen = dieMode === "max" ? dice[values.indexOf(base)] : dieMode === "min" ? dice[values.indexOf(base)] : dice.length === 1 ? dice[0] : null;
     const natural = chosen?.sides === 20 ? chosen.value : null;
 
+    setPanelOpen(false); // abre o palco para os dados
     onCinematicRoll?.({
       id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       author: authorName?.trim() || "Aventureiro",
