@@ -1,7 +1,7 @@
 "use client";
 
 import { SigilLoader } from "@/src/components/ui/Sigil";
-import { DiceRoll3D } from "@/src/components/vtt/DiceRoll3D";
+import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -336,7 +336,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         playCombatFx(payload as CinematicCombatPayload);
       })
       .on("broadcast", { event: "cinematic_roll" }, ({ payload }) => {
-        playDiceFx(payload as DiceFxPayload);
+        // payload vem de outro cliente: valida antes de animar
+        const safe = sanitizeDiceEvent(payload);
+        if (safe) playDiceFx(safe);
       })
       .on("broadcast", { event: "turn_announce" }, ({ payload }) => {
         const name = (payload as { name?: string })?.name;

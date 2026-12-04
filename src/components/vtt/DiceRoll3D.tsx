@@ -271,13 +271,54 @@ function Die({ kind, value, size, delay, slotX, chosen, dimmed, tone, seed, onLa
 
 type RenderDie = { kind: DieKind; face: number; group: number; value: number };
 
+const MAX_DICE = 8;
+const toInt = (value: unknown, min: number, max: number, fallback: number) => {
+  const n = Math.trunc(Number(value));
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+};
+
+/**
+ * O evento chega por broadcast de outros jogadores: nada nele e confiavel.
+ * Valida tipos, corta arrays ANTES de percorrer e limita lados/valores.
+ * Retorna null para descartar eventos malformados.
+ */
+export function sanitizeDiceEvent(raw: unknown): DiceRollEvent | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as Record<string, unknown>;
+  if (typeof e.id !== "string" || !e.id || e.id.length > 80) return null;
+  const total = Number(e.total);
+  if (!Number.isFinite(total)) return null;
+  const dice = Array.isArray(e.dice)
+    ? e.dice.slice(0, MAX_DICE).map((d) => {
+        const die = (d && typeof d === "object" ? d : {}) as Record<string, unknown>;
+        const sides = toInt(die.sides, 2, 1000, 20);
+        return { sides, value: toInt(die.value, 1, sides, 1) };
+      })
+    : undefined;
+  const sides = e.sides === undefined ? undefined : toInt(e.sides, 2, 1000, 20);
+  const rolls = Array.isArray(e.rolls) ? e.rolls.slice(0, MAX_DICE).map((v) => toInt(v, 1, sides ?? 1000, 1)) : undefined;
+  const natural = e.natural === null || e.natural === undefined ? null : toInt(e.natural, 1, 1000, 1);
+  const pick = e.pick === "max" || e.pick === "min" || e.pick === "sum" ? e.pick : undefined;
+  return {
+    id: e.id,
+    author: String(e.author ?? "Aventureiro").slice(0, 60),
+    formula: String(e.formula ?? "").slice(0, 80),
+    total: Math.max(-99999, Math.min(99999, Math.trunc(total))),
+    natural,
+    dice,
+    rolls,
+    sides,
+    pick,
+  };
+}
+
 function expandDice(event: DiceRollEvent): { list: RolledDie[]; render: RenderDie[] } {
   let list: RolledDie[] = event.dice?.length
-    ? event.dice
+    ? event.dice.slice(0, MAX_DICE)
     : event.rolls?.length
-      ? event.rolls.map((value) => ({ sides: event.sides ?? 20, value }))
+      ? event.rolls.slice(0, MAX_DICE).map((value) => ({ sides: event.sides ?? 20, value }))
       : [{ sides: Number(/d(\d+)/i.exec(event.formula)?.[1] ?? 20), value: event.natural ?? Math.max(1, event.total) }];
-  list = list.slice(0, 8);
+  list = list.slice(0, MAX_DICE);
   const render: RenderDie[] = [];
   list.forEach((die, group) => {
     if (die.sides === 100) {
