@@ -23,13 +23,13 @@ type InitiativeEntry = {
 
 const CONDITION_COLORS: Record<string, string> = {
   dead: "#ef4444", morto: "#ef4444",
-  unconscious: "#6b7280", inconsciente: "#6b7280",
+  unconscious: "#8e7c5d", inconsciente: "#8e7c5d",
   poisoned: "#22c55e", envenenado: "#22c55e",
   burning: "#f97316", queimando: "#f97316",
   stunned: "#f59e0b", atordoado: "#f59e0b",
   prone: "#a78bfa", caído: "#a78bfa",
-  blinded: "#374151", cego: "#374151",
-  concentration: "#8ab8ff",
+  blinded: "#423845", cego: "#423845",
+  concentration: "#e0b15a",
 };
 
 function getConditions(token: Token): string[] {
@@ -87,7 +87,7 @@ export default function InitiativeTracker({
 
   if (sorted.length === 0) {
     return (
-      <div className="fixed right-3 top-[176px] z-50 w-[280px] rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(10,15,24,0.96)] p-5 shadow-2xl backdrop-blur-md md:right-4 md:top-[7.6rem]">
+      <div className="fixed right-3 top-[176px] z-50 w-[280px] rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(17,12,19,0.96)] p-5 shadow-2xl backdrop-blur-md md:right-4 md:top-[7.6rem]">
         <div className="flex items-center justify-between">
           <div>
             <div className="aq-kicker">Iniciativa</div>
@@ -103,8 +103,8 @@ export default function InitiativeTracker({
   }
 
   return (
-    <div className="aq-scrollbar fixed right-3 top-[176px] z-50 max-h-[62vh] w-[290px] overflow-y-auto rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(10,15,24,0.96)] shadow-2xl backdrop-blur-md md:right-4 md:top-[7.6rem]">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-3xl border-b border-[var(--aq-border)] bg-[rgba(10,15,24,0.98)] px-4 py-3">
+    <div className="aq-scrollbar fixed right-3 top-[176px] z-50 max-h-[62vh] w-[290px] overflow-y-auto rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(17,12,19,0.96)] shadow-2xl backdrop-blur-md md:right-4 md:top-[7.6rem]">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 rounded-t-3xl border-b border-[var(--aq-border)] bg-[rgba(17,12,19,0.98)] px-4 py-3">
         <div>
           <div className="aq-kicker">Iniciativa</div>
           <div className="text-xs font-black uppercase tracking-wider text-[var(--aq-title)]">Ordem de Combate</div>
@@ -113,14 +113,14 @@ export default function InitiativeTracker({
           <button
             onClick={rollAll}
             title="Rolar iniciativa para todos"
-            className="rounded-xl border border-[var(--aq-border)] bg-[rgba(138,184,255,0.08)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(138,184,255,0.16)]"
+            className="rounded-xl border border-[var(--aq-border)] bg-[rgba(224,177,90,0.08)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(224,177,90,0.16)]"
           >
             <Dices size={15} />
           </button>
           <button
             onClick={nextTurn}
             title="Próximo turno"
-            className="rounded-xl border border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.12)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(138,184,255,0.22)]"
+            className="rounded-xl border border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.12)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(224,177,90,0.22)]"
           >
             <SkipForward size={15} />
           </button>
@@ -147,10 +147,10 @@ export default function InitiativeTracker({
               onClick={() => onSelectToken(isSelected ? null : token)}
               className={`relative flex cursor-pointer items-center gap-2.5 rounded-2xl border px-3 py-2.5 transition-all ${
                 isCurrent
-                  ? "border-[var(--aq-accent)] bg-[rgba(138,184,255,0.12)] shadow-[0_0_14px_rgba(138,184,255,0.18)]"
+                  ? "border-[var(--aq-accent)] bg-[rgba(224,177,90,0.12)] shadow-[0_0_14px_rgba(224,177,90,0.18)]"
                   : isSelected
-                  ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.06)]"
-                  : "border-[var(--aq-border)] bg-[rgba(5,10,16,0.55)] hover:border-[var(--aq-border-strong)]"
+                  ? "border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.06)]"
+                  : "border-[var(--aq-border)] bg-[rgba(11,7,12,0.55)] hover:border-[var(--aq-border-strong)]"
               } ${isDead ? "opacity-50" : ""}`}
             >
               {isCurrent && (
@@ -169,7 +169,7 @@ export default function InitiativeTracker({
               ) : (
                 <div
                   className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-[10px] font-black text-white"
-                  style={{ background: token.cor || "#8ab8ff" }}
+                  style={{ background: token.cor || "#e0b15a" }}
                 >
                   {name.slice(0, 2).toUpperCase()}
                 </div>
@@ -215,7 +215,7 @@ export default function InitiativeTracker({
                       <span
                         key={cond}
                         className="rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-white"
-                        style={{ backgroundColor: CONDITION_COLORS[cond.toLowerCase()] ?? "#6b7280" }}
+                        style={{ backgroundColor: CONDITION_COLORS[cond.toLowerCase()] ?? "#8e7c5d" }}
                       >
                         {cond.slice(0, 3)}
                       </span>
@@ -228,7 +228,7 @@ export default function InitiativeTracker({
         })}
       </div>
 
-      <div className="sticky bottom-0 border-t border-[var(--aq-border)] bg-[rgba(10,15,24,0.98)] px-4 py-3">
+      <div className="sticky bottom-0 border-t border-[var(--aq-border)] bg-[rgba(17,12,19,0.98)] px-4 py-3">
         <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-[var(--aq-text-muted)]">
           <span className="flex items-center gap-1.5">
             <Swords size={10} className="text-[var(--aq-accent)]" />

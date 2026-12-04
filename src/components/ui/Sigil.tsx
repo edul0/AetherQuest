@@ -18,8 +18,8 @@ export function Sigil({ className = "", detail = "full" }: SigilProps) {
     <svg viewBox="0 0 400 400" className={`aq-sigil ${className}`} aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="aq-sigil-stroke" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#bcd6ff" />
-          <stop offset="55%" stopColor="#8ab8ff" />
+          <stop offset="0%" stopColor="#f6e6c5" />
+          <stop offset="55%" stopColor="#e0b15a" />
           <stop offset="100%" stopColor="#a78bfa" />
         </linearGradient>
       </defs>
@@ -54,8 +54,8 @@ export function Sigil({ className = "", detail = "full" }: SigilProps) {
             const y = 200 + Math.sin(a) * 150;
             return (
               <g key={i}>
-                <circle cx={x} cy={y} r={i % 3 === 0 ? 7 : 4} strokeWidth="1" fill="#0a1326" />
-                {i % 3 === 0 ? <circle cx={x} cy={y} r="2" fill="#bcd6ff" stroke="none" /> : null}
+                <circle cx={x} cy={y} r={i % 3 === 0 ? 7 : 4} strokeWidth="1" fill="#19101c" />
+                {i % 3 === 0 ? <circle cx={x} cy={y} r="2" fill="#f6e6c5" stroke="none" /> : null}
               </g>
             );
           })}
@@ -67,7 +67,7 @@ export function Sigil({ className = "", detail = "full" }: SigilProps) {
           <circle cx="200" cy="200" r="74" strokeWidth="0.8" />
           {detail === "full" ? <rect x="148" y="148" width="104" height="104" strokeWidth="0.8" transform="rotate(45 200 200)" /> : null}
           <circle cx="200" cy="200" r="22" strokeWidth="1.4" />
-          <circle cx="200" cy="200" r="5" fill="#bcd6ff" stroke="none" />
+          <circle cx="200" cy="200" r="5" fill="#f6e6c5" stroke="none" />
         </g>
       </g>
     </svg>

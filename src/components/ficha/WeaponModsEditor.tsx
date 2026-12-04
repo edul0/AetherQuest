@@ -47,7 +47,7 @@ export default function WeaponModsEditor({
   const selectedEntry = activeOptions.find((entry) => entry.nome === selectedEntryName) ?? activeOptions[0] ?? null;
 
   return (
-    <div className="rounded-3xl border border-[var(--aq-border)] bg-[rgba(10,15,24,0.86)] p-4">
+    <div className="rounded-3xl border border-[var(--aq-border)] bg-[rgba(17,12,19,0.86)] p-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="aq-kicker">Suite de Arma</div>
@@ -93,7 +93,7 @@ export default function WeaponModsEditor({
       </div>
 
       {selectedEntry ? (
-        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(5,10,16,0.72)] p-4">
+        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.72)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-sm font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{selectedEntry.nome}</div>

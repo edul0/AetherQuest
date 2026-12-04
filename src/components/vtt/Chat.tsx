@@ -31,6 +31,7 @@ export function rollDiceFormula(input: string) {
   const details: string[] = [];
   let d20Count = 0;
   let d20Roll: number | null = null;
+  const dice: RolledDie[] = [];
 
   for (const token of tokens) {
     const sign = token.startsWith("-") ? -1 : 1;
@@ -50,6 +51,7 @@ export function rollDiceFormula(input: string) {
         d20Count += count;
         d20Roll = rolls[0];
       }
+      if (sign > 0) rolls.forEach((value) => dice.push({ sides, value }));
       const subtotal = rolls.reduce((sum, value) => sum + value, 0) * sign;
       total += subtotal;
       details.push(`${sign < 0 ? "-" : "+"}${count}d${sides} [${rolls.join(", ")}]`);
@@ -67,16 +69,13 @@ export function rollDiceFormula(input: string) {
 
   const summary = details.join(" ").replace(/^\+/, "");
   // natural so vale quando a formula tem exatamente um d20 (criticos/desastres)
-  return { total, summary, natural: d20Count === 1 ? d20Roll : null };
+  return { total, summary, natural: d20Count === 1 ? d20Roll : null, dice };
 }
 
-export type DiceFxPayload = {
-  id: string;
-  author: string;
-  formula: string;
-  total: number;
-  natural: number | null;
-};
+export type { DiceRollEvent as DiceFxPayload } from "./DiceRoll3D";
+import type { DiceRollEvent, RolledDie } from "./DiceRoll3D";
+
+const DIE_TYPES = [4, 6, 8, 10, 12, 20, 100] as const;
 
 type ChatMessage = {
   id?: string | number;
@@ -89,7 +88,7 @@ type ChatMessage = {
 type ChatProps = {
   salaId: string;
   authorName?: string;
-  onCinematicRoll?: (payload: DiceFxPayload) => void;
+  onCinematicRoll?: (payload: DiceRollEvent) => void;
 };
 
 export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps) {
@@ -99,8 +98,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
   const [sending, setSending] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [unseenCount, setUnseenCount] = useState(0);
-  const [dieSides, setDieSides] = useState(20);
-  const [dieQty, setDieQty] = useState(1);
+  // monte de dados escolhido: { lados: quantidade } — mistura livre
+  const [pool, setPool] = useState<Record<number, number>>({ 20: 1 });
   const [dieMod, setDieMod] = useState(0);
   const [dieMode, setDieMode] = useState<"sum" | "max" | "min">("sum");
   const panelOpenRef = useRef(panelOpen);
@@ -174,27 +173,50 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
       formula: dice.trim(),
       total: result.total,
       natural: result.natural,
+      dice: result.dice,
+      pick: "sum",
     });
     await publishMessage(`Rolou ${dice}: ${result.total} (${result.summary})`, "roll");
   };
 
+  const poolEntries = DIE_TYPES.filter((sides) => (pool[sides] ?? 0) > 0).map((sides) => ({ sides, qty: pool[sides] }));
+  const poolCount = poolEntries.reduce((sum, entry) => sum + entry.qty, 0);
+  const modLabel = dieMod ? (dieMod > 0 ? `+${dieMod}` : `${dieMod}`) : "";
+  const modeLabel = dieMode === "max" ? " · maior" : dieMode === "min" ? " · menor" : "";
+  const poolFormula = poolEntries.map((entry) => `${entry.qty}d${entry.sides}`).join("+") + modLabel;
+
+  const addDie = (sides: number) => setPool((current) => ({ ...current, [sides]: Math.min(12, (current[sides] ?? 0) + 1) }));
+  const removeDie = (sides: number) =>
+    setPool((current) => {
+      const next = { ...current, [sides]: Math.max(0, (current[sides] ?? 0) - 1) };
+      if (!next[sides]) delete next[sides];
+      return next;
+    });
+
   const rollStructured = async () => {
-    const qty = Math.max(1, Math.min(20, dieQty));
-    const rolls = Array.from({ length: qty }, () => Math.floor(Math.random() * dieSides) + 1);
-    const base = dieMode === "max" ? Math.max(...rolls) : dieMode === "min" ? Math.min(...rolls) : rolls.reduce((a, b) => a + b, 0);
+    if (!poolCount) return;
+    const dice: RolledDie[] = poolEntries.flatMap((entry) =>
+      Array.from({ length: entry.qty }, () => ({ sides: entry.sides, value: Math.floor(Math.random() * entry.sides) + 1 })),
+    );
+    const values = dice.map((die) => die.value);
+    const base = dieMode === "max" ? Math.max(...values) : dieMode === "min" ? Math.min(...values) : values.reduce((a, b) => a + b, 0);
     const total = base + dieMod;
-    const modLabel = dieMod ? (dieMod > 0 ? `+${dieMod}` : `${dieMod}`) : "";
-    const modeLabel = dieMode === "max" ? " · maior" : dieMode === "min" ? " · menor" : "";
-    const natural = dieSides === 20 ? (dieMode === "sum" && qty === 1 ? rolls[0] : base) : null;
+    const chosen = dieMode === "max" ? dice[values.indexOf(base)] : dieMode === "min" ? dice[values.indexOf(base)] : dice.length === 1 ? dice[0] : null;
+    const natural = chosen?.sides === 20 ? chosen.value : null;
 
     onCinematicRoll?.({
       id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       author: authorName?.trim() || "Aventureiro",
-      formula: `${qty}d${dieSides}${modLabel}${modeLabel}`,
+      formula: `${poolFormula}${modeLabel}`,
       total,
       natural,
+      dice,
+      pick: dieMode,
     });
-    await publishMessage(`Rolou ${qty}d${dieSides}${modLabel}${modeLabel}: ${total} [${rolls.join(", ")}]`, "roll");
+    const detail = poolEntries
+      .map((entry) => `${entry.qty}d${entry.sides} [${dice.filter((die) => die.sides === entry.sides).map((die) => die.value).join(", ")}]`)
+      .join(" + ");
+    await publishMessage(`Rolou ${poolFormula}${modeLabel}: ${total} (${detail}${modLabel ? ` ${modLabel}` : ""})`, "roll");
   };
 
   const sendManualMessage = async () => {
@@ -210,12 +232,12 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     <>
       <button
         onClick={() => setPanelOpen(true)}
-        className="fixed bottom-[92px] left-3 z-50 flex h-11 items-center gap-2 rounded-[0.85rem] border border-[var(--aq-border-strong)] bg-[rgba(5,10,16,0.88)] px-3 text-[9px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md lg:bottom-4 lg:left-4"
+        className="aq-hud-fade fixed bottom-[92px] left-3 z-50 flex h-11 items-center gap-2 rounded-[0.85rem] border border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.88)] px-3 text-[9px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md lg:bottom-4 lg:left-4"
       >
         <MessageSquareText size={15} />
         Chat
         {unseenCount > 0 ? (
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--aq-accent)] px-1.5 text-[10px] font-black text-[#061522]">
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--aq-accent)] px-1.5 text-[10px] font-black text-[#150d17]">
             {unseenCount}
           </span>
         ) : null}
@@ -235,28 +257,34 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
         </div>
 
         <div className="mb-3 aq-dice-tray">
-          {/* tipos de dado */}
+          {/* toque para adicionar ao monte (mistura livre de dados) */}
           <div className="aq-dice-row">
-            {[4, 6, 8, 10, 12, 20, 100].map((sides) => (
-              <button
-                key={sides}
-                onClick={() => setDieSides(sides)}
-                className="aq-dice-chip"
-                data-active={dieSides === sides}
-              >
+            {DIE_TYPES.map((sides) => (
+              <button key={sides} onClick={() => addDie(sides)} className="aq-dice-chip" data-active={(pool[sides] ?? 0) > 0} aria-label={`Adicionar d${sides}`}>
                 d{sides}
+                {(pool[sides] ?? 0) > 0 ? <span className="aq-dice-chip-count">{pool[sides]}</span> : null}
               </button>
             ))}
           </div>
 
-          {/* quantidade + modificador */}
+          {/* monte escolhido: toque no chip para tirar um dado */}
+          <div className="aq-dice-pool">
+            {poolEntries.length ? (
+              poolEntries.map((entry) => (
+                <button key={entry.sides} onClick={() => removeDie(entry.sides)} className="aq-dice-pool-chip" aria-label={`Tirar um d${entry.sides}`}>
+                  {entry.qty}d{entry.sides}
+                  <span aria-hidden="true">−</span>
+                </button>
+              ))
+            ) : (
+              <span className="aq-dice-pool-empty">Toque nos dados acima para montar a rolagem</span>
+            )}
+            {poolEntries.length ? (
+              <button onClick={() => setPool({})} className="aq-dice-pool-clear">Limpar</button>
+            ) : null}
+          </div>
+
           <div className="aq-dice-steppers">
-            <div className="aq-dice-stepper">
-              <span className="aq-dice-stepper-label">Qtd</span>
-              <button onClick={() => setDieQty((q) => Math.max(1, q - 1))} aria-label="Menos dados">−</button>
-              <span className="aq-dice-stepper-val">{dieQty}</span>
-              <button onClick={() => setDieQty((q) => Math.min(20, q + 1))} aria-label="Mais dados">+</button>
-            </div>
             <div className="aq-dice-stepper">
               <span className="aq-dice-stepper-label">Mod</span>
               <button onClick={() => setDieMod((m) => Math.max(-20, m - 1))} aria-label="Menos modificador">−</button>
@@ -278,10 +306,9 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
             ))}
           </div>
 
-          <button onClick={rollStructured} className="aq-dice-roll" disabled={sending}>
+          <button onClick={rollStructured} className="aq-dice-roll" disabled={sending || !poolCount}>
             <Dice5 size={16} />
-            Rolar {dieQty}d{dieSides}{dieMod ? (dieMod > 0 ? `+${dieMod}` : dieMod) : ""}
-            {dieMode !== "sum" ? (dieMode === "max" ? " · maior" : " · menor") : ""}
+            {poolCount ? `Rolar ${poolFormula}${modeLabel}` : "Escolha os dados"}
           </button>
 
           {/* formula livre (avancado) */}
@@ -332,8 +359,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
                   key={`${message.id ?? "msg"}-${index}`}
                   className={`rounded-[0.75rem] border px-3 py-2 text-sm text-[var(--aq-title)] ${
                     isRoll
-                      ? "border-[rgba(138,184,255,0.35)] bg-[rgba(138,184,255,0.08)]"
-                      : "border-[var(--aq-border)] bg-[rgba(10,15,24,0.88)]"
+                      ? "border-[rgba(224,177,90,0.35)] bg-[rgba(224,177,90,0.08)]"
+                      : "border-[var(--aq-border)] bg-[rgba(17,12,19,0.88)]"
                   }`}
                 >
                   {message.author_name ? (

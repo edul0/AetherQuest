@@ -35,16 +35,16 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
   const hasText = Boolean(handout.content?.trim());
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(7,24,39,0.72)] px-2 py-2 backdrop-blur-md lg:px-4 lg:py-4">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(24,15,27,0.72)] px-2 py-2 backdrop-blur-md lg:px-4 lg:py-4">
       <button className="absolute inset-0" onClick={onClose} aria-label="Fechar item" />
-      <div className="relative z-10 grid h-[96svh] w-full max-w-6xl grid-rows-[minmax(0,1fr)_auto] overflow-hidden rounded-[18px] border border-[var(--aq-border)] bg-[linear-gradient(180deg,rgba(35,82,106,0.82),rgba(8,28,44,0.82))] shadow-[var(--aq-shadow-float)] backdrop-blur-xl lg:h-[92vh] lg:grid-cols-[minmax(0,1.2fr)_380px] lg:grid-rows-1">
-        <div className="relative flex min-h-0 items-center justify-center overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_top,rgba(138,184,255,0.14),transparent_34%),linear-gradient(180deg,rgba(18,48,68,0.72),rgba(7,24,39,0.78))] px-4 pb-20 pt-14 lg:border-b-0 lg:border-r lg:px-8 lg:py-8">
-          <div className="pointer-events-none absolute left-4 top-4 rounded-[12px] border border-[var(--aq-border)] bg-[rgba(138,184,255,0.1)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-[var(--aq-accent)] lg:left-6 lg:top-6">
+      <div className="relative z-10 grid h-[96svh] w-full max-w-6xl grid-rows-[minmax(0,1fr)_auto] overflow-hidden rounded-[18px] border border-[var(--aq-border)] bg-[linear-gradient(180deg,rgba(74,47,83,0.82),rgba(27,17,30,0.82))] shadow-[var(--aq-shadow-float)] backdrop-blur-xl lg:h-[92vh] lg:grid-cols-[minmax(0,1.2fr)_380px] lg:grid-rows-1">
+        <div className="relative flex min-h-0 items-center justify-center overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_top,rgba(224,177,90,0.14),transparent_34%),linear-gradient(180deg,rgba(45,29,50,0.72),rgba(24,15,27,0.78))] px-4 pb-20 pt-14 lg:border-b-0 lg:border-r lg:px-8 lg:py-8">
+          <div className="pointer-events-none absolute left-4 top-4 rounded-[12px] border border-[var(--aq-border)] bg-[rgba(224,177,90,0.1)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-[var(--aq-accent)] lg:left-6 lg:top-6">
             Documento Encontrado
           </div>
           <button
             onClick={onClose}
-            className="absolute right-4 top-4 rounded-[0.65rem] border border-white/10 bg-[rgba(255,255,255,0.04)] p-2 text-[var(--aq-text-muted)] transition hover:border-cyan-300/24 hover:text-[var(--aq-title)] lg:right-6 lg:top-6"
+            className="absolute right-4 top-4 rounded-[0.65rem] border border-white/10 bg-[rgba(255,255,255,0.04)] p-2 text-[var(--aq-text-muted)] transition hover:border-amber-300/24 hover:text-[var(--aq-title)] lg:right-6 lg:top-6"
           >
             <X size={16} />
           </button>
@@ -61,7 +61,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
             </div>
           ) : activeImage ? (
             <div className="relative flex h-full w-full items-center justify-center">
-              <div className="absolute inset-x-[8%] bottom-8 h-20 rounded-full bg-[rgba(138,184,255,0.12)] blur-3xl lg:inset-x-[20%]" />
+              <div className="absolute inset-x-[8%] bottom-8 h-20 rounded-full bg-[rgba(224,177,90,0.12)] blur-3xl lg:inset-x-[20%]" />
               <img
                 src={activeImage}
                 alt={handout.titulo}
@@ -69,7 +69,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
               />
             </div>
           ) : (
-            <div className="flex h-[320px] w-full max-w-[420px] flex-col items-center justify-center rounded-[18px] border border-dashed border-[var(--aq-border)] bg-[rgba(234,244,246,0.04)] text-center text-[var(--aq-text-muted)]">
+            <div className="flex h-[320px] w-full max-w-[420px] flex-col items-center justify-center rounded-[18px] border border-dashed border-[var(--aq-border)] bg-[rgba(245,242,235,0.04)] text-center text-[var(--aq-text-muted)]">
               <FileText size={28} className="mb-3 text-[var(--aq-accent)]" />
               <p className="text-sm font-black uppercase tracking-[0.18em]">Item sem imagem</p>
               <p className="mt-2 max-w-[280px] text-xs leading-relaxed">Envie a frente e o verso para o item ficar no estilo documento encontrado.</p>
@@ -77,7 +77,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
           )}
 
           <div className="pointer-events-none absolute inset-x-4 bottom-4 flex items-center justify-center lg:bottom-6">
-            <div className="rounded-full border border-white/10 bg-[rgba(35,82,106,0.72)] px-4 py-2 text-[10px] font-black uppercase tracking-[0.2em] text-[var(--aq-title)] shadow-[var(--aq-shadow-soft)] backdrop-blur-md">
+            <div className="rounded-full border border-white/10 bg-[rgba(74,47,83,0.72)] px-4 py-2 text-[10px] font-black uppercase tracking-[0.2em] text-[var(--aq-title)] shadow-[var(--aq-shadow-soft)] backdrop-blur-md">
               {panel === "front" ? "Foto Frente" : panel === "back" ? "Foto Verso" : "Texto"}
             </div>
           </div>
@@ -100,7 +100,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
                   onClick={() => setPanel("front")}
                   className={`flex w-full items-center justify-between rounded-[20px] border px-4 py-3 text-left transition ${
                     panel === "front"
-                      ? "border-cyan-300/24 bg-cyan-400/10 text-cyan-100"
+                      ? "border-amber-300/24 bg-amber-400/10 text-amber-100"
                       : "border-white/10 bg-white/[0.03] text-[var(--aq-title)] hover:border-white/20"
                   }`}
                 >
@@ -117,7 +117,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
                   onClick={() => setPanel("back")}
                   className={`flex w-full items-center justify-between rounded-[20px] border px-4 py-3 text-left transition ${
                     panel === "back"
-                      ? "border-cyan-300/24 bg-cyan-400/10 text-cyan-100"
+                      ? "border-amber-300/24 bg-amber-400/10 text-amber-100"
                       : "border-white/10 bg-white/[0.03] text-[var(--aq-title)] hover:border-white/20"
                   }`}
                 >
@@ -134,7 +134,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
                   onClick={() => setPanel("text")}
                   className={`flex w-full items-center justify-between rounded-[20px] border px-4 py-3 text-left transition ${
                     panel === "text"
-                      ? "border-cyan-300/24 bg-cyan-400/10 text-cyan-100"
+                      ? "border-amber-300/24 bg-amber-400/10 text-amber-100"
                       : "border-white/10 bg-white/[0.03] text-[var(--aq-title)] hover:border-white/20"
                   }`}
                 >
