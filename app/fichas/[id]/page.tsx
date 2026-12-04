@@ -472,11 +472,11 @@ export default function FichaPersonagemPage() {
       case "sistema":
         return {
           title: "Sistemas",
-          description: "Troque o sistema num menu proprio para manter a ficha limpa e entender o que muda antes de aplicar.",
+          description: "Troque o sistema num menu próprio para manter a ficha limpa e entender o que muda antes de aplicar.",
           items: Object.entries(PRESETS).map(([key, value]) => ({
             nome: value.nome,
             grupo: key,
-            desc: value.attributeAssignmentText ?? value.loreNotes?.[0]?.texto ?? "Sistema completo com atributos, pericias e progressao proprios.",
+            desc: value.attributeAssignmentText ?? value.loreNotes?.[0]?.texto ?? "Sistema completo com atributos, perícias e progressão próprios.",
           })),
           selectedName: preset.nome,
           selectedCustom: "",
@@ -500,7 +500,7 @@ export default function FichaPersonagemPage() {
       case "origem":
         return {
           title: "Origens",
-          description: "Cada origem abre num menu proprio com descricao, poder e pericias.",
+          description: "Cada origem abre num menu próprio com descrição, poder e perícias.",
           items: preset.origens,
           selectedName: ficha?.dados?.origem,
           selectedCustom: ficha?.dados?.origem_custom,
@@ -953,7 +953,7 @@ export default function FichaPersonagemPage() {
   if (!id || id === "undefined") {
     return (
       <div className="aq-page flex items-center justify-center">
-        <div className="aq-panel px-8 py-10 text-center text-red-400">ID invalido na URL.</div>
+        <div className="aq-panel px-8 py-10 text-center text-red-400">ID inválido na URL.</div>
       </div>
     );
   }
@@ -963,7 +963,7 @@ export default function FichaPersonagemPage() {
       <div className="aq-page flex items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-[var(--aq-accent)]">
           <Zap className="animate-pulse" />
-          <span className="font-mono text-xs uppercase tracking-[0.35em]">Estabelecendo conexao...</span>
+          <span className="font-mono text-xs uppercase tracking-[0.35em]">Estabelecendo conexão...</span>
         </div>
       </div>
     );
@@ -972,7 +972,7 @@ export default function FichaPersonagemPage() {
   if (!ficha) {
     return (
       <div className="aq-page flex items-center justify-center">
-        <div className="aq-panel px-8 py-10 text-center text-red-400">Registro de ficha nao localizado.</div>
+        <div className="aq-panel px-8 py-10 text-center text-red-400">Registro de ficha não localizado.</div>
       </div>
     );
   }
@@ -1322,7 +1322,7 @@ export default function FichaPersonagemPage() {
 
           <div className="flex flex-wrap gap-3">
             {[
-              { id: "pericias", label: "Pericias" },
+              { id: "pericias", label: "Perícias" },
               { id: "habilidades", label: "Habilidades" },
               { id: "armas", label: "Inventario" },
             ].map((tab) => (
@@ -1629,7 +1629,7 @@ export default function FichaPersonagemPage() {
                 <input
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Filtrar por nome, descricao ou categoria..."
+                  placeholder="Filtrar por nome, descrição ou categoria..."
                   className="w-full bg-transparent text-sm text-[var(--aq-title)] outline-none placeholder:text-[var(--aq-text-subtle)]"
                 />
               </div>

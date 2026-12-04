@@ -190,7 +190,7 @@ export default function FichasHubPage() {
                 Escolha o sistema antes de criar
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--aq-text-muted)]">
-                A ficha ja nasce com classe, origem, raca e caminho base do sistema escolhido. Depois voce ainda pode trocar tudo ou usar opcoes personalizadas.
+                A ficha já nasce com classe, origem, raça e caminho base do sistema escolhido. Depois você ainda pode trocar tudo ou usar opções personalizadas.
               </p>
             </div>
             <button onClick={criarNovaFicha} className="aq-button-primary">
@@ -273,7 +273,7 @@ export default function FichasHubPage() {
                       </p>
                       {classe || progressao ? (
                         <p className="mt-1 truncate text-[10px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">
-                          {[classe, progressao ? `${PRESETS[ficha.sistema_preset]?.progressLabel ?? "Nivel"} ${progressao}` : ""].filter(Boolean).join(" · ")}
+                          {[classe, progressao ? `${PRESETS[ficha.sistema_preset]?.progressLabel ?? "Nível"} ${progressao}` : ""].filter(Boolean).join(" · ")}
                         </p>
                       ) : null}
                     </div>
