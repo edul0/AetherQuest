@@ -1,110 +1,134 @@
 "use client";
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Cinzel, Inter } from 'next/font/google';
-import { Play, Map, BookOpen, Settings2 } from 'lucide-react';
-import { supabase } from '@/src/lib/supabase';
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Cinzel, Inter } from "next/font/google";
+import { BookOpen, CloudFog, Dices, Map, Play, Swords } from "lucide-react";
+import { supabase } from "@/src/lib/supabase";
+import { Sigil } from "@/src/components/ui/Sigil";
 
-const cinzel = Cinzel({ subsets: ['latin'], weight: ['400', '700', '900'] });
-const inter = Inter({ subsets: ['latin'], weight: ['400', '500'] });
+const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
+const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
+
+const FEATURES = [
+  {
+    icon: Map,
+    title: "Mesa em perspectiva",
+    text: "Tabuleiro inclinado com personagens em pé que respiram. Toque para selecionar e arraste para mover.",
+  },
+  {
+    icon: Dices,
+    title: "Dados na tela",
+    text: "Rolagens cinematográficas para a mesa inteira, do d4 ao d100, com fórmulas livres.",
+  },
+  {
+    icon: Swords,
+    title: "Combate no tabuleiro",
+    text: "O atacante avança, o alvo sente o golpe e o dano sobe na hora para todo mundo ver.",
+  },
+  {
+    icon: CloudFog,
+    title: "Névoa e escuridão",
+    text: "Esconda o mapa, revele conforme o grupo anda e deixe só a luz dos personagens acesa.",
+  },
+];
+
+const PINS = [
+  { x: "22%", y: "38%", c: "#8ab8ff", d: "0s" },
+  { x: "58%", y: "62%", c: "#a78bfa", d: "0.8s" },
+  { x: "74%", y: "30%", c: "#f0c27a", d: "1.6s" },
+];
 
 export default function HomePage() {
   const router = useRouter();
-  const [starting, setStarting] = useState(false);
+  const [going, setGoing] = useState<string | null>(null);
 
-  const handleStartJourney = async () => {
-    if (starting) {
-      return;
-    }
-
-    setStarting(true);
-
+  const go = async (path: string) => {
+    if (going) return;
+    setGoing(path);
     try {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-
-      if (session) {
-        router.push('/fichas');
-        return;
-      }
-
-      router.push('/login?next=%2Ffichas');
+      router.push(session ? path : `/login?next=${encodeURIComponent(path)}`);
     } catch (error) {
-      console.error('[home] erro ao verificar sessao', error);
-      router.push('/login?next=%2Ffichas');
+      console.error("[home] erro ao verificar sessão", error);
+      router.push(`/login?next=${encodeURIComponent(path)}`);
     } finally {
-      setStarting(false);
+      setGoing(null);
     }
   };
 
   return (
-    <main className={`aq-page flex flex-col justify-center py-12 ${inter.className}`}>
-      {/* Luzes Ancestrais de Fundo */}
-      <div className="aq-orb aq-orb-cyan" style={{ top: '5%', left: '15%' }} />
-      <div className="aq-orb aq-orb-indigo" style={{ bottom: '5%', right: '15%' }} />
+    <main className={`aq-page aq-home ${inter.className}`}>
+      <header className="aq-home-nav aq-rise" style={{ "--i": 0 } as React.CSSProperties}>
+        <div className="flex items-center gap-2.5">
+          <Sigil detail="simple" className="h-8 w-8" />
+          <span className={`${cinzel.className} text-sm font-black tracking-[0.22em] text-[var(--aq-title)]`}>AETHERQUEST</span>
+        </div>
+        <button type="button" onClick={() => void go("/mesa")} className="aq-button-secondary aq-button-compact">
+          Entrar
+        </button>
+      </header>
 
-      <div className="aq-shell flex flex-col pt-12 md:pt-20">
-        <div className="mb-8">
-          {/* Runa superior */}
-          <div className="w-16 h-1 bg-[var(--aq-accent)] mb-8 opacity-60 rounded-full shadow-[0_0_12px_var(--aq-accent-soft)]"></div>
-          
-          <h1 className={`${cinzel.className} text-6xl md:text-8xl font-black tracking-[0.1em] drop-shadow-2xl flex flex-wrap gap-x-4`}>
-            <span className="text-[var(--aq-title)]">AETHER</span>
-            <span className="text-[var(--aq-accent)] drop-shadow-[0_0_24px_var(--aq-accent-glow)]">QUEST</span>
-          </h1>
+      <section className="aq-home-hero">
+        <div className="aq-home-sigil" aria-hidden="true">
+          <Sigil />
         </div>
 
-        <p className="max-w-xl text-base md:text-lg leading-relaxed text-[var(--aq-text)] mb-12">
-          O Tabletop Virtual focado no essencial. Explore masmorras, role dados e guie seus jogadores em tempo real, moldado na pedra e na luz.
+        <div className="aq-rise" style={{ "--i": 1 } as React.CSSProperties}>
+          <span className="aq-kicker">Mesa virtual de RPG · PC e celular</span>
+        </div>
+
+        <h1 className={`${cinzel.className} aq-home-title aq-rise`} style={{ "--i": 2 } as React.CSSProperties}>
+          <span className="aq-title-glow">Aether</span>
+          <span className="aq-shimmer-text">Quest</span>
+        </h1>
+
+        <p className="aq-home-lead aq-rise" style={{ "--i": 3 } as React.CSSProperties}>
+          Terror, mistério e combate na mesma mesa. Mapa em perspectiva, dados na tela e a sessão inteira sincronizada em tempo real.
         </p>
 
-        <div className="flex flex-wrap gap-6 mb-24">
-          <button
-            onClick={handleStartJourney}
-            disabled={starting}
-            className="aq-button-primary disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            <Play size={14} className="fill-current" />
-            {starting ? 'Acordando relíquia...' : 'Iniciar Jornada'}
+        <div className="aq-home-ctas aq-rise" style={{ "--i": 4 } as React.CSSProperties}>
+          <button type="button" onClick={() => void go("/mesa")} disabled={Boolean(going)} className="aq-button-primary aq-home-cta">
+            <Play size={15} className="fill-current" />
+            {going === "/mesa" ? "Abrindo o portal..." : "Abrir a mesa"}
+          </button>
+          <button type="button" onClick={() => void go("/fichas")} disabled={Boolean(going)} className="aq-button-secondary aq-home-cta">
+            <BookOpen size={15} />
+            {going === "/fichas" ? "Abrindo..." : "Minhas fichas"}
           </button>
         </div>
 
-        <div className="w-full h-px bg-gradient-to-r from-[var(--aq-border)] to-transparent mb-16"></div>
-
-        {/* Tabuletas de Funcionalidades */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-          <div className="aq-panel p-8 flex flex-col transition-colors hover:border-[var(--aq-border-strong)] group">
-            <Map className="text-[var(--aq-accent)] mb-6 transition-transform group-hover:scale-110" size={28} strokeWidth={1.5} />
-            <h3 className={`${cinzel.className} text-xl text-[var(--aq-title)] font-bold tracking-[0.15em] mb-4`}>
-              MUNDO<br/>COMPARTILHADO
-            </h3>
-            <p className="text-sm text-[var(--aq-text-muted)] leading-relaxed">
-              Grid dinâmico e movimentação de tokens em tempo real. A verdade da mesa refletida instantaneamente para o grupo.
-            </p>
-          </div>
-
-          <div className="aq-panel p-8 flex flex-col transition-colors hover:border-[var(--aq-border-strong)] group">
-            <BookOpen className="text-[var(--aq-accent)] mb-6 transition-transform group-hover:scale-110" size={28} strokeWidth={1.5} />
-            <h3 className={`${cinzel.className} text-xl text-[var(--aq-title)] font-bold tracking-[0.15em] mb-4`}>
-              COMPÊNDIO<br/>ANCESTRAL
-            </h3>
-            <p className="text-sm text-[var(--aq-text-muted)] leading-relaxed">
-              Acesse fichas e grimórios sem perder a visão do tabuleiro. Interface desenhada para fluidez tática.
-            </p>
-          </div>
-
-          <div className="aq-panel p-8 flex flex-col transition-colors hover:border-[var(--aq-border-strong)] group">
-            <Settings2 className="text-[var(--aq-accent)] mb-6 transition-transform group-hover:scale-110" size={28} strokeWidth={1.5} />
-            <h3 className={`${cinzel.className} text-xl text-[var(--aq-title)] font-bold tracking-[0.15em] mb-4`}>
-              MESTRE NO<br/>CONTROLE
-            </h3>
-            <p className="text-sm text-[var(--aq-text-muted)] leading-relaxed">
-              Ferramentas de upload de mapas e rolagem de dados acessíveis com o toque dos dedos, de qualquer dispositivo.
-            </p>
+        <div className="aq-home-board aq-rise" style={{ "--i": 5 } as React.CSSProperties} aria-hidden="true">
+          <div className="aq-home-board-plane">
+            <div className="aq-home-board-grid" />
+            {PINS.map((pin) => (
+              <span
+                key={pin.x}
+                className="aq-home-pin"
+                style={{ left: pin.x, top: pin.y, "--pin": pin.c, animationDelay: pin.d } as React.CSSProperties}
+              />
+            ))}
           </div>
         </div>
-      </div>
+      </section>
+
+      <section className="aq-home-features">
+        {FEATURES.map((feature, index) => {
+          const Icon = feature.icon;
+          return (
+            <article key={feature.title} className="aq-surface aq-lift aq-rise aq-home-feature" style={{ "--i": 6 + index } as React.CSSProperties}>
+              <div className="aq-home-feature-icon">
+                <Icon size={20} strokeWidth={1.7} />
+              </div>
+              <h3 className={`${cinzel.className} text-base font-black tracking-[0.08em] text-[var(--aq-title)]`}>{feature.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--aq-text-muted)]">{feature.text}</p>
+            </article>
+          );
+        })}
+      </section>
+
+      <footer className="aq-home-footer">Feito para mestres e jogadores que gostam de um bom susto.</footer>
     </main>
   );
 }

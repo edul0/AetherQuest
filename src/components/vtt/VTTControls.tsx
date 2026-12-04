@@ -206,7 +206,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
           <div className="flex items-center gap-2">
             <button
               onClick={() => void rollQuickD20()}
-              className="rounded-xl border border-[var(--aq-border)] bg-[rgba(5,10,16,0.72)] p-3 text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:bg-[rgba(74,217,217,0.14)] hover:text-[var(--aq-accent)] active:scale-95"
+              className="rounded-xl border border-[var(--aq-border)] bg-[rgba(5,10,16,0.72)] p-3 text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:bg-[rgba(138,184,255,0.14)] hover:text-[var(--aq-accent)] active:scale-95"
               title="Rolar D20 (publica no chat)"
             >
               <Dice5 size={20} />
@@ -230,7 +230,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
                 }}
                 className={`rounded-2xl border px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] transition-all md:text-xs md:tracking-[0.18em] ${
                   active
-                    ? "border-[var(--aq-border-strong)] bg-[rgba(74,217,217,0.14)] text-[var(--aq-accent)]"
+                    ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.14)] text-[var(--aq-accent)]"
                     : "border-[var(--aq-border)] bg-[rgba(5,10,16,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
                 }`}
               >
@@ -312,7 +312,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
               }}
               className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] ${
                 mergedPreferences.showGrid
-                  ? "border-[var(--aq-border-strong)] bg-[rgba(74,217,217,0.12)] text-[var(--aq-accent)]"
+                  ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.12)] text-[var(--aq-accent)]"
                   : "border-[var(--aq-border)] text-[var(--aq-text-muted)]"
               }`}
             >
@@ -345,7 +345,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
               }}
               className={`rounded-2xl border px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] transition-all ${
                 mergedPreferences.snapToGrid
-                  ? "border-[var(--aq-border-strong)] bg-[rgba(74,217,217,0.12)] text-[var(--aq-accent)]"
+                  ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.12)] text-[var(--aq-accent)]"
                   : "border-[var(--aq-border)] bg-[rgba(5,10,16,0.72)] text-[var(--aq-text-muted)]"
               }`}
             >

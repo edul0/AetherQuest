@@ -8,14 +8,10 @@ type CardProps = {
 };
 
 export function Card({ className = "", children, glass = false, hover = false }: CardProps) {
-  const glassClass = glass
-    ? "border border-aq bg-aq-surface-glass/95 backdrop-blur-aq"
-    : "border border-aq bg-aq-panel";
-  const hoverClass = hover
-    ? "transition-all duration-300 ease-aq-smooth hover:-translate-y-[1px] hover:border-aq-strong hover:shadow-aq-float"
-    : "";
+  const glassClass = glass ? "aq-surface" : "aq-surface aq-surface-solid";
+  const hoverClass = hover ? "aq-lift" : "";
 
-  return <div className={`rounded-aq-lg shadow-aq-soft ${glassClass} ${hoverClass} ${className}`}>{children}</div>;
+  return <div className={`${glassClass} ${hoverClass} ${className}`}>{children}</div>;
 }
 
 export function CardHeader({ className = "", children }: { className?: string; children?: React.ReactNode }) {

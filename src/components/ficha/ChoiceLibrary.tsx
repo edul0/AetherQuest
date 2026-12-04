@@ -41,7 +41,7 @@ export default function ChoiceLibrary({
           const isSelected = selectedName === item.nome;
 
           return (
-            <div key={item.nome} className={`rounded-2xl border ${isSelected ? "border-[var(--aq-border-strong)] bg-[rgba(74,217,217,0.08)]" : "border-[var(--aq-border)] bg-[rgba(10,15,24,0.86)]"}`}>
+            <div key={item.nome} className={`rounded-2xl border ${isSelected ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.08)]" : "border-[var(--aq-border)] bg-[rgba(10,15,24,0.86)]"}`}>
               <div className="flex items-center gap-3 px-4 py-3">
                 <button
                   onClick={() => setOpenName(isOpen ? null : item.nome)}

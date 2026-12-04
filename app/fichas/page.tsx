@@ -1,4 +1,5 @@
 "use client";
+import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -147,27 +148,22 @@ export default function FichasHubPage() {
   if (loading) {
     return (
       <div className="aq-page flex items-center justify-center">
-        <div className="font-mono text-xs uppercase tracking-[0.35em] text-[var(--aq-accent)] animate-pulse">
-          Sincronizando arquivos...
-        </div>
+        <SigilLoader label="Abrindo o arquivo de agentes" />
       </div>
     );
   }
 
   return (
     <main className={`aq-page ${inter.className}`}>
-      <div className="aq-orb aq-orb-cyan" />
-      <div className="aq-orb aq-orb-indigo" />
-
-      <div className="aq-shell px-8 py-12 md:px-16">
-        <header className="mb-12 flex flex-col gap-4 border-b border-[var(--aq-border)] pb-8 md:flex-row md:items-end md:justify-between">
+      <div className="aq-shell px-1 py-10 md:px-10 md:py-14">
+        <header className="aq-rise mb-10 flex flex-col gap-4 border-b border-[var(--aq-border)] pb-8 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="aq-kicker">Omnis</div>
-            <h1 className={`${cinzel.className} mt-3 text-4xl font-black tracking-[0.08em] text-[var(--aq-title)] md:text-6xl`}>
-              Seus Personagens
+            <div className="aq-kicker">Arquivo de agentes</div>
+            <h1 className={`${cinzel.className} aq-title-glow mt-3 text-4xl font-black tracking-[0.06em] md:text-6xl`}>
+              Seus personagens
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--aq-text-muted)]">
-              Crie, organize e abra fichas prontas para a mesa tática. Tudo já alinhado com a paleta cyberpunk do AetherQuest.
+              Crie, organize e abra fichas prontas para a mesa. Cada personagem leva retrato, status e testes direto para a sessão.
             </p>
           </div>
 
@@ -182,10 +178,10 @@ export default function FichasHubPage() {
           </div>
         </header>
 
-        <section className="mb-10 aq-panel p-6">
+        <section className="aq-surface aq-rise mb-10 p-5 md:p-6" style={{ "--i": 1 } as React.CSSProperties}>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <div className="aq-kicker">Forge Preset</div>
+              <div className="aq-kicker">Sistema de regras</div>
               <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.08em] text-[var(--aq-title)]`}>
                 Escolha o sistema antes de criar
               </h2>
@@ -204,9 +200,9 @@ export default function FichasHubPage() {
               <button
                 key={presetId}
                 onClick={() => setSelectedPresetId(presetId)}
-                className={`rounded-3xl border p-5 text-left transition-all ${
+                className={`aq-preset-card rounded-3xl border p-5 text-left ${
                   selectedPresetId === presetId
-                    ? "border-[var(--aq-border-strong)] bg-[rgba(74,217,217,0.08)] shadow-[0_0_24px_rgba(74,217,217,0.12)]"
+                    ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.08)] shadow-[0_0_24px_rgba(138,184,255,0.12)]"
                     : "border-[var(--aq-border)] bg-[rgba(5,10,16,0.58)] hover:border-[var(--aq-border-strong)]"
                 }`}
               >
@@ -217,9 +213,9 @@ export default function FichasHubPage() {
                   {selectedPresetId === presetId ? <span className="aq-pill">Ativo</span> : null}
                 </div>
                 <div className="mt-4 space-y-2 text-xs uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">
-                  <div>{`${preset.progressLabel ?? "Nivel"} ${preset.progressMin ?? 1}-${preset.progressMax ?? 20}`}</div>
+                  <div>{`${preset.progressLabel ?? "Nível"} ${preset.progressMin ?? 1}-${preset.progressMax ?? 20}`}</div>
                   <div>{`${preset.classes?.length ?? 0} classes`}</div>
-                  <div>{`${preset.racas?.length ?? 0} racas`}</div>
+                  <div>{`${preset.racas?.length ?? 0} raças`}</div>
                   <div>{`${preset.origens?.length ?? 0} origens`}</div>
                 </div>
               </button>
@@ -231,7 +227,7 @@ export default function FichasHubPage() {
           <div className="aq-empty-state">Nenhum personagem encontrado.</div>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {fichas.map((ficha) => {
+            {fichas.map((ficha, index) => {
               const avatar = ficha.dados?.avatar_url || ficha.dados?.token_images?.portrait || "";
               const vida = ficha.dados?.status?.vida ?? { atual: 0, max: 0 };
               const sanidade = ficha.dados?.status?.sanidade ?? { atual: 0, max: 0 };
@@ -254,13 +250,14 @@ export default function FichasHubPage() {
                       router.push(`/fichas/${ficha.id}`);
                     }
                   }}
-                  className="aq-panel group cursor-pointer p-5 text-left transition-all hover:border-[var(--aq-border-strong)] hover:shadow-[0_0_28px_rgba(74,217,217,0.12)]"
+                  className="aq-surface aq-lift aq-rise group cursor-pointer p-5 text-left"
+                  style={{ "--i": 2 + index } as React.CSSProperties}
                 >
                   <div className="flex items-start gap-4">
                     {avatar ? (
                       <img src={avatar} alt={ficha.nome_personagem || "Retrato"} className="h-16 w-16 shrink-0 rounded-2xl border border-[var(--aq-border)] object-cover shadow-[0_8px_22px_rgba(0,0,0,0.4)]" />
                     ) : (
-                      <div className={`${cinzel.className} flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--aq-border)] bg-[rgba(74,217,217,0.1)] text-xl font-black text-[var(--aq-accent)]`}>
+                      <div className={`${cinzel.className} flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--aq-border)] bg-[rgba(138,184,255,0.1)] text-xl font-black text-[var(--aq-accent)]`}>
                         {initials}
                       </div>
                     )}

@@ -1,4 +1,5 @@
 "use client";
+import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -13,7 +14,6 @@ import {
   Shield,
   Trash2,
   X,
-  Zap,
 } from "lucide-react";
 import { PRESETS } from "@/src/lib/constants";
 import { supabase } from "@/src/lib/supabase";
@@ -961,10 +961,7 @@ export default function FichaPersonagemPage() {
   if (loading) {
     return (
       <div className="aq-page flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4 text-[var(--aq-accent)]">
-          <Zap className="animate-pulse" />
-          <span className="font-mono text-xs uppercase tracking-[0.35em]">Estabelecendo conexão...</span>
-        </div>
+        <SigilLoader label="Invocando a ficha" />
       </div>
     );
   }
@@ -1186,7 +1183,7 @@ export default function FichaPersonagemPage() {
                 return (
                   <div
                     key={attribute.id}
-                    className="flex min-h-[120px] flex-col items-center justify-center rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(5,10,16,0.92)] p-4 text-center shadow-[0_0_24px_rgba(74,217,217,0.08)]"
+                    className="flex min-h-[120px] flex-col items-center justify-center rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(5,10,16,0.92)] p-4 text-center shadow-[0_0_24px_rgba(138,184,255,0.08)]"
                   >
                     <input
                       type="number"
@@ -1235,14 +1232,14 @@ export default function FichaPersonagemPage() {
               label={resourceLabels.sanidade}
               value={ficha.dados.status.sanidade.atual}
               max={ficha.dados.status.sanidade.max}
-              fill="linear-gradient(90deg, rgba(59,130,246,0.92), rgba(74,217,217,0.92))"
+              fill="linear-gradient(90deg, rgba(59,130,246,0.92), rgba(138,184,255,0.92))"
               onChange={(next) => setFichaValue("status.sanidade", { ...ficha.dados.status.sanidade, ...next })}
             />
             <StatBar
               label={resourceLabels.pe}
               value={ficha.dados.status.pe.atual}
               max={ficha.dados.status.pe.max}
-              fill="linear-gradient(90deg, rgba(74,217,217,0.92), rgba(30,107,107,0.95))"
+              fill="linear-gradient(90deg, rgba(138,184,255,0.92), rgba(30,107,107,0.95))"
               onChange={(next) => setFichaValue("status.pe", { ...ficha.dados.status.pe, ...next })}
             />
 
@@ -1363,7 +1360,7 @@ export default function FichaPersonagemPage() {
                           type="button"
                           onClick={() => void rolarTeste(pericia.nome, total)}
                           title={`Rolar 1d20${total >= 0 ? `+${total}` : total} de ${pericia.nome}`}
-                          className={`col-span-5 flex items-center gap-3 rounded-xl px-1 py-1 text-left text-sm font-bold transition-colors hover:bg-[rgba(74,217,217,0.08)] ${trained ? "text-[var(--aq-accent)]" : "text-[var(--aq-title)]"}`}
+                          className={`col-span-5 flex items-center gap-3 rounded-xl px-1 py-1 text-left text-sm font-bold transition-colors hover:bg-[rgba(138,184,255,0.08)] ${trained ? "text-[var(--aq-accent)]" : "text-[var(--aq-title)]"}`}
                         >
                           <Dices size={14} className={trained ? "text-[var(--aq-accent)]" : "text-[var(--aq-text-subtle)]"} />
                           <div>

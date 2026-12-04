@@ -6,7 +6,7 @@ type LayoutProps = {
 };
 
 export function PageLayout({ children, className = "" }: LayoutProps) {
-  return <div className={`min-h-screen bg-gradient-to-b from-aq-bg via-aq-bg-sky to-aq-bg-deep ${className}`}>{children}</div>;
+  return <div className={`min-h-screen ${className}`}>{children}</div>;
 }
 
 export function PageShell({ children, className = "" }: LayoutProps) {

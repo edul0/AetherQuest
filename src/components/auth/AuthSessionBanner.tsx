@@ -82,7 +82,7 @@ export default function AuthSessionBanner() {
 
   return (
     <div className="fixed bottom-3 right-3 z-[100] md:bottom-4 md:right-4">
-      <div className="flex items-center gap-2 rounded-full border border-[rgba(74,217,217,0.22)] bg-[rgba(5,10,16,0.78)] px-2.5 py-2 text-[10px] text-[var(--aq-text)] shadow-[0_0_14px_rgba(74,217,217,0.08)] backdrop-blur-md md:px-3">
+      <div className="flex items-center gap-2 rounded-full border border-[rgba(138,184,255,0.22)] bg-[rgba(5,10,16,0.78)] px-2.5 py-2 text-[10px] text-[var(--aq-text)] shadow-[0_0_14px_rgba(138,184,255,0.08)] backdrop-blur-md md:px-3">
         <span className="flex items-center gap-2 text-[var(--aq-accent)]">
           <ShieldCheck size={13} />
           <span className="max-w-[110px] truncate font-semibold md:max-w-[140px]">{compactEmail}</span>

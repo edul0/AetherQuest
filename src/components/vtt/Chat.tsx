@@ -332,7 +332,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
                   key={`${message.id ?? "msg"}-${index}`}
                   className={`rounded-[0.75rem] border px-3 py-2 text-sm text-[var(--aq-title)] ${
                     isRoll
-                      ? "border-[rgba(74,217,217,0.35)] bg-[rgba(74,217,217,0.08)]"
+                      ? "border-[rgba(138,184,255,0.35)] bg-[rgba(138,184,255,0.08)]"
                       : "border-[var(--aq-border)] bg-[rgba(10,15,24,0.88)]"
                   }`}
                 >

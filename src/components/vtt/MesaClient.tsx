@@ -1,5 +1,6 @@
 "use client";
 
+import { SigilLoader } from "@/src/components/ui/Sigil";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -277,6 +278,14 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const handouts = useHandoutsSync(salaAtiva?.id, cenaAtiva?.id);
   const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
   useWakeLock(activeMesa);
+  useEffect(() => {
+    // durante a mesa o fundo animado global sai de cena (GPU so pro tabuleiro)
+    if (!activeMesa) return;
+    document.body.dataset.aqStage = "table";
+    return () => {
+      delete document.body.dataset.aqStage;
+    };
+  }, [activeMesa]);
   useAmbientAudio(scenePreferences.ambiance, soundOn && activeMesa);
 
   useEffect(() => {
@@ -899,7 +908,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     if (!ficha) return;
     const nome = tokenLabel.trim() || ficha.nome_personagem || "Entidade";
     const { error } = await runFresh(() =>
-      supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: ficha.id, nome, x: 100 + tokens.length * 70, y: 100 + tokens.length * 70, cor: "#4ad9d9" }]),
+      supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: ficha.id, nome, x: 100 + tokens.length * 70, y: 100 + tokens.length * 70, cor: "#8ab8ff" }]),
     );
     if (error) {
       alert(`Falha ao criar token: ${error.message}`);
@@ -1063,15 +1072,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
   if (loading) {
     return (
-      <PageLayout>
-        <PageShell>
-          <div className="flex items-center justify-center min-h-screen">
-            <div className="animate-pulse font-mono text-xs uppercase tracking-[0.35em] text-aq-accent">
-              Inicializando mesa...
-            </div>
-          </div>
-        </PageShell>
-      </PageLayout>
+      <div className="flex min-h-screen items-center justify-center">
+        <SigilLoader label="Abrindo o portal da mesa" />
+      </div>
     );
   }
 
@@ -1143,10 +1146,10 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
       {!activeMesa ? (
         <section className="aq-session-lobby">
-          <div className="aq-session-hero">
+          <div className="aq-session-hero aq-rise" style={{ "--i": 0 } as React.CSSProperties}>
             <div className="min-w-0">
               <div className="aq-kicker">Diretório de Mesas</div>
-              <h1 className={`${cinzel.className} mt-3 text-4xl font-black tracking-[0.06em] text-[var(--aq-title)] md:text-6xl`}>
+              <h1 className={`${cinzel.className} aq-title-glow mt-3 text-4xl font-black tracking-[0.06em] md:text-6xl`}>
                 Escolha sua mesa
               </h1>
               <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--aq-text-muted)] md:text-base">
@@ -1167,7 +1170,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
           {role === "mestre" || !role ? (
             <div className="aq-session-grid">
-              <div className="aq-session-create">
+              <div className="aq-session-create aq-rise" style={{ "--i": 1 } as React.CSSProperties}>
                 <div className="aq-kicker">Nova sessão</div>
                 <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Preparar campanha</h2>
                 <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">
@@ -1186,7 +1189,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 </div>
               </div>
 
-              <div className="aq-session-board">
+              <div className="aq-session-board aq-rise" style={{ "--i": 2 } as React.CSSProperties}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="aq-kicker">Em curso</div>
@@ -1196,8 +1199,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 </div>
                 <div className="mt-4 grid gap-3">
                   {mesasDisponiveis.length ? (
-                    mesasDisponiveis.map((sala) => (
-                      <article key={sala.id} className="aq-room-card">
+                    mesasDisponiveis.map((sala, index) => (
+                      <article key={sala.id} className="aq-room-card aq-rise" style={{ "--i": 3 + index } as React.CSSProperties}>
                         {editingRoomId === sala.id ? (
                           <div className="min-w-0 flex-1">
                             <Input
@@ -1247,7 +1250,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
           {role === "jogador" ? (
             <div className="aq-session-grid aq-session-grid-player">
-              <div className="aq-session-create">
+              <div className="aq-session-create aq-rise" style={{ "--i": 1 } as React.CSSProperties}>
                 <div className="aq-kicker">Entrada do aventureiro</div>
                 <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Entrar por código</h2>
                 <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">Use o ID que o mestre compartilhou. Mesas finalizadas não aceitam entrada nova.</p>
@@ -1266,13 +1269,13 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 {joinError ? <Alert variant="error" description={joinError} className="mt-4" /> : null}
               </div>
 
-              <div className="aq-session-board">
+              <div className="aq-session-board aq-rise" style={{ "--i": 2 } as React.CSSProperties}>
                 <div className="aq-kicker">Recentes</div>
                 <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Retomar aventura</h3>
                 <div className="mt-4 grid gap-3">
                   {recentSessions.length ? (
-                    recentSessions.map((session) => (
-                      <button key={session.id} type="button" className="aq-room-card text-left" onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } else { setJoinError("Essa sessão recente não esta mais em curso."); } }}>
+                    recentSessions.map((session, index) => (
+                      <button key={session.id} type="button" className="aq-room-card aq-rise text-left" style={{ "--i": 3 + index } as React.CSSProperties} onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } else { setJoinError("Essa sessão recente não esta mais em curso."); } }}>
                         <span className="min-w-0">
                           <span className="block truncate text-base font-black text-[var(--aq-title)]">{session.nome_sala}</span>
                           <span className="mt-1 block font-mono text-xs font-black tracking-[0.24em] text-[var(--aq-accent)]">ID {session.codigo}</span>
@@ -1288,7 +1291,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             </div>
           ) : null}
 
-          <div className="aq-session-board mt-6">
+          <div className="aq-session-board aq-rise mt-6" style={{ "--i": 3 } as React.CSSProperties}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="aq-kicker">Histórico</div>
@@ -1697,7 +1700,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   className="aq-roster-card"
                 >
                   <div className="flex items-center gap-2">
-                    {ficha?.avatar_url ? <img src={ficha.avatar_url} alt={ficha.nome_personagem} className="h-10 w-10 rounded-[0.8rem] object-cover" /> : <div className="flex h-10 w-10 items-center justify-center rounded-[0.8rem] text-xs font-black text-white" style={{ background: token.cor || "#4ad9d9" }}>{initials}</div>}
+                    {ficha?.avatar_url ? <img src={ficha.avatar_url} alt={ficha.nome_personagem} className="h-10 w-10 rounded-[0.8rem] object-cover" /> : <div className="flex h-10 w-10 items-center justify-center rounded-[0.8rem] text-xs font-black text-white" style={{ background: token.cor || "#8ab8ff" }}>{initials}</div>}
                     <div className="min-w-0">
                       <div className="truncate text-[11px] font-black uppercase tracking-[0.08em] text-[var(--aq-title)]">{isMaster ? ficha?.nome_personagem ?? token.nome : "Sua vida"}</div>
                       <div className="truncate text-[8px] uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">{isMaster ? token.nome : ficha?.nome_personagem ?? token.nome}</div>
