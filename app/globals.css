@@ -3480,3 +3480,65 @@ body[data-aq-focus="1"] .aq-hud-fade {
   border-radius: 28px;
   background: radial-gradient(ellipse at center, rgba(10, 6, 14, 0.82), rgba(10, 6, 14, 0.5) 60%, transparent 78%);
 }
+
+/* dados: mais contraste — resina violeta clara, aresta dourada, brilho e núcleo */
+.aq-dice3d-veil {
+  background: radial-gradient(ellipse at 50% 42%, rgba(6, 3, 9, 0.55), rgba(3, 2, 5, 0.86)) !important;
+}
+
+.aq-die-stage {
+  filter: drop-shadow(0 0 10px rgba(224, 177, 90, 0.35)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+}
+
+.aq-die-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 40% 35%, #8d5cd0, #3a1f5c 70%);
+}
+
+.aq-die-face {
+  background: linear-gradient(135deg, #f3d9a0, #a3712c) !important;
+}
+
+
+.aq-die-fill {
+  transform: scale(0.88) !important;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, calc(var(--lit) * 0.28)), transparent 58%),
+    rgb(calc(128 * var(--lit)), calc(74 * var(--lit)), calc(196 * var(--lit))) !important;
+}
+
+.aq-die-root[data-kind="unit"] .aq-die-fill {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, calc(var(--lit) * 0.28)), transparent 58%),
+    rgb(calc(170 * var(--lit)), calc(118 * var(--lit)), calc(48 * var(--lit))) !important;
+}
+
+.aq-die-root[data-kind="unit"] .aq-die-core {
+  background: radial-gradient(circle at 40% 35%, #c89548, #6b4718 70%);
+}
+
+.aq-die-fill span {
+  color: #fff4d6 !important;
+  -webkit-text-stroke: 0.6px rgba(40, 20, 6, 0.6);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 10px rgba(255, 214, 140, 0.55) !important;
+}
+
+.aq-die-root[data-tone="crit"][data-chosen="true"] .aq-die-fill {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, calc(var(--lit) * 0.35)), transparent 58%),
+    rgb(calc(200 * var(--lit)), calc(150 * var(--lit)), calc(60 * var(--lit))) !important;
+}
+
+.aq-die-root[data-tone="fumble"][data-chosen="true"] .aq-die-fill {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, calc(var(--lit) * 0.22)), transparent 58%),
+    rgb(calc(170 * var(--lit)), calc(30 * var(--lit)), calc(48 * var(--lit))) !important;
+}
+
+.aq-die-root[data-dimmed="true"] {
+  filter: brightness(0.72) saturate(0.75) !important;
+}
