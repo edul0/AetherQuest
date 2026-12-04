@@ -41,7 +41,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0a1326",
+  themeColor: "#0d0a10",
 }
 
 export default function RootLayout({
@@ -51,7 +51,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR">
-      <body className={`${cinzel.variable} ${lora.variable} text-[#c6d4ec]`}>
+      <body className={`${cinzel.variable} ${lora.variable} text-[#e9dec9]`}>
         <ArcaneBackdrop />
         <AuthSessionBanner />
         {children}

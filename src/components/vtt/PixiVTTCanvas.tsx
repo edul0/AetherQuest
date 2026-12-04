@@ -39,19 +39,24 @@ const PERSPECTIVE_PX = 1200; // distancia da camera (perspective CSS)
 const FOG_REVEAL_KEY = "aq:fog-auto-reveal";
 const FOG_REVEAL_RADIUS = 2.5;
 const PERSP_KEY = "aq:tabletop-3d";
+// O mapa vive em coordenadas fixas de mundo, iguais para todos os aparelhos.
+// (antes ele se encaixava na tela de cada um e os tokens desalinhavam entre PC e celular)
+const MAP_REF = { width: 1600, height: 900 };
+const LIFT_PX = 26; // altura que a miniatura sobe quando e pega
+const canVibrate = () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const METERS_PER_CELL = 1.5; // each grid cell = 1.5m by default
 const CONDITION_HEX: Record<string, number> = {
   dead: 0xef4444, morto: 0xef4444,
-  unconscious: 0x6b7280, inconsciente: 0x6b7280,
+  unconscious: 0x8e7c5d, inconsciente: 0x8e7c5d,
   poisoned: 0x22c55e, envenenado: 0x22c55e,
   burning: 0xf97316, queimando: 0xf97316,
   stunned: 0xf59e0b, atordoado: 0xf59e0b,
   prone: 0xa78bfa, caido: 0xa78bfa,
-  blinded: 0x374151, cego: 0x374151,
-  concentration: 0x8ab8ff,
+  blinded: 0x423845, cego: 0x423845,
+  concentration: 0xe0b15a,
 };
 
 function resolveTokenSize(token: Token, viewportWidth: number) {
@@ -111,6 +116,22 @@ type CombatFloater = {
   tone: "damage" | "miss" | "heal";
 };
 
+// estado vivo de cada miniatura (so no cliente; nao sincroniza)
+type TokenAnim = {
+  x: number;
+  y: number;
+  vx: number; // velocidade suavizada (mundo/frame)
+  vy: number;
+  lift: number; // 0 = no chao, 1 = erguido na mao
+  squash: number; // impacto ao pousar (decai)
+  facing: number; // -1..1, gira suave ao mudar de direcao
+  facingTarget: number;
+  walk: number; // fase do passo
+  depthKey: string; // ultimo brilho aplicado (evita repintar todo frame)
+};
+
+type DustPuff = { x: number; y: number; start: number; strength: number };
+
 type MapPing = {
   id: string;
   x: number;
@@ -158,7 +179,15 @@ export default function PixiVTTCanvas({
   const panSampleRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const mapDivRef = useRef<HTMLDivElement | null>(null);
   const mapFrameRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
-  const tokenAnimRef = useRef(new Map<string, { x: number; y: number }>());
+  const tokenAnimRef = useRef(new Map<string, TokenAnim>());
+  const poseDivRefs = useRef(new Map<string, HTMLDivElement>());
+  const mapLayerRef = useRef<any>(null);
+  const mapTextureCacheRef = useRef(new Map<string, any>());
+  const [pixiReady, setPixiReady] = useState(false);
+  const [mapFallback, setMapFallback] = useState(false); // mapa sem CORS: cai pro <img> DOM
+  const hoverTokenRef = useRef<string | null>(null);
+  const dustRef = useRef<DustPuff[]>([]);
+  const framedCenaRef = useRef<string | null>(null);
   const dragTokenPosRef = useRef<{ id: string; x: number; y: number } | null>(null);
   const gridParamsRef = useRef({ show: true, size: 50, opacity: 0.12 });
   const gridOriginRef = useRef<string>("");
@@ -213,17 +242,17 @@ export default function PixiVTTCanvas({
 
   const mapFrame = useMemo(() => {
     if (!mapaUrl || !mapSize) return null;
-    const fitScale = Math.max(size.width / mapSize.width, size.height / mapSize.height);
+    const fitScale = Math.max(MAP_REF.width / mapSize.width, MAP_REF.height / mapSize.height);
     const scale = fitScale * scenePreferences.mapScale;
     const width = mapSize.width * scale;
     const height = mapSize.height * scale;
     return {
-      x: (size.width - width) / 2 + scenePreferences.mapOffsetX,
-      y: (size.height - height) / 2 + scenePreferences.mapOffsetY,
+      x: (MAP_REF.width - width) / 2 + scenePreferences.mapOffsetX,
+      y: (MAP_REF.height - height) / 2 + scenePreferences.mapOffsetY,
       width,
       height,
     };
-  }, [mapSize, mapaUrl, scenePreferences.mapOffsetX, scenePreferences.mapOffsetY, scenePreferences.mapScale, size.height, size.width]);
+  }, [mapSize, mapaUrl, scenePreferences.mapOffsetX, scenePreferences.mapOffsetY, scenePreferences.mapScale]);
 
   useEffect(() => {
     mapFrameRef.current = mapFrame;
@@ -273,10 +302,9 @@ export default function PixiVTTCanvas({
             height,
             transformOrigin: "0 0",
             willChange: "transform",
-            zIndex: 4 + (token.z_index ?? 0),
           } satisfies React.CSSProperties,
           imgStyle: {
-            border: mode === "standee" ? "none" : "1px solid rgba(165, 243, 252, 0.35)",
+            border: mode === "standee" ? "none" : "2px solid rgba(224,177,90,0.55)",
             borderRadius: mode === "portrait" ? "9999px" : mode === "top" ? "30%" : "0px",
             objectFit: mode === "portrait" ? "cover" : "contain",
             objectPosition: mode === "standee" ? "center bottom" : "center center",
@@ -545,6 +573,7 @@ export default function PixiVTTCanvas({
       (boardPlaneRef.current ?? hostRef.current).appendChild(app.canvas);
 
       const world = new PIXI.Container();
+      const mapLayer = new PIXI.Container(); // chao: mapa com bordas dissolvendo no breu
       const grid = new PIXI.Graphics();
       const tokenLayer = new PIXI.Container();
       const fogLayer = new PIXI.Graphics();
@@ -552,10 +581,12 @@ export default function PixiVTTCanvas({
       const fxLayer = new PIXI.Graphics(); // impactos de combate (mundo)
       const atmosphere = new PIXI.Container(); // tela cheia, acima do mundo
       tokenLayer.sortableChildren = true;
-      world.addChild(grid, tokenLayer, fogLayer, measureLayer, fxLayer);
+      world.addChild(mapLayer, grid, tokenLayer, fogLayer, measureLayer, fxLayer);
+      mapLayerRef.current = mapLayer;
       app.stage.addChild(world);
       app.stage.addChild(atmosphere);
       appRef.current = app;
+      setPixiReady(true);
       worldRef.current = world;
       gridRef.current = grid;
       tokenLayerRef.current = tokenLayer;
@@ -611,7 +642,7 @@ export default function PixiVTTCanvas({
             const endY = cam.y + sizeRef.current.height / z + gs * 2;
             for (let x = startX; x <= endX; x += gs) { grid.moveTo(x, startY); grid.lineTo(x, endY); }
             for (let y = startY; y <= endY; y += gs) { grid.moveTo(startX, y); grid.lineTo(endX, y); }
-            grid.stroke({ width: 1 / z, color: 0xc2cede, alpha: gp.opacity });
+            grid.stroke({ width: 1 / z, color: 0xe4d5bc, alpha: gp.opacity });
           }
         } else if (gridOriginRef.current !== "off") {
           grid.clear();
@@ -645,17 +676,55 @@ export default function PixiVTTCanvas({
           if (lungeP >= 1) lungeRef.current = null;
         }
 
-        // ── tokens: anima posicao (glide remoto) + idle ───────────────────
+        // ── miniaturas vivas: glide, passo, pegar/soltar, giro e profundidade ──
         const t = performance.now() / 1000;
         const anim = tokenAnimRef.current;
         const dragPos = dragTokenPosRef.current;
+        const hoverId = hoverTokenRef.current;
+        const Hscreen = sizeRef.current.height || 1;
         for (const token of latestTokensRef.current) {
-          const tx = dragPos && dragPos.id === token.id ? dragPos.x : token.x;
-          const ty = dragPos && dragPos.id === token.id ? dragPos.y : token.y;
+          const held = Boolean(dragPos && dragPos.id === token.id);
+          const tx = held ? dragPos!.x : token.x;
+          const ty = held ? dragPos!.y : token.y;
           let a = anim.get(token.id);
-          if (!a) { a = { x: tx, y: ty }; anim.set(token.id, a); }
-          if (dragPos && dragPos.id === token.id) { a.x = tx; a.y = ty; }
-          else { a.x += (tx - a.x) * Math.min(1, 0.28 * dt); a.y += (ty - a.y) * Math.min(1, 0.28 * dt); }
+          if (!a) {
+            a = { x: tx, y: ty, vx: 0, vy: 0, lift: 0, squash: 0, facing: 1, facingTarget: 1, walk: 0, depthKey: "" };
+            anim.set(token.id, a);
+          }
+          const px = a.x;
+          const py = a.y;
+          // segue o dedo com mola curta (responsivo, mas com peso); remoto desliza
+          const follow = held ? 0.55 : 0.2;
+          a.x += (tx - a.x) * Math.min(1, follow * dt);
+          a.y += (ty - a.y) * Math.min(1, follow * dt);
+          if (Math.abs(tx - a.x) < 0.05) a.x = tx;
+          if (Math.abs(ty - a.y) < 0.05) a.y = ty;
+          const fvx = (a.x - px) / dt;
+          const fvy = (a.y - py) / dt;
+          a.vx += (fvx - a.vx) * Math.min(1, 0.35 * dt);
+          a.vy += (fvy - a.vy) * Math.min(1, 0.35 * dt);
+          const speed = Math.hypot(a.vx, a.vy);
+
+          // pegar / soltar: sobe com mola; ao tocar o chao amassa e levanta poeira
+          const liftTarget = held ? 1 : hoverId === token.id ? 0.28 : 0;
+          const wasLifted = a.lift;
+          a.lift += (liftTarget - a.lift) * Math.min(1, (liftTarget > a.lift ? 0.32 : 0.24) * dt);
+          if (wasLifted > 0.45 && a.lift <= 0.45 && liftTarget === 0) {
+            a.squash = 1;
+            dustRef.current.push({ x: a.x, y: a.y, start: performance.now(), strength: 1 });
+            if (canVibrate()) navigator.vibrate(14);
+          }
+          a.squash = Math.max(0, a.squash - 0.06 * dt);
+
+          // passo: pulinhos enquanto anda (mini sendo levada pela mesa)
+          if (speed > 0.25 && !held) a.walk += speed * 0.07 * dt;
+          else a.walk += (Math.round(a.walk / Math.PI) * Math.PI - a.walk) * Math.min(1, 0.2 * dt);
+          const stepAmp = held ? 0 : Math.min(1, speed / 3);
+          const hop = Math.abs(Math.sin(a.walk)) * 9 * stepAmp;
+
+          // vira o corpo ao mudar de direcao horizontal (como girar a miniatura)
+          if (Math.abs(a.vx) > 0.6) a.facingTarget = a.vx < 0 ? -1 : 1;
+          a.facing += (a.facingTarget - a.facing) * Math.min(1, 0.18 * dt);
 
           // posicao renderizada = anim + (avanço de combate, se for o atacante)
           let rx = a.x;
@@ -672,6 +741,7 @@ export default function PixiVTTCanvas({
                 const k = Math.sin(Math.PI * lungeP);
                 rx = a.x + (dx / dist) * reach * k;
                 ry = a.y + (dy / dist) * reach * k;
+                if (Math.abs(dx) > 4) a.facingTarget = dx < 0 ? -1 : 1;
               }
             }
             if (token.id === lunge.targetId && lunge.hit && lungeP > 0.45 && lungeP < 0.92) {
@@ -684,7 +754,22 @@ export default function PixiVTTCanvas({
             wrapper.x = rx;
             wrapper.y = ry;
             const breathe = wrapper.__idle ? (Math.sin(t * 1.4 + (wrapper.__phase ?? 0)) * 0.5 + 0.5) * 0.04 : 0;
-            wrapper.scale.set(1 + breathe + scaleBoost);
+            if (wrapper.__body) {
+              // token sem imagem: o corpo sobe e a base fica no chao
+              wrapper.__body.y = -(a.lift * LIFT_PX * 0.6 + hop * 0.6);
+              wrapper.__body.scale.set(1 + breathe + scaleBoost + a.squash * 0.1, 1 + breathe + scaleBoost - a.squash * 0.1);
+            } else {
+              wrapper.scale.set(1 + scaleBoost);
+            }
+            if (wrapper.__shadow) {
+              // sombra de contato: encolhe e clareia quando a mini sobe
+              const up = Math.min(1, a.lift + hop / 18);
+              wrapper.__shadow.scale.set(1 - up * 0.28);
+              wrapper.__shadow.alpha = 1 - up * 0.55;
+            }
+            if (wrapper.__ring && wrapper.__selected) {
+              wrapper.__ring.alpha = 0.75 + Math.sin(t * 3.2) * 0.25;
+            }
           }
           const div = overlayDivRefs.current.get(token.id);
           const meta = overlayMetaRef.current.get(token.id);
@@ -693,7 +778,26 @@ export default function PixiVTTCanvas({
             const s = z * pr.k * (1 + scaleBoost);
             const left = pr.x - (meta.width * s) / 2;
             const top = pr.y - meta.height * s * meta.yAnchor;
-            div.style.transform = `translate3d(${left}px,${top}px,0) scale(${s})`;
+            div.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0) scale(${s.toFixed(4)})`;
+            // ordem de profundidade: quem esta mais perto da camera fica na frente
+            const zi = String(1000 + Math.round(ry) + (held ? 5000 : 0));
+            if (div.style.zIndex !== zi) div.style.zIndex = zi;
+            const pose = poseDivRefs.current.get(token.id);
+            if (pose) {
+              const lean = clamp(a.vx * (held ? 2.2 : 1.2), -13, 13);
+              const sq = a.squash > 0 ? Math.sin(a.squash * Math.PI) * 0.16 : 0;
+              const sx = a.facing * (1 + a.lift * 0.05 + sq);
+              const sy = 1 + a.lift * 0.05 - sq * 0.9;
+              const lift = (a.lift * LIFT_PX + hop) / Math.max(0.2, s);
+              pose.style.transform = `translate3d(0,${(-lift).toFixed(1)}px,0) rotate(${lean.toFixed(2)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
+              // profundidade atmosferica: o fundo da mesa fica mais escuro
+              const depth = clamp(pr.y / Hscreen, 0, 1);
+              const bright = (0.72 + depth * 0.3 + a.lift * 0.08).toFixed(2);
+              if (bright !== a.depthKey) {
+                a.depthKey = bright;
+                pose.style.filter = `brightness(${bright}) saturate(${(0.82 + depth * 0.22).toFixed(2)})`;
+              }
+            }
           }
         }
 
@@ -701,6 +805,18 @@ export default function PixiVTTCanvas({
         const fxg = fxLayerRef.current;
         if (fxg) {
           fxg.clear();
+          // poeira ao pousar a miniatura (anel + graos no chao)
+          const nowMs = performance.now();
+          dustRef.current = dustRef.current.filter((puff) => nowMs - puff.start < 620);
+          for (const puff of dustRef.current) {
+            const p = (nowMs - puff.start) / 620;
+            const ease = 1 - Math.pow(1 - p, 3);
+            fxg.ellipse(puff.x, puff.y, 14 + ease * 54, 6 + ease * 22).stroke({ width: 3 * (1 - p), color: 0xd8cbb4, alpha: 0.55 * (1 - p) });
+            for (let i = 0; i < 7; i += 1) {
+              const ang = (i / 7) * Math.PI * 2 + puff.x;
+              fxg.circle(puff.x + Math.cos(ang) * (10 + ease * 46), puff.y + Math.sin(ang) * (4 + ease * 18) - Math.sin(p * Math.PI) * 10, 2.4 * (1 - p)).fill({ color: 0xcfc2aa, alpha: 0.6 * (1 - p) });
+            }
+          }
           if (lunge && lunge.hit && lungeP > 0.4 && lungeP < 1) {
             const tgt = anim.get(lunge.targetId);
             if (tgt) {
@@ -917,6 +1033,131 @@ export default function PixiVTTCanvas({
     [persistFog],
   );
 
+  // ── mapa no Pixi: gradacao e bordas esfumadas "assadas" uma vez na textura ──
+  useEffect(() => {
+    const PIXI = pixiRef.current;
+    const layer = mapLayerRef.current;
+    if (!PIXI || !layer) return;
+    layer.removeChildren();
+    if (!mapaUrl || !mapFrame) return;
+    let cancelled = false;
+
+    const place = (texture: any) => {
+      if (cancelled) return;
+      layer.removeChildren();
+      const sprite = new PIXI.Sprite(texture);
+      sprite.x = mapFrame.x;
+      sprite.y = mapFrame.y;
+      sprite.width = mapFrame.width;
+      sprite.height = mapFrame.height;
+      layer.addChild(sprite);
+    };
+
+    const cached = mapTextureCacheRef.current.get(mapaUrl);
+    if (cached) {
+      setMapFallback(false);
+      place(cached);
+      return () => { cancelled = true; };
+    }
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const maxSide = 4096;
+        const ratio = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * ratio));
+        const h = Math.max(1, Math.round(img.naturalHeight * ratio));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("sem 2d");
+        // gradacao estilo Ordem: menos saturado, mais contraste, puxado pro ambar
+        ctx.filter = "saturate(0.84) contrast(1.1) brightness(0.9) sepia(0.1)";
+        ctx.drawImage(img, 0, 0, w, h);
+        ctx.filter = "none";
+        ctx.getImageData(0, 0, 1, 1); // dispara SecurityError se a imagem nao tiver CORS
+        // bordas se dissolvem no breu (sem moldura: o mapa vira o mundo)
+        const f = Math.round(Math.min(w, h) * 0.08);
+        ctx.globalCompositeOperation = "destination-out";
+        const edge = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
+          const g = ctx.createLinearGradient(x0, y0, x1, y1);
+          g.addColorStop(0, "rgba(0,0,0,1)");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(rx, ry, rw, rh);
+        };
+        edge(0, 0, f, 0, 0, 0, f, h);
+        edge(w, 0, w - f, 0, w - f, 0, f, h);
+        edge(0, 0, 0, f, 0, 0, w, f);
+        edge(0, h, 0, h - f, 0, h - f, w, f);
+        ctx.globalCompositeOperation = "source-over";
+        const texture = PIXI.Texture.from(canvas);
+        mapTextureCacheRef.current.set(mapaUrl, texture);
+        setMapFallback(false);
+        place(texture);
+      } catch (error) {
+        console.warn("[PixiVTTCanvas] mapa sem CORS, usando camada DOM:", error);
+        setMapFallback(true);
+      }
+    };
+    img.onerror = () => { if (!cancelled) setMapFallback(true); };
+    img.src = mapaUrl;
+    return () => { cancelled = true; };
+  }, [mapFrame, mapaUrl, pixiReady]);
+
+  // ── enquadramento: centraliza nos personagens (ou no mapa) ao abrir a cena ──
+  const computeFraming = useCallback((): Camera | null => {
+    const W = sizeRef.current.width;
+    const H = sizeRef.current.height;
+    if (!W || !H) return null;
+    const list = latestTokensRef.current.filter((token) => canEditScene || token.visible_to_players !== false);
+    let minX: number;
+    let minY: number;
+    let maxX: number;
+    let maxY: number;
+    if (list.length) {
+      minX = Math.min(...list.map((token) => token.x));
+      maxX = Math.max(...list.map((token) => token.x));
+      minY = Math.min(...list.map((token) => token.y));
+      maxY = Math.max(...list.map((token) => token.y));
+    } else if (mapFrameRef.current) {
+      const f = mapFrameRef.current;
+      minX = f.x; maxX = f.x + f.width; minY = f.y; maxY = f.y + f.height;
+    } else {
+      return null;
+    }
+    const pad = resolveTokenSize(list[0] ?? ({} as Token), W) * 1.5;
+    const mobile = W < 768;
+    const zoom = clamp(Math.min(W / (maxX - minX + pad * 2), H / (maxY - minY + pad * 2)), mobile ? 0.62 : 0.45, mobile ? 1.05 : 1.3);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2 - (list.length ? pad * 0.25 : 0); // folga para as minis em pe
+    return { x: cx - W / (2 * zoom), y: cy - H / (2 * zoom), zoom };
+  }, [canEditScene]);
+
+  useEffect(() => {
+    framedCenaRef.current = null;
+  }, [cenaId]);
+
+  useEffect(() => {
+    if (framedCenaRef.current === cenaId || !size.width) return;
+    if (!tokens.length && !mapFrame) return;
+    const target = computeFraming();
+    if (!target) return;
+    framedCenaRef.current = cenaId;
+    camVelRef.current = { x: 0, y: 0 };
+    // entrada cinematica: comeca um pouco mais longe e aproxima
+    const W = sizeRef.current.width;
+    const H = sizeRef.current.height;
+    const startZoom = target.zoom * 0.78;
+    const cx = target.x + W / (2 * target.zoom);
+    const cy = target.y + H / (2 * target.zoom);
+    renderCamRef.current = { x: cx - W / (2 * startZoom), y: cy - H / (2 * startZoom), zoom: startZoom };
+    setCameraTarget(target);
+  }, [cenaId, computeFraming, mapFrame, setCameraTarget, size.width, tokens.length]);
+
   // ── nevoa revela ao andar: personagens de jogador abrem a nevoa em volta ──
   const [autoReveal, setAutoReveal] = useState(true);
   useEffect(() => {
@@ -979,6 +1220,32 @@ export default function PixiVTTCanvas({
   };
 
   // hit-test em espaco-mundo (independe da inclinacao 3D), do topo para baixo
+  // acerta a miniatura pelo corpo desenhado na tela (frente primeiro)
+  const hitOverlayAt = (clientX: number, clientY: number): Token | null => {
+    let best: Token | null = null;
+    let bestZ = -Infinity;
+    for (const token of latestTokensRef.current) {
+      const el = poseDivRefs.current.get(token.id);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const padX = r.width * 0.18;
+      if (clientX >= r.left + padX && clientX <= r.right - padX && clientY >= r.top + r.height * 0.06 && clientY <= r.bottom) {
+        const zi = Number(overlayDivRefs.current.get(token.id)?.style.zIndex || 0);
+        if (zi >= bestZ) { bestZ = zi; best = token; }
+      }
+    }
+    return best;
+  };
+
+  // modo imersivo: o HUD recua enquanto a pessoa interage com o mundo
+  const focusTimerRef = useRef<number | null>(null);
+  const setImmersiveFocus = (on: boolean) => {
+    if (typeof document === "undefined") return;
+    if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current);
+    if (on) document.body.dataset.aqFocus = "1";
+    else focusTimerRef.current = window.setTimeout(() => { delete document.body.dataset.aqFocus; }, 700);
+  };
+
   const hitTokenAt = (worldPoint: Point): Token | null => {
     const list = latestTokensRef.current;
     let best: Token | null = null;
@@ -1046,10 +1313,11 @@ export default function PixiVTTCanvas({
     }
 
     if (scenePreferences.toolMode === "select") {
-      const token = hitTokenAt(screenToWorld(point));
+      const token = hitOverlayAt(event.clientX, event.clientY) ?? hitTokenAt(screenToWorld(point));
       if (token) {
         // tocar = selecionar (no pointerUp); arrastar = mover. NAO abre a ficha no toque.
         dragRef.current = { type: "token", tokenId: token.id, startPointer: point, startToken: { x: token.x, y: token.y }, moved: false };
+        hoverTokenRef.current = token.id; // ja sobe um pouco ao encostar o dedo
       } else {
         // arrastar o vazio no modo selecao = pan da camera (otimo no touch)
         onSelectToken(null);
@@ -1063,7 +1331,14 @@ export default function PixiVTTCanvas({
     pointersRef.current.set(event.pointerId, point);
     if (updatePinchIfNeeded(pointersRef.current)) return;
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag) {
+      if (event.pointerType === "mouse" && scenePreferences.toolMode === "select") {
+        const over = hitOverlayAt(event.clientX, event.clientY) ?? hitTokenAt(screenToWorld(point));
+        hoverTokenRef.current = over?.id ?? null;
+        event.currentTarget.style.cursor = over ? "grab" : "default";
+      }
+      return;
+    }
 
     if (drag.type === "measure") {
       const worldPoint = screenToWorld(point);
@@ -1081,6 +1356,7 @@ export default function PixiVTTCanvas({
       // limiar: so vira "arrasto" depois de mover ~9px — um toque curto continua sendo seleção
       const moveDist = Math.hypot(point.x - drag.startPointer.x, point.y - drag.startPointer.y);
       if (!drag.moved && moveDist < 9) return;
+      if (!drag.moved && canVibrate()) navigator.vibrate(8);
       const z = renderCamRef.current.zoom;
       const next = snapPoint(
         {
@@ -1089,12 +1365,14 @@ export default function PixiVTTCanvas({
         },
         scenePreferences,
       );
+      if (!drag.moved) setImmersiveFocus(true);
       dragRef.current = { ...drag, moved: true, lastPoint: next };
       // o ticker posiciona via dragTokenPosRef; sem re-render React por frame
       dragTokenPosRef.current = { id: drag.tokenId, x: next.x, y: next.y };
       return;
     }
     if (drag.type === "camera") {
+      if (Math.hypot(point.x - drag.startPointer.x, point.y - drag.startPointer.y) > 14) setImmersiveFocus(true);
       const z = drag.startCamera.zoom;
       const nx = drag.startCamera.x - (point.x - drag.startPointer.x) / z;
       const ny = drag.startCamera.y - (point.y - drag.startPointer.y) / z;
@@ -1138,13 +1416,17 @@ export default function PixiVTTCanvas({
         void persistToken(drag.tokenId, finalPoint);
       }
       dragTokenPosRef.current = null;
+      if (event.pointerType !== "mouse") hoverTokenRef.current = null;
       if (token && !drag.moved) onSelectToken(selectedTokenId === token.id ? null : token);
     }
     if (drag?.type === "measure") {
       // keep line visible briefly then clear
       setTimeout(() => setMeasureLine(null), 2400);
     }
-    if (pointersRef.current.size === 0) dragRef.current = null;
+    if (pointersRef.current.size === 0) {
+      dragRef.current = null;
+      setImmersiveFocus(false);
+    }
   };
 
   // nevoa em coordenadas-mundo (acompanha o world automaticamente); redesenha so quando muda
@@ -1157,10 +1439,10 @@ export default function PixiVTTCanvas({
       const fogAlpha = canEditScene ? 0.55 : 0.94;
       fogMap.forEach((key) => {
         const [gx, gy] = key.split(",").map(Number);
-        fogLayer.rect(gx * gs, gy * gs, gs, gs).fill({ color: 0x02080e, alpha: fogAlpha });
+        fogLayer.rect(gx * gs, gy * gs, gs, gs).fill({ color: 0x080509, alpha: fogAlpha });
       });
     }
-  }, [canEditScene, fogMap, scenePreferences.gridSize]);
+  }, [canEditScene, fogMap, pixiReady, scenePreferences.gridSize]);
 
   // ── atmosfera: (re)cria particulas quando o preset ou o tamanho mudam ──
   useEffect(() => {
@@ -1180,11 +1462,11 @@ export default function PixiVTTCanvas({
 
     type Spec = { count: number; color: number; rMin: number; rMax: number; vyMin: number; vyMax: number; vx: number; sway: number; alpha: number; blur?: boolean };
     const specs: Record<Exclude<AmbiancePreset, "none">, Spec> = {
-      dust:   { count: Math.round(area / 26000), color: 0xd9e6ff, rMin: 0.6, rMax: 1.8, vyMin: -0.05, vyMax: 0.12, vx: 0.08, sway: 0.5, alpha: 0.35 },
+      dust:   { count: Math.round(area / 26000), color: 0xfaf1de, rMin: 0.6, rMax: 1.8, vyMin: -0.05, vyMax: 0.12, vx: 0.08, sway: 0.5, alpha: 0.35 },
       embers: { count: Math.round(area / 30000), color: 0xff9d4a, rMin: 0.8, rMax: 2.2, vyMin: -0.9, vyMax: -0.35, vx: 0.06, sway: 0.7, alpha: 0.7 },
-      snow:   { count: Math.round(area / 14000), color: 0xeaf2ff, rMin: 1.0, rMax: 2.8, vyMin: 0.4, vyMax: 1.1, vx: 0.05, sway: 0.9, alpha: 0.85 },
-      arcane: { count: Math.round(area / 30000), color: 0x8ab8ff, rMin: 1.0, rMax: 2.6, vyMin: -0.5, vyMax: -0.15, vx: 0.05, sway: 0.8, alpha: 0.6 },
-      rain:   { count: Math.round(area / 9000), color: 0x9fc0ff, rMin: 0.5, rMax: 1.0, vyMin: 6.5, vyMax: 9.5, vx: -0.6, sway: 0.05, alpha: 0.45 },
+      snow:   { count: Math.round(area / 14000), color: 0xfcf7ed, rMin: 1.0, rMax: 2.8, vyMin: 0.4, vyMax: 1.1, vx: 0.05, sway: 0.9, alpha: 0.85 },
+      arcane: { count: Math.round(area / 30000), color: 0xe0b15a, rMin: 1.0, rMax: 2.6, vyMin: -0.5, vyMax: -0.15, vx: 0.05, sway: 0.8, alpha: 0.6 },
+      rain:   { count: Math.round(area / 9000), color: 0xf2dbac, rMin: 0.5, rMax: 1.0, vyMin: 6.5, vyMax: 9.5, vx: -0.6, sway: 0.05, alpha: 0.45 },
     };
     const spec = specs[preset];
     const count = clamp(spec.count, 14, 220);
@@ -1212,7 +1494,7 @@ export default function PixiVTTCanvas({
         spin: preset === "rain" ? 0 : (Math.random() - 0.5) * 0.02,
       });
     }
-  }, [scenePreferences.ambiance, size.width, size.height]);
+  }, [pixiReady, scenePreferences.ambiance, size.width, size.height]);
 
   // ── tokens (separate effect: not rebuilt on every camera/pan frame) ─────
   useEffect(() => {
@@ -1235,29 +1517,51 @@ export default function PixiVTTCanvas({
       (wrapper as any).__phase = idlePhase(token.id);
       pixiWrapperRefs.current.set(token.id, wrapper);
 
-      const shadow = new PIXI.Graphics();
-      shadow.ellipse(0, tokenPx * 0.48, tokenPx * 0.42, tokenPx * 0.13).fill({ color: 0x000000, alpha: 0.42 });
-      wrapper.addChild(shadow);
-
       const imageUrl = tokenVisual(token, ficha);
       (wrapper as any).__idle = !imageUrl;
       const isSelected = selectedTokenId === token.id;
+      const hidden = token.visible_to_players === false;
+      // jogador = dourado; NPC/monstro = roxo; oculto aos jogadores = ambar apagado
+      const teamColor = hidden ? 0x8a6a3a : token.ficha_id ? 0xe0b15a : 0x9a6bff;
+      const baseR = tokenPx * 0.4;
+
+      // sombra de contato (macia, no chao) — encolhe quando a mini e erguida
+      const shadow = new PIXI.Graphics();
+      shadow.ellipse(0, 0, baseR * 1.28, baseR * 1.28).fill({ color: 0x000000, alpha: 0.16 });
+      shadow.ellipse(0, 0, baseR * 1.1, baseR * 1.1).fill({ color: 0x000000, alpha: 0.22 });
+      shadow.ellipse(0, 0, baseR * 0.92, baseR * 0.92).fill({ color: 0x000000, alpha: 0.3 });
+      wrapper.addChild(shadow);
+      (wrapper as any).__shadow = shadow;
+
+      // aura de selecao (pulsa no ticker)
       const ring = new PIXI.Graphics();
       if (isSelected) {
-        ring.circle(0, 0, tokenPx * 0.52).stroke({ color: 0x8ab8ff, alpha: 0.34, width: 7 });
-        ring.circle(0, 0, tokenPx * 0.6).stroke({ color: 0x8ab8ff, alpha: 0.12, width: 12 });
+        ring.circle(0, 0, baseR * 1.32).stroke({ color: teamColor, alpha: 0.28, width: 10 });
+        ring.circle(0, 0, baseR * 1.16).stroke({ color: teamColor, alpha: 0.75, width: 2.5 });
       }
-      ring.circle(0, 0, tokenPx * 0.45).fill({ color: isSelected ? 0x8ab8ff : 0x060b18, alpha: imageUrl ? (isSelected ? 0.2 : 0.08) : isSelected ? 0.42 : 0.78 });
-      ring.circle(0, 0, tokenPx * 0.41).stroke({ color: token.visible_to_players === false ? 0xf59e0b : 0x8ab8ff, alpha: isSelected ? 1 : 0.55, width: 3 });
       wrapper.addChild(ring);
+      (wrapper as any).__ring = ring;
+      (wrapper as any).__selected = isSelected;
+
+      // base fisica da miniatura: disco escuro com aro metalico da equipe
+      const base = new PIXI.Graphics();
+      base.circle(0, 0, baseR).fill({ color: 0x0d0a12, alpha: 0.92 });
+      base.circle(0, 0, baseR).stroke({ color: teamColor, alpha: isSelected ? 1 : 0.7, width: 3 });
+      base.circle(0, 0, baseR * 0.82).stroke({ color: 0xffffff, alpha: 0.07, width: 2 });
+      base.arc(0, 0, baseR - 1.5, Math.PI * 1.1, Math.PI * 1.9).stroke({ color: 0xfff1c9, alpha: 0.35, width: 1.5 });
+      wrapper.addChild(base);
 
       if (!imageUrl) {
-        const body = new PIXI.Graphics();
-        body.circle(0, 0, tokenPx * 0.38).fill({ color: Number.parseInt((token.cor || "#8ab8ff").replace("#", ""), 16) || 0x8ab8ff, alpha: 0.94 });
-        wrapper.addChild(body);
+        const body = new PIXI.Container();
+        const disc = new PIXI.Graphics();
+        disc.circle(0, 0, baseR * 0.86).fill({ color: Number.parseInt((!token.cor || /^#(8ab8ff|4ad9d9)$/i.test(token.cor) ? "#9a6bff" : token.cor).replace("#", ""), 16) || 0x9a6bff, alpha: 0.95 });
+        disc.circle(0, 0, baseR * 0.86).stroke({ color: 0xffffff, alpha: 0.18, width: 2 });
+        body.addChild(disc);
         const label = new PIXI.Text({ text: initials(token, ficha), style: { fill: 0xffffff, fontSize: Math.max(18, tokenPx * 0.24), fontWeight: "900", align: "center" } });
         label.anchor.set(0.5);
-        wrapper.addChild(label);
+        body.addChild(label);
+        wrapper.addChild(body);
+        (wrapper as any).__body = body;
       }
 
       // ── HP bar ────────────────────────────────────────────────────────
@@ -1266,7 +1570,7 @@ export default function PixiVTTCanvas({
       if (hpSource?.max) {
         const hp = clamp(hpSource.atual / hpSource.max, 0, 1);
         const bar = new PIXI.Graphics();
-        bar.roundRect(-tokenPx * 0.38 - 1, tokenPx * 0.55 - 1, tokenPx * 0.76 + 2, 7, 4).fill({ color: 0x050a10, alpha: 0.66 });
+        bar.roundRect(-tokenPx * 0.38 - 1, tokenPx * 0.55 - 1, tokenPx * 0.76 + 2, 7, 4).fill({ color: 0x0b070c, alpha: 0.66 });
         bar.roundRect(-tokenPx * 0.38, tokenPx * 0.55, tokenPx * 0.76, 5, 3).fill({ color: 0xffffff, alpha: 0.12 });
         bar.roundRect(-tokenPx * 0.38, tokenPx * 0.55, tokenPx * 0.76 * hp, 5, 3).fill({ color: hp > 0.45 ? 0x22c55e : hp > 0.2 ? 0xf59e0b : 0xef4444, alpha: 1 });
         wrapper.addChild(bar);
@@ -1281,8 +1585,8 @@ export default function PixiVTTCanvas({
       const plate = new PIXI.Graphics();
       plate
         .roundRect(-plateWidth / 2, name.y - 3, plateWidth, plateHeight, plateHeight / 2)
-        .fill({ color: 0x060b18, alpha: 0.74 })
-        .stroke({ color: isSelected ? 0x8ab8ff : 0xffffff, alpha: isSelected ? 0.45 : 0.1, width: 1 });
+        .fill({ color: 0x100a12, alpha: 0.74 })
+        .stroke({ color: isSelected ? 0xe0b15a : 0xffffff, alpha: isSelected ? 0.45 : 0.1, width: 1 });
       wrapper.addChild(plate, name);
 
       // ── condition badge dots ──────────────────────────────────────────
@@ -1293,7 +1597,7 @@ export default function PixiVTTCanvas({
         const dotR = Math.max(5, tokenPx * 0.1);
         const totalW = conditions.length * dotR * 2 + (conditions.length - 1) * 3;
         conditions.forEach((cond, i) => {
-          const color = CONDITION_HEX[cond.toLowerCase()] ?? 0x6b7280;
+          const color = CONDITION_HEX[cond.toLowerCase()] ?? 0x8e7c5d;
           const dot = new PIXI.Graphics();
           const cx = -totalW / 2 + i * (dotR * 2 + 3) + dotR;
           dot.circle(cx, -tokenPx * 0.5 - dotR - 2, dotR).fill({ color, alpha: 0.95 });
@@ -1311,7 +1615,7 @@ export default function PixiVTTCanvas({
     for (const id of Array.from(tokenAnimRef.current.keys())) {
       if (!liveIds.has(id)) tokenAnimRef.current.delete(id);
     }
-  }, [fichasMap, scenePreferences.toolMode, selectedTokenId, size.width, tokens]);
+  }, [fichasMap, pixiReady, scenePreferences.toolMode, selectedTokenId, size.width, tokens]);
 
   // ── measure line (separate Pixi layer) ─────────────────────────────────
   useEffect(() => {
@@ -1342,7 +1646,7 @@ export default function PixiVTTCanvas({
     measureLayer.circle(end.x, end.y, 5).fill({ color: 0xfbbf24, alpha: 1 });
     // distance label background + text handled via DOM overlay (see JSX)
     void meters; // used in JSX
-  }, [measureLine, scenePreferences.gridSize]);
+  }, [measureLine, pixiReady, scenePreferences.gridSize]);
 
   // compute measure distance for DOM overlay
   const measureDistanceLabel = (() => {
@@ -1365,17 +1669,17 @@ export default function PixiVTTCanvas({
   return (
     <div
       ref={hostRef}
-      className="fixed inset-0 overflow-hidden touch-none select-none bg-[#03060e]"
+      className="fixed inset-0 overflow-hidden touch-none select-none bg-[#09060a]"
       style={{
         cursor: scenePreferences.toolMode === "fog" ? "crosshair" : scenePreferences.toolMode === "measure" ? "crosshair" : "default",
         background:
-          "radial-gradient(ellipse 120% 70% at 50% 118%, rgba(70,90,120,0.10), transparent 60%)," +
-          "radial-gradient(circle at 50% 38%, #141a24 0%, #0a0e16 58%, #05070c 100%)",
+          "radial-gradient(ellipse 80% 60% at 50% 45%, #1a1220 0%, #0d0a10 55%, #050307 100%)",
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onPointerLeave={() => { hoverTokenRef.current = null; }}
       onWheel={(event) => {
         event.preventDefault();
         zoomAt({ x: event.clientX, y: event.clientY }, targetCamRef.current.zoom * (event.deltaY > 0 ? 0.9 : 1.1));
@@ -1391,13 +1695,7 @@ export default function PixiVTTCanvas({
           className="pointer-events-none absolute inset-0"
           style={{ transformOrigin: "50% 50%", transition: "transform 260ms ease" }}
         >
-          {!mapaUrl ? (
-            <div className="aq-board-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">
-              <div className="aq-board-aura" />
-              <div className="aq-board-aura aq-board-aura-2" />
-            </div>
-          ) : null}
-          {mapaUrl ? (
+          {mapaUrl && mapFallback ? (
             <div
               ref={mapDivRef}
               className="aq-map-board pointer-events-none absolute left-0 top-0"
@@ -1412,33 +1710,52 @@ export default function PixiVTTCanvas({
         </div>
       </div>
 
+      {/* luz de cena + nevoa do Outro Lado (tela, acima das minis) */}
+      <div className="aq-table-lamp pointer-events-none absolute inset-0 z-[6]" aria-hidden="true" />
+      <div className="aq-table-smoke pointer-events-none absolute inset-0 z-[6]" aria-hidden="true">
+        <span />
+        <span />
+      </div>
+
       {/* escuridao dinamica (poças de luz nos personagens) */}
       <div
         ref={lightingRef}
         className="pointer-events-none fixed inset-0 z-[9]"
         aria-hidden="true"
-        style={{ opacity: 0, background: "radial-gradient(circle at 50% 40%, #050b1a, #02050d)", transition: "opacity 500ms ease" }}
+        style={{ opacity: 0, background: "radial-gradient(circle at 50% 40%, #100a12, #080509)", transition: "opacity 500ms ease" }}
       />
-      {tokenImageOverlays.map((tokenImage) => (
-        <div
-          key={tokenImage.id}
-          ref={(element) => {
-            if (element) overlayDivRefs.current.set(tokenImage.id, element);
-            else overlayDivRefs.current.delete(tokenImage.id);
-          }}
-          className="pointer-events-none"
-          style={tokenImage.wrapperStyle}
-          aria-hidden="true"
-        >
-          <img
-            src={tokenImage.url}
-            alt=""
-            title={tokenImage.label}
-            className={`h-full w-full max-w-none shadow-[0_12px_34px_rgba(0,0,0,0.55)] ${tokenImage.mode === "standee" ? "aq-token-sway drop-shadow-[0_18px_18px_rgba(0,0,0,0.62)]" : "aq-token-bob"}`}
-            style={tokenImage.imgStyle}
-          />
-        </div>
-      ))}
+      {/* miniaturas em pe: ordenadas por profundidade dentro desta camada */}
+      <div className="pointer-events-none absolute inset-0 z-[4]" aria-hidden="true">
+        {tokenImageOverlays.map((tokenImage) => (
+          <div
+            key={tokenImage.id}
+            ref={(element) => {
+              if (element) overlayDivRefs.current.set(tokenImage.id, element);
+              else overlayDivRefs.current.delete(tokenImage.id);
+            }}
+            className="pointer-events-none"
+            style={tokenImage.wrapperStyle}
+          >
+            <div
+              ref={(element) => {
+                if (element) poseDivRefs.current.set(tokenImage.id, element);
+                else poseDivRefs.current.delete(tokenImage.id);
+              }}
+              className="aq-mini-pose"
+              style={{ transformOrigin: `50% ${tokenImage.yAnchor * 100}%` }}
+            >
+              <img
+                src={tokenImage.url}
+                alt=""
+                title={tokenImage.label}
+                draggable={false}
+                className={`h-full w-full max-w-none ${tokenImage.mode === "standee" ? "aq-token-sway aq-mini-standee" : "aq-token-bob aq-mini-disc"}`}
+                style={tokenImage.imgStyle}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
 
       {/* map pings (posicionados pelo ticker) */}
       {mapPings.map((ping) => (
@@ -1470,7 +1787,7 @@ export default function PixiVTTCanvas({
       {measureLine && measureDistanceLabel && (
         <div
           ref={measureElRef}
-          className="pointer-events-none absolute z-50 rounded-2xl border border-yellow-400/40 bg-[#060b18]/90 px-3 py-1.5 text-center backdrop-blur-sm"
+          className="pointer-events-none absolute z-50 rounded-2xl border border-yellow-400/40 bg-[#100a12]/90 px-3 py-1.5 text-center backdrop-blur-sm"
           style={{ transform: "translateX(-50%)" }}
         >
           <div className="text-sm font-black text-yellow-300">{measureDistanceLabel.meters}m</div>
@@ -1480,7 +1797,7 @@ export default function PixiVTTCanvas({
 
       {/* fog mode overlay hint */}
       {scenePreferences.toolMode === "fog" && (
-        <div className="fixed bottom-24 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#8ab8ff]/16 bg-[#060b18]/88 px-4 py-2 backdrop-blur-md">
+        <div className="fixed bottom-24 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#e0b15a]/16 bg-[#100a12]/88 px-4 py-2 backdrop-blur-md">
           <div className="text-[10px] font-black uppercase tracking-widest text-white/60">
             Arraste para cobrir · toque em célula coberta para revelar
           </div>
@@ -1490,7 +1807,7 @@ export default function PixiVTTCanvas({
               onClick={toggleAutoReveal}
               aria-pressed={autoReveal}
               title="Personagens de jogador revelam a névoa ao andar"
-              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] transition active:scale-95 ${autoReveal ? "border-[#8ab8ff]/55 bg-[#8ab8ff]/18 text-[#cfe0ff]" : "border-white/12 text-white/50 hover:text-white/80"}`}
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] transition active:scale-95 ${autoReveal ? "border-[#e0b15a]/55 bg-[#e0b15a]/18 text-[#f8edd6]" : "border-white/12 text-white/50 hover:text-white/80"}`}
             >
               {autoReveal ? <Eye size={12} /> : <EyeOff size={12} />}
               Revelar ao andar
@@ -1499,19 +1816,19 @@ export default function PixiVTTCanvas({
         </div>
       )}
 
-      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_60%,rgba(2,4,9,0.42)_100%)]" />
-      <div className="fixed right-2 top-[120px] z-40 flex items-center gap-1 rounded-full border border-[#8ab8ff]/16 bg-[#060b18]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
-        <button className="rounded-full border border-[#8ab8ff]/18 bg-gradient-to-b from-[#26385c]/80 to-[#0d1628]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(206,224,255,0.12)] transition hover:border-[#8ab8ff]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
+      <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_60%,rgba(6,4,6,0.42)_100%)]" />
+      <div className="aq-hud-fade fixed right-2 top-[128px] z-40 flex items-center gap-1 rounded-full border border-[#e0b15a]/16 bg-[#100a12]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
+        <button className="rounded-full border border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e0b15a]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
           <Plus size={14} />
         </button>
-        <button className="rounded-full border border-[#8ab8ff]/18 bg-gradient-to-b from-[#26385c]/80 to-[#0d1628]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(206,224,255,0.12)] transition hover:border-[#8ab8ff]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
+        <button className="rounded-full border border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e0b15a]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
           <Minus size={14} />
         </button>
-        <button className="hidden rounded-full border border-[#8ab8ff]/18 bg-gradient-to-b from-[#26385c]/80 to-[#0d1628]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(206,224,255,0.12)] transition hover:border-[#8ab8ff]/45 active:scale-90 md:inline-flex md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget({ ...DEFAULT_CAMERA }); }} aria-label="Resetar câmera">
+        <button className="rounded-full border border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e0b15a]/45 active:scale-90 md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget(computeFraming() ?? { ...DEFAULT_CAMERA }); }} aria-label="Enquadrar a cena">
           <RotateCcw size={14} />
         </button>
         <button
-          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#8ab8ff]/60 bg-[#8ab8ff]/20 text-[#cfe0ff]" : "border-[#8ab8ff]/18 bg-gradient-to-b from-[#26385c]/80 to-[#0d1628]/80 text-white shadow-[inset_0_1px_0_rgba(206,224,255,0.12)] hover:border-[#8ab8ff]/45 active:scale-90"}`}
+          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#e0b15a]/60 bg-[#e0b15a]/20 text-[#f8edd6]" : "border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] hover:border-[#e0b15a]/45 active:scale-90"}`}
           onClick={() => setPerspective((v) => !v)}
           aria-label="Alternar mesa 3D"
           aria-pressed={perspective}
@@ -1525,7 +1842,7 @@ export default function PixiVTTCanvas({
         </div>
       </div>
       {mapaUrl && !mapSize && !canvasError ? (
-        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#8ab8ff]/20 bg-[#060b18]/85 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.22em] text-[#a7c6ff] backdrop-blur-md">
+        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#e0b15a]/20 bg-[#100a12]/85 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.22em] text-[#f3deb3] backdrop-blur-md">
           Carregando mapa...
         </div>
       ) : null}

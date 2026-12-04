@@ -1,6 +1,7 @@
 "use client";
 
 import { SigilLoader } from "@/src/components/ui/Sigil";
+import { DiceRoll3D } from "@/src/components/vtt/DiceRoll3D";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -71,29 +72,6 @@ type RecentSession = {
   codigo: string;
   ultimo_acesso: string;
 };
-
-function DiceCinematicOverlay({ event }: { event: DiceFxPayload | null }) {
-  if (!event) return null;
-  const isCrit = event.natural === 20;
-  const isFumble = event.natural === 1;
-  const tone = isCrit ? "crit" : isFumble ? "fumble" : "normal";
-
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[82] flex items-center justify-center px-4">
-      <div className="aq-dice-cinematic" data-tone={tone}>
-        <div className="aq-dice-flash" data-tone={tone} />
-        <div className="aq-dice-result" data-tone={tone}>
-          <span>{event.total}</span>
-        </div>
-        <div className="aq-dice-card">
-          <div className="aq-kicker">{event.author} rolou {event.formula}</div>
-          {isCrit ? <div className="aq-dice-verdict aq-dice-verdict-crit">Sucesso Crítico</div> : null}
-          {isFumble ? <div className="aq-dice-verdict aq-dice-verdict-fumble">Desastre</div> : null}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 const RECENT_SESSIONS_KEY = "aetherquest:recent-sessions";
 
@@ -343,7 +321,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     setDiceFx(event);
     window.setTimeout(() => {
       setDiceFx((current) => (current?.id === event.id ? null : current));
-    }, 3000);
+    }, 3600);
   }, []);
 
   useEffect(() => {
@@ -908,7 +886,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     if (!ficha) return;
     const nome = tokenLabel.trim() || ficha.nome_personagem || "Entidade";
     const { error } = await runFresh(() =>
-      supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: ficha.id, nome, x: 100 + tokens.length * 70, y: 100 + tokens.length * 70, cor: "#8ab8ff" }]),
+      supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: ficha.id, nome, x: 100 + tokens.length * 70, y: 100 + tokens.length * 70, cor: "#e0b15a" }]),
     );
     if (error) {
       alert(`Falha ao criar token: ${error.message}`);
@@ -1109,7 +1087,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               </div>
             </div>
           ) : null}
-          <DiceCinematicOverlay event={diceFx} />
+          <DiceRoll3D event={diceFx} />
           {turnBanner ? (
             <div className="pointer-events-none fixed inset-x-0 top-[18vh] z-[78] flex justify-center px-4">
               <div className="aq-turn-banner">
@@ -1623,10 +1601,10 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   <div className="aq-kicker">Sessões recentes</div>
                   <div className="mt-3 grid gap-1.5">
                     {recentSessions.map((session) => (
-                      <button key={session.id} onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } }} className="flex items-center justify-between border border-white/10 bg-stone-950/70 px-3 py-2 text-left transition hover:border-cyan-300/30 hover:bg-cyan-400/10">
+                      <button key={session.id} onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } }} className="flex items-center justify-between border border-white/10 bg-stone-950/70 px-3 py-2 text-left transition hover:border-amber-300/30 hover:bg-amber-400/10">
                         <span className="min-w-0">
                           <span className="block truncate text-[11px] font-black uppercase tracking-[0.14em] text-[var(--aq-title)]">{session.nome_sala}</span>
-                          <span className="mt-1 block font-mono text-[10px] font-black tracking-[0.2em] text-cyan-300">{session.codigo}</span>
+                          <span className="mt-1 block font-mono text-[10px] font-black tracking-[0.2em] text-amber-300">{session.codigo}</span>
                         </span>
                         <span className="text-[9px] font-black uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">Entrar</span>
                       </button>
@@ -1700,7 +1678,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   className="aq-roster-card"
                 >
                   <div className="flex items-center gap-2">
-                    {ficha?.avatar_url ? <img src={ficha.avatar_url} alt={ficha.nome_personagem} className="h-10 w-10 rounded-[0.8rem] object-cover" /> : <div className="flex h-10 w-10 items-center justify-center rounded-[0.8rem] text-xs font-black text-white" style={{ background: token.cor || "#8ab8ff" }}>{initials}</div>}
+                    {ficha?.avatar_url ? <img src={ficha.avatar_url} alt={ficha.nome_personagem} className="h-10 w-10 rounded-[0.8rem] object-cover" /> : <div className="flex h-10 w-10 items-center justify-center rounded-[0.8rem] text-xs font-black text-white" style={{ background: !token.cor || /^#(8ab8ff|4ad9d9)$/i.test(token.cor) ? "#e0b15a" : token.cor, color: "#140c06" }}>{initials}</div>}
                     <div className="min-w-0">
                       <div className="truncate text-[11px] font-black uppercase tracking-[0.08em] text-[var(--aq-title)]">{isMaster ? ficha?.nome_personagem ?? token.nome : "Sua vida"}</div>
                       <div className="truncate text-[8px] uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">{isMaster ? token.nome : ficha?.nome_personagem ?? token.nome}</div>

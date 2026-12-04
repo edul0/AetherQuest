@@ -47,7 +47,7 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId }: any) {
   };
 
   return (
-    <div className="aq-vtt-strip fixed left-3 right-3 top-[72px] z-40 flex items-center gap-2 overflow-x-auto px-3 py-2.5 lg:left-20 lg:right-auto lg:top-4 lg:max-w-[min(38vw,620px)]">
+    <div className="aq-hud-fade aq-vtt-strip fixed left-3 right-3 top-[72px] z-40 flex items-center gap-2 overflow-x-auto px-3 py-2.5 lg:left-5 lg:right-auto lg:top-[4.6rem] lg:max-w-[min(46vw,640px)]">
       <div className="flex h-10 shrink-0 items-center gap-2 border-r border-white/10 pr-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--aq-accent)]">
         <Map size={14} />
         <span className="hidden sm:inline">Locais</span>
@@ -68,7 +68,7 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId }: any) {
 
       <button
         onClick={criarNovaCena}
-        className="ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] border border-[var(--aq-border)] bg-[rgba(234,244,246,0.055)] text-[var(--aq-accent)] transition-colors hover:border-[var(--aq-border-strong)] hover:bg-[rgba(138,184,255,0.12)]"
+        className="ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] border border-[var(--aq-border)] bg-[rgba(245,242,235,0.055)] text-[var(--aq-accent)] transition-colors hover:border-[var(--aq-border-strong)] hover:bg-[rgba(224,177,90,0.12)]"
         title="Criar Novo Local"
       >
         <Plus size={14} />

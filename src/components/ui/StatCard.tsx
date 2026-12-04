@@ -17,8 +17,8 @@ export interface StatCardProps {
 }
 
 const variantClasses = {
-  primary: "border-[rgba(138,184,255,0.24)] bg-[rgba(138,184,255,0.08)] hover:bg-[rgba(138,184,255,0.12)]",
-  secondary: "border-[rgba(143,168,181,0.18)] bg-[rgba(234,244,246,0.05)] hover:bg-[rgba(234,244,246,0.08)]",
+  primary: "border-[rgba(224,177,90,0.24)] bg-[rgba(224,177,90,0.08)] hover:bg-[rgba(224,177,90,0.12)]",
+  secondary: "border-[rgba(192,170,132,0.18)] bg-[rgba(245,242,235,0.05)] hover:bg-[rgba(245,242,235,0.08)]",
   success: "border-[rgba(111,175,138,0.22)] bg-[rgba(111,175,138,0.09)] hover:bg-[rgba(111,175,138,0.13)]",
   danger: "border-[rgba(180,86,86,0.22)] bg-[rgba(180,86,86,0.09)] hover:bg-[rgba(180,86,86,0.13)]",
 } as const;

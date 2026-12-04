@@ -337,8 +337,8 @@ export default function TokenImagesPage() {
               const isProcessing = processing === slot.key;
 
               return (
-                <article key={slot.key} className="rounded-[2rem] border border-[var(--aq-border)] bg-[rgba(5,10,16,0.68)] p-4">
-                  <div className="relative aspect-square overflow-hidden rounded-[1.5rem] border border-dashed border-[var(--aq-border)] bg-[rgba(2,6,11,0.72)]">
+                <article key={slot.key} className="rounded-[2rem] border border-[var(--aq-border)] bg-[rgba(11,7,12,0.68)] p-4">
+                  <div className="relative aspect-square overflow-hidden rounded-[1.5rem] border border-dashed border-[var(--aq-border)] bg-[rgba(7,4,8,0.72)]">
                     {imageUrl ? (
                       <img src={imageUrl} alt={slot.title} className={slot.key === "side" ? "h-full w-full object-contain" : "h-full w-full object-cover"} />
                     ) : (
@@ -353,7 +353,7 @@ export default function TokenImagesPage() {
                       </div>
                     ) : null}
                     {slot.key !== "portrait" ? (
-                      <div className="absolute bottom-3 right-3 rounded-full border border-cyan-300/25 bg-cyan-400/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-cyan-100">
+                      <div className="absolute bottom-3 right-3 rounded-full border border-amber-300/25 bg-amber-400/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-amber-100">
                         <span className="inline-flex items-center gap-1"><Wand2 size={11} /> Remove fundo</span>
                       </div>
                     ) : null}

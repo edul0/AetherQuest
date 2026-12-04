@@ -29,7 +29,7 @@ export default function IdentityBriefing({ title, subtitle, tags, details }: Ide
 
       <div className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {details.map((detail) => (
-          <div key={detail.label} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(5,10,16,0.58)] p-4">
+          <div key={detail.label} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.58)] p-4">
             <div className="aq-kicker">{detail.label}</div>
             <div className="mt-2 text-sm font-bold text-[var(--aq-title)]">{detail.value || "Nao definido"}</div>
           </div>

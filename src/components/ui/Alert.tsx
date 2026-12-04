@@ -15,8 +15,8 @@ type AlertProps = {
 const variants = {
   info: {
     icon: Info,
-    bg: "bg-[rgba(110,198,217,0.12)]",
-    border: "border-[rgba(110,198,217,0.28)]",
+    bg: "bg-[rgba(209,179,118,0.12)]",
+    border: "border-[rgba(209,179,118,0.28)]",
     text: "text-aq-accent",
   },
   success: {

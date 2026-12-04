@@ -202,8 +202,8 @@ export default function FichasHubPage() {
                 onClick={() => setSelectedPresetId(presetId)}
                 className={`aq-preset-card rounded-3xl border p-5 text-left ${
                   selectedPresetId === presetId
-                    ? "border-[var(--aq-border-strong)] bg-[rgba(138,184,255,0.08)] shadow-[0_0_24px_rgba(138,184,255,0.12)]"
-                    : "border-[var(--aq-border)] bg-[rgba(5,10,16,0.58)] hover:border-[var(--aq-border-strong)]"
+                    ? "border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.08)] shadow-[0_0_24px_rgba(224,177,90,0.12)]"
+                    : "border-[var(--aq-border)] bg-[rgba(11,7,12,0.58)] hover:border-[var(--aq-border-strong)]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
@@ -257,7 +257,7 @@ export default function FichasHubPage() {
                     {avatar ? (
                       <img src={avatar} alt={ficha.nome_personagem || "Retrato"} className="h-16 w-16 shrink-0 rounded-2xl border border-[var(--aq-border)] object-cover shadow-[0_8px_22px_rgba(0,0,0,0.4)]" />
                     ) : (
-                      <div className={`${cinzel.className} flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--aq-border)] bg-[rgba(138,184,255,0.1)] text-xl font-black text-[var(--aq-accent)]`}>
+                      <div className={`${cinzel.className} flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--aq-border)] bg-[rgba(224,177,90,0.1)] text-xl font-black text-[var(--aq-accent)]`}>
                         {initials}
                       </div>
                     )}
@@ -303,7 +303,7 @@ export default function FichasHubPage() {
                         <span className="font-mono text-[var(--aq-title)]">{sanidade.atual}/{sanidade.max}</span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full rounded-full bg-gradient-to-r from-indigo-400 to-cyan-300 transition-all" style={{ width: `${sanRatio * 100}%` }} />
+                        <div className="h-full rounded-full bg-gradient-to-r from-violet-400 to-amber-300 transition-all" style={{ width: `${sanRatio * 100}%` }} />
                       </div>
                     </div>
                   </div>
