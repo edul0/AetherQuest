@@ -37,7 +37,7 @@ export default function RequireAuth({ children }: { children: React.ReactNode })
       }
 
       redirected = true;
-      setStatus("Sessao nao encontrada. Redirecionando...");
+      setStatus("Sessão não encontrada. Redirecionando...");
       setChecking(false);
       window.location.replace(loginUrl);
     };

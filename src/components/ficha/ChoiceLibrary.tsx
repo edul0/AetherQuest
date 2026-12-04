@@ -31,7 +31,7 @@ export default function ChoiceLibrary({
           <p className="mt-2 text-sm leading-relaxed text-[var(--aq-text-muted)]">{description}</p>
         </div>
         <span className="aq-pill aq-pill-muted">
-          {selectedName === "Personalizada" ? selectedCustom || "Personalizada" : selectedName || "Nao definido"}
+          {selectedName === "Personalizada" ? selectedCustom || "Personalizada" : selectedName || "Não definido"}
         </span>
       </div>
 

@@ -27,11 +27,11 @@ function humanizeAuthError(message: string) {
   }
 
   if (lower.includes("email not confirmed")) {
-    return "Seu email ainda nao foi confirmado. Confira sua caixa de entrada.";
+    return "Seu email ainda não foi confirmado. Confira sua caixa de entrada.";
   }
 
   if (lower.includes("user already registered")) {
-    return "Ja existe uma conta com esse email.";
+    return "Já existe uma conta com esse email.";
   }
 
   if (lower.includes("password should be at least")) {
@@ -39,7 +39,7 @@ function humanizeAuthError(message: string) {
   }
 
   if (lower.includes("jwt expired") || lower.includes("refresh token")) {
-    return "Sua sessao antiga expirou. Entre novamente para continuar.";
+    return "Sua sessão antiga expirou. Entre novamente para continuar.";
   }
 
   return message;
@@ -106,7 +106,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
   }, []);
 
   const validateAndRedirect = useCallback(
-    async (message = "Sessao encontrada. Abrindo destino...") => {
+    async (message = "Sessão encontrada. Abrindo destino...") => {
       if (hasRecoveryMarker || redirectingRef.current) return;
 
       try {
@@ -126,7 +126,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
         await supabase.auth.signOut();
         clearAuthHandoff();
         setHasActiveSession(false);
-        setFeedback("Sua sessao antiga expirou. Entre novamente para continuar.");
+        setFeedback("Sua sessão antiga expirou. Entre novamente para continuar.");
       }
     },
     [destinationPath, getValidSession, goTo, hasRecoveryMarker],
@@ -151,7 +151,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
         redirectingRef.current = false;
         setMode("recovery");
         setSending(false);
-        setFeedback("Link de recuperacao validado. Agora defina sua nova senha.");
+        setFeedback("Link de recuperação validado. Agora defina sua nova senha.");
         return;
       }
 
@@ -200,7 +200,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
 
       if (!data.session) {
         clearAuthHandoff();
-        setFeedback("O login foi aceito, mas nenhuma sessao foi retornada pelo Supabase.");
+        setFeedback("O login foi aceito, mas nenhuma sessão foi retornada pelo Supabase.");
         return;
       }
 
@@ -216,7 +216,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
     } catch (error) {
       console.error("[login] erro inesperado no signIn", error);
       clearAuthHandoff();
-      setFeedback("Nao foi possivel entrar agora. Tente novamente em instantes.");
+      setFeedback("Não foi possível entrar agora. Tente novamente em instantes.");
     } finally {
       setSending(false);
     }
@@ -234,7 +234,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
     }
 
     if (password !== confirmPassword) {
-      setFeedback("A confirmacao da senha nao bate.");
+      setFeedback("A confirmação da senha não bate.");
       return;
     }
 
@@ -255,13 +255,13 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
         return;
       }
 
-      setFeedback("Conta criada. Se o Supabase pedir confirmacao por email, confirme e depois entre com sua senha.");
+      setFeedback("Conta criada. Se o Supabase pedir confirmação por email, confirme e depois entre com sua senha.");
       setMode("signin");
       setPassword("");
       setConfirmPassword("");
     } catch (error) {
       console.error("[login] erro inesperado no signUp", error);
-      setFeedback("Nao foi possivel criar a conta agora. Tente novamente em instantes.");
+      setFeedback("Não foi possível criar a conta agora. Tente novamente em instantes.");
     } finally {
       setSending(false);
     }
@@ -270,7 +270,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
   const reenviarConfirmacao = async () => {
     const target = (pendingConfirmEmail ?? email).trim();
     if (!target) {
-      setFeedback("Informe o email para reenviar a confirmacao.");
+      setFeedback("Informe o email para reenviar a confirmação.");
       return;
     }
 
@@ -291,10 +291,10 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
         return;
       }
 
-      setFeedback("Reenviamos a confirmacao. Verifique a caixa de entrada E a pasta de spam.");
+      setFeedback("Reenviamos a confirmação. Verifique a caixa de entrada E a pasta de spam.");
     } catch (error) {
       console.error("[login] erro ao reenviar confirmacao", error);
-      setFeedback("Nao foi possivel reenviar agora. Tente novamente em instantes.");
+      setFeedback("Não foi possível reenviar agora. Tente novamente em instantes.");
     } finally {
       setSending(false);
     }
@@ -325,7 +325,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
       setFeedback("Link magico enviado. Confira a caixa de entrada E o spam (pode demorar 1-2 min).");
     } catch (error) {
       console.error("[login] erro inesperado no magic link", error);
-      setFeedback("Nao foi possivel enviar o link agora. Tente novamente em instantes.");
+      setFeedback("Não foi possível enviar o link agora. Tente novamente em instantes.");
     } finally {
       setSending(false);
     }
@@ -350,10 +350,10 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
         return;
       }
 
-      setFeedback("Email de recuperacao enviado. Abra o link (confira tambem o spam) para redefinir a senha.");
+      setFeedback("Email de recuperação enviado. Abra o link (confira também o spam) para redefinir a senha.");
     } catch (error) {
       console.error("[login] erro inesperado no reset", error);
-      setFeedback("Nao foi possivel enviar o email de recuperacao agora. Tente novamente em instantes.");
+      setFeedback("Não foi possível enviar o email de recuperação agora. Tente novamente em instantes.");
     } finally {
       setSending(false);
     }
@@ -371,7 +371,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
     }
 
     if (password !== confirmPassword) {
-      setFeedback("A confirmacao da senha nao bate.");
+      setFeedback("A confirmação da senha não bate.");
       return;
     }
 
@@ -396,7 +396,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
       setConfirmPassword("");
     } catch (error) {
       console.error("[login] erro inesperado ao redefinir senha", error);
-      setFeedback("Nao foi possivel salvar a nova senha agora. Tente novamente em instantes.");
+      setFeedback("Não foi possível salvar a nova senha agora. Tente novamente em instantes.");
     } finally {
       setSending(false);
     }

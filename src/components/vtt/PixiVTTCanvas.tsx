@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Minus, Plus, RotateCcw, X } from "lucide-react";
+import { Box, Eye, EyeOff, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
@@ -36,6 +36,8 @@ interface VTTCanvasProps {
 const DEFAULT_CAMERA: Camera = { x: 0, y: 0, zoom: 1 };
 const PERSPECTIVE_ANGLE = 34; // inclinacao da mesa 3D (tabletop estilo TaleSpire/Ordem)
 const PERSPECTIVE_PX = 1200; // distancia da camera (perspective CSS)
+const FOG_REVEAL_KEY = "aq:fog-auto-reveal";
+const FOG_REVEAL_RADIUS = 2.5;
 const PERSP_KEY = "aq:tabletop-3d";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -811,7 +813,7 @@ export default function PixiVTTCanvas({
     img.onerror = () => {
       if (cancelled) return;
       setMapSize(null);
-      setCanvasError("Mapa encontrado, mas a imagem nao abriu. Reenvie o arquivo no bucket publico de mapas.");
+      setCanvasError("Mapa encontrado, mas a imagem não abriu. Reenvie o arquivo no bucket publico de mapas.");
     };
     img.src = mapaUrl;
     return () => {
@@ -826,7 +828,7 @@ export default function PixiVTTCanvas({
       if (!active) return;
       if (error) {
         console.error("[PixiVTTCanvas] erro ao carregar tokens:", error);
-        setCanvasError("Nao foi possivel carregar tokens desta cena.");
+        setCanvasError("Não foi possível carregar tokens desta cena.");
         return;
       }
       setCanvasError("");
@@ -914,6 +916,53 @@ export default function PixiVTTCanvas({
     },
     [persistFog],
   );
+
+  // ── nevoa revela ao andar: personagens de jogador abrem a nevoa em volta ──
+  const [autoReveal, setAutoReveal] = useState(true);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(FOG_REVEAL_KEY);
+      if (raw !== null) setAutoReveal(raw === "1");
+    } catch {
+      /* storage indisponivel: mantem padrao */
+    }
+  }, []);
+  const toggleAutoReveal = useCallback(() => {
+    setAutoReveal((current) => {
+      const next = !current;
+      try {
+        window.localStorage.setItem(FOG_REVEAL_KEY, next ? "1" : "0");
+      } catch {
+        /* ignora */
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    // so o mestre escreve a nevoa; jogadores recebem pelo realtime
+    if (!canEditScene || !autoReveal || fogMapRef.current.size === 0) return;
+    const gs = scenePreferences.gridSize || 50;
+    const radius = FOG_REVEAL_RADIUS;
+    const next = new Set(fogMapRef.current);
+    let changed = false;
+    tokens.forEach((token) => {
+      if (!token.ficha_id || token.visible_to_players === false) return;
+      const cx = Math.floor(token.x / gs);
+      const cy = Math.floor(token.y / gs);
+      const r = Math.ceil(radius);
+      for (let dx = -r; dx <= r; dx += 1) {
+        for (let dy = -r; dy <= r; dy += 1) {
+          if (dx * dx + dy * dy > radius * radius) continue;
+          if (next.delete(`${cx + dx},${cy + dy}`)) changed = true;
+        }
+      }
+    });
+    if (!changed) return;
+    fogMapRef.current = next;
+    setFogMap(next);
+    persistFog();
+  }, [autoReveal, canEditScene, persistFog, scenePreferences.gridSize, tokens]);
 
   const updatePinchIfNeeded = (nextPointers: Map<number, Point>) => {
     if (nextPointers.size < 2) return false;
@@ -1084,7 +1133,7 @@ export default function PixiVTTCanvas({
       if (drag.moved && drag.lastPoint) {
         const finalPoint = drag.lastPoint;
         const anim = tokenAnimRef.current.get(drag.tokenId);
-        if (anim) { anim.x = finalPoint.x; anim.y = finalPoint.y; } // sem glide no proprio arrasto
+        if (anim) { anim.x = finalPoint.x; anim.y = finalPoint.y; } // sem glide no próprio arrasto
         setTokens((current) => current.map((entry) => (entry.id === drag.tokenId ? { ...entry, ...finalPoint } : entry)));
         void persistToken(drag.tokenId, finalPoint);
       }
@@ -1431,10 +1480,22 @@ export default function PixiVTTCanvas({
 
       {/* fog mode overlay hint */}
       {scenePreferences.toolMode === "fog" && (
-        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-2xl border border-white/10 bg-[#050a10]/80 px-4 py-2 text-center backdrop-blur-sm">
+        <div className="fixed bottom-24 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#8ab8ff]/16 bg-[#060b18]/88 px-4 py-2 backdrop-blur-md">
           <div className="text-[10px] font-black uppercase tracking-widest text-white/60">
-            Clique/arraste para cobrir · Clique em célula coberta para revelar
+            Arraste para cobrir · toque em célula coberta para revelar
           </div>
+          {canEditScene ? (
+            <button
+              type="button"
+              onClick={toggleAutoReveal}
+              aria-pressed={autoReveal}
+              title="Personagens de jogador revelam a névoa ao andar"
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] transition active:scale-95 ${autoReveal ? "border-[#8ab8ff]/55 bg-[#8ab8ff]/18 text-[#cfe0ff]" : "border-white/12 text-white/50 hover:text-white/80"}`}
+            >
+              {autoReveal ? <Eye size={12} /> : <EyeOff size={12} />}
+              Revelar ao andar
+            </button>
+          ) : null}
         </div>
       )}
 

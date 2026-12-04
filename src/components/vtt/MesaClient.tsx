@@ -51,7 +51,6 @@ type Cena = {
   snap_to_grid?: boolean | null;
   ambiance?: string | null;
   darkness?: boolean | null;
-  mode_3d?: boolean | null;
 };
 
 type FichaListItem = {
@@ -542,7 +541,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       setSalas((data ?? []) as Sala[]);
     } catch (error) {
       console.error("Erro ao carregar salas:", error);
-      setMesaError(errorMessage(error) || "Nao foi possivel carregar as sessoes.");
+      setMesaError(errorMessage(error) || "Não foi possível carregar as sessões.");
       if (isJwtExpired(error)) redirectLogin();
     } finally {
       setLoading(false);
@@ -570,7 +569,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       setCenaAtiva((current) => (current && next.some((cena) => cena.id === current.id) ? next.find((cena) => cena.id === current.id) ?? null : next[0] ?? null));
     } catch (error) {
       console.error("Erro ao carregar cenas:", error);
-      setMesaError(errorMessage(error) || "Nao foi possivel carregar cenas desta sessao.");
+      setMesaError(errorMessage(error) || "Não foi possível carregar cenas desta sessão.");
       if (isJwtExpired(error)) redirectLogin();
     }
   };
@@ -713,7 +712,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const criarSala = async () => {
     try {
       const session = await ensureSession();
-      const nome = newRoomNameDraft.trim() || `Sessao ${salas.length + 1}`;
+      const nome = newRoomNameDraft.trim() || `Sessão ${salas.length + 1}`;
       const { data, error } = await runFresh<Sala>(() => supabase.from("salas").insert([{ nome, user_id: session.user.id }]).select().single());
       if (error || !data) throw error ?? new Error("Falha ao criar sala.");
       setRole("mestre");
@@ -732,7 +731,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         redirectLogin();
         return;
       }
-      alert(`Falha ao criar sala: ${error?.message ?? "sessao invalida"}`);
+      alert(`Falha ao criar sala: ${error?.message ?? "sessão inválida"}`);
       if (isJwtExpired(error)) redirectLogin();
     }
   };
@@ -812,7 +811,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   };
 
   const excluirSala = async (sala: Sala) => {
-    const confirmar = window.confirm(`Excluir a sessao "${sala.nome}"? Cenas e tokens dessa sessao tambem serao removidos.`);
+    const confirmar = window.confirm(`Excluir a sessão "${sala.nome}"? Cenas e tokens dessa sessão também serão removidos.`);
     if (!confirmar) return;
 
     await runFresh(() => supabase.from("tokens").delete().eq("sala", sala.id));
@@ -854,7 +853,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   };
 
   const finalizarSala = async (sala: Sala) => {
-    const confirmar = window.confirm(`Finalizar a mesa "${sala.nome}"? Jogadores nao poderao mais entrar por convite, mas os dados ficam preservados.`);
+    const confirmar = window.confirm(`Finalizar a mesa "${sala.nome}"? Jogadores não poderão mais entrar por convite, mas os dados ficam preservados.`);
     if (!confirmar) return;
 
     const { data, error } = await runFresh<Sala>(() => supabase.from("salas").update({ status: "arquivada" }).eq("id", sala.id).select().single());
@@ -925,7 +924,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       );
 
       if (fichaError || !fichaCriada) {
-        throw fichaError ?? new Error("Nao foi possivel criar a ficha do monstro.");
+        throw fichaError ?? new Error("Não foi possível criar a ficha do monstro.");
       }
 
       const offset = tokens.length * 42;
@@ -966,7 +965,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     }
     const matched = findSalaByCode(salas, joinCode);
     if (!matched) {
-      setJoinError("Nao encontramos uma sala com esse codigo.");
+      setJoinError("Não encontramos uma sala com esse código.");
       return;
     }
     setJoinError("");
@@ -1146,12 +1145,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         <section className="aq-session-lobby">
           <div className="aq-session-hero">
             <div className="min-w-0">
-              <div className="aq-kicker">Diretorio de Mesas</div>
+              <div className="aq-kicker">Diretório de Mesas</div>
               <h1 className={`${cinzel.className} mt-3 text-4xl font-black tracking-[0.06em] text-[var(--aq-title)] md:text-6xl`}>
                 Escolha sua mesa
               </h1>
               <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--aq-text-muted)] md:text-base">
-                Crie sessoes como mestre, retorne a mesas em curso ou entre como jogador usando o codigo unico da sala.
+                Crie sessões como mestre, retorne a mesas em curso ou entre como jogador usando o código único da sala.
               </p>
             </div>
             <div className="aq-session-role">
@@ -1169,17 +1168,17 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           {role === "mestre" || !role ? (
             <div className="aq-session-grid">
               <div className="aq-session-create">
-                <div className="aq-kicker">Nova sessao</div>
+                <div className="aq-kicker">Nova sessão</div>
                 <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Preparar campanha</h2>
                 <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">
-                  Cada sala nasce com ID proprio e uma cena inicial. Voce entra no tabletop somente quando clicar em abrir.
+                  Cada sala nasce com ID próprio e uma cena inicial. Você entra no tabletop somente quando clicar em abrir.
                 </p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
                   <Input
                     label="Nome da sala"
                     value={newRoomNameDraft}
                     onChange={(event) => setNewRoomNameDraft(event.target.value)}
-                    placeholder={`Sessao ${salas.length + 1}`}
+                    placeholder={`Sessão ${salas.length + 1}`}
                   />
                   <Button className="self-end" onClick={criarSala}>
                     <Plus size={15} className="mr-1" /> Criar sala
@@ -1191,7 +1190,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="aq-kicker">Em curso</div>
-                    <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Sessoes ativas</h3>
+                    <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Sessões ativas</h3>
                   </div>
                   <Badge variant="info">{mesasDisponiveis.length} abertas</Badge>
                 </div>
@@ -1250,8 +1249,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             <div className="aq-session-grid aq-session-grid-player">
               <div className="aq-session-create">
                 <div className="aq-kicker">Entrada do aventureiro</div>
-                <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Entrar por codigo</h2>
-                <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">Use o ID que o mestre compartilhou. Mesas finalizadas nao aceitam entrada nova.</p>
+                <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Entrar por código</h2>
+                <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">Use o ID que o mestre compartilhou. Mesas finalizadas não aceitam entrada nova.</p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
                   <Input
                     label="Codigo da sala"
@@ -1273,7 +1272,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 <div className="mt-4 grid gap-3">
                   {recentSessions.length ? (
                     recentSessions.map((session) => (
-                      <button key={session.id} type="button" className="aq-room-card text-left" onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } else { setJoinError("Essa sessao recente nao esta mais em curso."); } }}>
+                      <button key={session.id} type="button" className="aq-room-card text-left" onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } else { setJoinError("Essa sessão recente não esta mais em curso."); } }}>
                         <span className="min-w-0">
                           <span className="block truncate text-base font-black text-[var(--aq-title)]">{session.nome_sala}</span>
                           <span className="mt-1 block font-mono text-xs font-black tracking-[0.24em] text-[var(--aq-accent)]">ID {session.codigo}</span>
@@ -1282,7 +1281,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                       </button>
                     ))
                   ) : (
-                    <div className="aq-empty-state">Nenhuma sessao recente neste dispositivo.</div>
+                    <div className="aq-empty-state">Nenhuma sessão recente neste dispositivo.</div>
                   )}
                 </div>
               </div>
@@ -1292,7 +1291,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           <div className="aq-session-board mt-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="aq-kicker">Historico</div>
+                <div className="aq-kicker">Histórico</div>
                 <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Mesas finalizadas</h3>
               </div>
               <Badge variant="secondary">{mesasFinalizadas.length} fechadas</Badge>
@@ -1314,7 +1313,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   </article>
                 ))
               ) : (
-                <div className="aq-empty-state md:col-span-2">Ainda nao ha mesas finalizadas.</div>
+                <div className="aq-empty-state md:col-span-2">Ainda não há mesas finalizadas.</div>
               )}
             </div>
           </div>
@@ -1327,7 +1326,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             <div>
               <div className="aq-kicker">Bridge Deck</div>
               <h1 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.06em] text-[var(--aq-title)] lg:text-3xl`}>Mesa Tatica</h1>
-              <p className="mt-2 text-xs leading-relaxed text-[var(--aq-text-muted)]">Sessao online, cenas e tokens em tempo real.</p>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--aq-text-muted)]">Sessão online, cenas e tokens em tempo real.</p>
             </div>
           </div>
 
@@ -1566,7 +1565,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                       <div className="min-w-0">
                         <div className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--aq-accent)]">Bestiario do Mestre</div>
                         <p className="mt-1 text-xs leading-relaxed text-[var(--aq-text-muted)]">
-                          Cria uma ficha de monstro/NPC e ja coloca o corpo no mapa.
+                          Cria uma ficha de monstro/NPC e já coloca o corpo no mapa.
                         </p>
                       </div>
                     </div>
@@ -1618,7 +1617,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               </Card>
               {recentSessions.length ? (
                 <div className="border border-white/10 bg-slate-950/70 p-4">
-                  <div className="aq-kicker">Sessoes recentes</div>
+                  <div className="aq-kicker">Sessões recentes</div>
                   <div className="mt-3 grid gap-1.5">
                     {recentSessions.map((session) => (
                       <button key={session.id} onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } }} className="flex items-center justify-between border border-white/10 bg-stone-950/70 px-3 py-2 text-left transition hover:border-cyan-300/30 hover:bg-cyan-400/10">

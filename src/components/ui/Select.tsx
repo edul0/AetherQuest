@@ -27,7 +27,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
   (
     {
       label,
-      placeholder = "Selecione uma opcao",
+      placeholder = "Selecione uma opção",
       options,
       value,
       onChange,
@@ -101,7 +101,7 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
             <div className="absolute top-full z-50 mt-2 w-full overflow-hidden rounded-aq border border-aq bg-aq-panel shadow-aq-float backdrop-blur-aq">
               <div className="aq-scrollbar max-h-64 overflow-y-auto p-1.5">
                 {options.length === 0 ? (
-                  <div className="px-4 py-3 text-center text-sm italic text-aq-text-muted">Nenhuma opcao disponivel</div>
+                  <div className="px-4 py-3 text-center text-sm italic text-aq-text-muted">Nenhuma opção disponível</div>
                 ) : (
                   options.map((option) => (
                     <button

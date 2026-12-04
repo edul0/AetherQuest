@@ -23,7 +23,7 @@ const TOKEN_IMAGE_SLOTS: Array<{ key: TokenImageKey; label: string; title: strin
     key: "portrait",
     label: "Bolinha",
     title: "Retrato circular",
-    description: "Use para HUD, barra inferior e fallback quando nao existir arte do mapa.",
+    description: "Use para HUD, barra inferior e fallback quando não existir arte do mapa.",
   },
   {
     key: "top",
@@ -59,7 +59,7 @@ function loadImage(file: File) {
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Nao foi possivel ler a imagem enviada."));
+      reject(new Error("Não foi possível ler a imagem enviada."));
     };
     image.src = url;
   });
@@ -69,7 +69,7 @@ function toPngBlob(canvas: HTMLCanvasElement) {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
-      else reject(new Error("Nao foi possivel gerar PNG transparente."));
+      else reject(new Error("Não foi possível gerar PNG transparente."));
     }, "image/png");
   });
 }
@@ -164,7 +164,7 @@ export default function TokenImagesPage() {
   useEffect(() => {
     if (!id || id === "undefined") {
       setLoading(false);
-      setError("ID da ficha invalido.");
+      setError("ID da ficha inválido.");
       return;
     }
 
@@ -185,7 +185,7 @@ export default function TokenImagesPage() {
         setError(fetchError.message);
         setFicha(null);
       } else if (!data) {
-        setError("Ficha nao encontrada ou sem permissao para leitura.");
+        setError("Ficha não encontrada ou sem permissão para leitura.");
         setFicha(null);
       } else {
         const normalized = data as FichaRecord;

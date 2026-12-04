@@ -258,7 +258,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
       if (!data) {
         setFallbackFicha(null);
-        setFichaLoadError("Ficha vinculada nao encontrada ou sem permissao para leitura.");
+        setFichaLoadError("Ficha vinculada não encontrada ou sem permissão para leitura.");
         return;
       }
 
@@ -294,7 +294,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
     if (error) {
       console.error("[TokenPanel] Erro ao vincular ficha:", error);
-      setActionError(`Nao foi possivel vincular ficha: ${error.message}`);
+      setActionError(`Não foi possível vincular ficha: ${error.message}`);
     }
 
     if (!error && data) {
@@ -312,7 +312,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     setActionError("");
     const { error } = await withFreshSession(() => supabase.from("tokens").update({ ficha_id: null }).eq("id", token.id));
     if (error) {
-      setActionError(`Nao foi possivel desvincular ficha: ${error.message}`);
+      setActionError(`Não foi possível desvincular ficha: ${error.message}`);
       setLoading(false);
       return;
     }
@@ -333,7 +333,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
     if (error) {
       console.error("[TokenPanel] Erro ao remover token:", error);
-      setActionError(`Nao foi possivel remover token: ${error.message}`);
+      setActionError(`Não foi possível remover token: ${error.message}`);
       setLoading(false);
       return;
     }
@@ -359,7 +359,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
     if (error) {
       console.error("[TokenPanel] Erro ao aplicar combate:", error.message);
-      setActionError(`Nao foi possivel aplicar combate: ${error.message}`);
+      setActionError(`Não foi possível aplicar combate: ${error.message}`);
     } else {
       const label = operation === "damage" ? "Dano" : "Cura";
       setLastCombatResult(`${label} em ${target.toUpperCase()}: ${result.entry.before} -> ${result.entry.after} (${result.entry.applied})`);
@@ -416,7 +416,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       const { error } = await withFreshSession(() => supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.token.ficha_id));
       if (error) {
         console.error("[TokenPanel] Erro no ataque cinematico:", error.message);
-        setActionError(`Nao foi possivel aplicar dano no alvo: ${error.message}`);
+        setActionError(`Não foi possível aplicar dano no alvo: ${error.message}`);
         setLoading(false);
         return;
       }
@@ -669,9 +669,9 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-400/10 text-amber-200 ring-1 ring-amber-400/20">
               <AlertTriangle size={20} />
             </div>
-            <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-amber-100">Ficha nao carregou</p>
+            <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-amber-100">Ficha não carregou</p>
             <p className="mb-4 text-[10px] leading-relaxed text-amber-100/70">
-              O token tem ficha vinculada, mas a mesa nao conseguiu ler essa ficha agora.
+              O token tem ficha vinculada, mas a mesa não conseguiu ler essa ficha agora.
               {fichaLoadError ? ` Erro: ${fichaLoadError}` : " Tentando sincronizar..."}
             </p>
             <div className="grid gap-2">

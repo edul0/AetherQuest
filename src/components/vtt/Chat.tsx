@@ -164,7 +164,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
   const rollDice = async (dice: string) => {
     const result = rollDiceFormula(dice);
     if (!result) {
-      alert("Formula invalida. Use exemplos como 1d20, 2d6+3 ou 1d8-1.");
+      alert("Formula inválida. Use exemplos como 1d20, 2d6+3 ou 1d8-1.");
       return;
     }
 
