@@ -176,6 +176,8 @@ const PIPS: Record<number, [number, number][]> = {
 };
 
 const LIGHT = norm([-0.45, -0.7, 0.85]);
+// raio do nucleo (fracao do tamanho) ~ esfera inscrita de cada solido
+const CORE: Record<string, number> = { "4": 0.34, "6": 0.62, "8": 0.6, "10": 0.62, pct: 0.62, unit: 0.62, "12": 0.78, "20": 0.8 };
 const REST_TILT = mat3mul(axisAngle([1, 0, 0], -0.36), axisAngle([0, 1, 0], 0.42));
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
@@ -246,7 +248,7 @@ function Die({ kind, value, size, delay, slotX, chosen, dimmed, tone, seed, labe
         const fill = fillRefs.current[i];
         if (!fill) return;
         const lit = Math.max(0, dot(apply(rot, face.n), LIGHT));
-        fill.style.setProperty("--lit", (0.28 + lit * 0.85).toFixed(3));
+        fill.style.setProperty("--lit", (0.5 + lit * 0.7).toFixed(3));
       });
       if (t >= 1 && !landedRef.current) {
         landedRef.current = true;
@@ -264,6 +266,8 @@ function Die({ kind, value, size, delay, slotX, chosen, dimmed, tone, seed, labe
       <div ref={shadowRef} className="aq-die-shadow" style={{ width: size * 1.1, top: size * 0.62 }} />
       {label ? <div className="aq-die-value" style={{ top: size * 0.78 }}>{label}</div> : null}
       <div className="aq-die-stage" style={{ width: size, height: size }}>
+        {/* nucleo: tapa frestas entre faces para o dado nunca parecer oco */}
+        <div className="aq-die-core" style={{ width: size * CORE[String(kind)], height: size * CORE[String(kind)] }} />
         <div ref={bodyRef} className="aq-die-body">
           {shape.faces.map((face, i) => {
             const w = face.R * 2 * S;
