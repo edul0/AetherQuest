@@ -81,7 +81,8 @@ export default function InitiativeTracker({
   const nextTurn = () => {
     const next = (currentTurnIndex + 1) % Math.max(1, sorted.length);
     const entry = sorted[next];
-    if (entry) onAnnounceTurn?.(entry.ficha?.nome_personagem ?? entry.token.nome ?? "Entidade", entry.token.id);
+    // token oculto nao revela posicao: anuncia so o nome
+    if (entry) onAnnounceTurn?.(entry.ficha?.nome_personagem ?? entry.token.nome ?? "Entidade", entry.token.visible_to_players === false ? undefined : entry.token.id);
     setCurrentTurnIndex(next);
   };
 
