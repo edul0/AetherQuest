@@ -16,6 +16,7 @@ import { PRESETS } from "@/src/lib/constants";
 import { useHandoutsSync } from "@/src/hooks/useHandoutsSync";
 import { useWakeLock } from "@/src/hooks/useWakeLock";
 import { useAmbientAudio } from "@/src/hooks/useAmbientAudio";
+import { bindSfxUnlock, isSfxEnabled, playSfx, setSfxEnabled } from "@/src/lib/sfx";
 import { PageLayout, PageShell, Card, CardHeader, CardContent, Button, Input, Badge, Alert, Select, H1, H2, Body, Caption, StatCard, StatGrid, Separator, FormGroup } from "@/src/components/ui";
 import type { SelectOption } from "@/src/components/ui/Select";
 
@@ -249,7 +250,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [sceneIntro, setSceneIntro] = useState<string | null>(null);
   const [initiativeOpen, setInitiativeOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  useEffect(() => {
+    // som mestre (efeitos + ambiente), salvo por aparelho
+    bindSfxUnlock();
+    setSoundOn(isSfxEnabled());
+  }, []);
+  useEffect(() => {
+    setSfxEnabled(soundOn);
+  }, [soundOn]);
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPersistedRef = useRef("");
   const combatChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -290,6 +299,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
   const playCombatFx = useCallback((event: CinematicCombatPayload) => {
     setCombatFx(event);
+    // camera enquadra atacante e alvo; som do golpe no momento do impacto
+    window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [event.attackerTokenId, event.targetTokenId], reason: "combat" } }));
+    playSfx(event.hit ? "hit" : "miss", { delayMs: event.hit ? 260 : 180 });
     // combate acontece DENTRO do tabuleiro: avanço do atacante + impacto + dano
     window.dispatchEvent(
       new CustomEvent("aq-combat-lunge", {
@@ -310,8 +322,10 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     }, 2600);
   }, []);
 
-  const playTurnBanner = useCallback((name: string) => {
+  const playTurnBanner = useCallback((name: string, tokenId?: string) => {
     setTurnBanner(name);
+    playSfx("turn");
+    if (tokenId) window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [tokenId], reason: "turn" } }));
     window.setTimeout(() => {
       setTurnBanner((current) => (current === name ? null : current));
     }, 2600);
@@ -341,8 +355,10 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         if (safe) playDiceFx(safe);
       })
       .on("broadcast", { event: "turn_announce" }, ({ payload }) => {
-        const name = (payload as { name?: string })?.name;
-        if (name) playTurnBanner(name);
+        const data = (payload ?? {}) as { name?: unknown; tokenId?: unknown };
+        const name = typeof data.name === "string" ? data.name.slice(0, 60) : "";
+        const tokenId = typeof data.tokenId === "string" ? data.tokenId.slice(0, 80) : undefined;
+        if (name) playTurnBanner(name, tokenId);
       })
       .on("broadcast", { event: "map_ping" }, ({ payload }) => {
         if (payload) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: payload }));
@@ -358,12 +374,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   }, [activeMesa, playCombatFx, playDiceFx, playTurnBanner, salaAtiva?.id]);
 
   const publishTurnAnnounce = useCallback(
-    (name: string) => {
-      playTurnBanner(name);
+    (name: string, tokenId?: string) => {
+      playTurnBanner(name, tokenId);
       void combatChannelRef.current?.send({
         type: "broadcast",
         event: "turn_announce",
-        payload: { name },
+        payload: { name, tokenId },
       });
     },
     [playTurnBanner],
@@ -1115,7 +1131,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           <div className="aq-hud-brand">
             <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{role === "mestre" ? "Dominio do Mestre" : "Mesa do Jogador"}</div>
           </div>
-          <button onClick={() => setSoundOn((current) => !current)} className="aq-hud-icon" aria-label="Som ambiente" aria-pressed={soundOn} title={soundOn ? "Silenciar ambiente" : "Som ambiente"}>{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
+          <button onClick={() => setSoundOn((current) => !current)} className="aq-hud-icon" aria-label="Som da mesa" aria-pressed={soundOn} title={soundOn ? "Silenciar som da mesa" : "Ligar som da mesa"}>{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
           <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button>
           <button onClick={toggleFullscreen} className="aq-hud-icon" aria-label={isFullscreen ? "Sair de tela cheia" : "Tela cheia"} title={isFullscreen ? "Sair de tela cheia" : "Tela cheia"}>{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-menu">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Menu"}</button>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { playSfx } from "@/src/lib/sfx";
 
 // ─────────────────────────────────────────────────────────────────────────
 // Dados 3D em CSS puro: poliedros reais (d4, d6, d8, d12, d20) montados
@@ -371,8 +372,10 @@ export function DiceRoll3D({ event }: { event: DiceRollEvent | null }) {
   useEffect(() => {
     setLanded(0);
     if (typeof window !== "undefined") setVw(window.innerWidth);
+    if (event?.id) playSfx("diceThrow");
   }, [event?.id]);
 
+  const verdictRef = useRef<string | null>(null);
   const expanded = useMemo(() => (event ? expandDice(event) : null), [event]);
   if (!event || !expanded || !mounted) return null;
   const { list, render } = expanded;
@@ -389,6 +392,12 @@ export function DiceRoll3D({ event }: { event: DiceRollEvent | null }) {
   const size = Math.round(Math.min(per > 4 ? 84 : per > 2 ? 104 : 128, (vw * 0.86) / per / 1.2));
   const gap = size * 1.2;
   const allLanded = landed >= per;
+
+  if (allLanded && verdictRef.current !== event.id) {
+    verdictRef.current = event.id;
+    // efeito sonoro fora do render
+    window.setTimeout(() => playSfx(isCrit ? "crit" : isFumble ? "fumble" : "diceLand"), 0);
+  }
 
   // a conta por extenso: deixa claro como o total saiu
   const base = pick === "max" ? Math.max(...values) : pick === "min" ? Math.min(...values) : values.reduce((sum, v) => sum + v, 0);

@@ -322,6 +322,22 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     setLoading(false);
   };
 
+  // luz que o token carrega na escuridao (condicao "luz:N", N em casas)
+  const lightTag = (Array.isArray(token?.conditions) ? token!.conditions! : []).find((c) => c.startsWith("luz:"));
+  const lightValue = lightTag ? Number(lightTag.slice(4)) : null;
+  const definirLuz = async (cells: number | null) => {
+    if (!token) return;
+    const base = (Array.isArray(token.conditions) ? token.conditions : []).filter((c) => !c.startsWith("luz:"));
+    const conditions = cells === null ? base : [...base, `luz:${cells}`];
+    setActionError("");
+    const { error } = await withFreshSession(() => supabase.from("tokens").update({ conditions }).eq("id", token.id));
+    if (error) {
+      setActionError(`Não foi possível ajustar a luz: ${error.message}`);
+      return;
+    }
+    onTokenUpdate({ ...token, conditions });
+  };
+
   const removerToken = async () => {
     if (!token) return;
     const shouldDelete = window.confirm(`Remover o token "${token.nome}" do mapa?`);
@@ -718,6 +734,33 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
             </div>
           </div>
         ) : null}
+
+        <div>
+          <p className="mb-1.5 text-[9px] font-black uppercase tracking-[0.2em] text-[#a3895c]">Luz na escuridão</p>
+          <div className="grid grid-cols-5 gap-1.5">
+            {([
+              { label: "Padrão", value: null },
+              { label: "Apagada", value: 0 },
+              { label: "Vela", value: 2 },
+              { label: "Lanterna", value: 4 },
+              { label: "Holofote", value: 7 },
+            ] as const).map((option) => {
+              const active = lightValue === option.value;
+              return (
+                <button
+                  key={option.label}
+                  type="button"
+                  onClick={() => void definirLuz(option.value)}
+                  aria-pressed={active}
+                  title={option.value === null ? "Jogador: lanterna; NPC: sem luz" : `${option.value} casas de luz`}
+                  className={`rounded-lg border px-1 py-2 text-[9px] font-black uppercase tracking-[0.06em] transition-all active:scale-95 ${active ? "border-[rgba(224,177,90,0.6)] bg-[rgba(224,177,90,0.16)] text-[#f3d9a0]" : "border-[#35223c] bg-[rgba(11,7,12,0.6)] text-white/70 hover:border-[rgba(224,177,90,0.3)]"}`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <button
           onClick={removerToken}

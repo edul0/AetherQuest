@@ -12,7 +12,7 @@ interface InitiativeTrackerProps {
   onSelectToken: (token: Token | null) => void;
   selectedTokenId: string | null;
   onClose: () => void;
-  onAnnounceTurn?: (name: string) => void;
+  onAnnounceTurn?: (name: string, tokenId?: string) => void;
 }
 
 type InitiativeEntry = {
@@ -34,7 +34,7 @@ const CONDITION_COLORS: Record<string, string> = {
 
 function getConditions(token: Token): string[] {
   return (Array.isArray(token.conditions) ? token.conditions : []).filter(
-    (c) => !c.startsWith("visual:") && !c.startsWith("cutout:")
+    (c) => !c.startsWith("visual:") && !c.startsWith("cutout:") && !c.startsWith("luz:")
   );
 }
 
@@ -81,7 +81,7 @@ export default function InitiativeTracker({
   const nextTurn = () => {
     const next = (currentTurnIndex + 1) % Math.max(1, sorted.length);
     const entry = sorted[next];
-    if (entry) onAnnounceTurn?.(entry.ficha?.nome_personagem ?? entry.token.nome ?? "Entidade");
+    if (entry) onAnnounceTurn?.(entry.ficha?.nome_personagem ?? entry.token.nome ?? "Entidade", entry.token.id);
     setCurrentTurnIndex(next);
   };
 
