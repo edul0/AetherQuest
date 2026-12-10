@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Eye, EyeOff, Minus, Plus, RotateCcw, Video, VideoOff, X } from "lucide-react";
+import { Box, Crosshair, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Video, VideoOff, X } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
@@ -140,8 +140,13 @@ type TokenAnim = {
   facing: number; // -1..1, gira suave ao mudar de direcao
   facingTarget: number;
   walk: number; // fase do passo
-  depthKey: string; // ultimo brilho aplicado (evita repintar todo frame)
+  depthKey: string; // ultimo filtro aplicado (evita repintar todo frame)
+  flash: number; // clarao de dano/cura (decai)
+  flashTone: "damage" | "heal" | "miss";
+  down: number; // 0 = de pe, 1 = tombado no chao
 };
+
+const DOWN_CONDITIONS = ["morto", "dead", "inconsciente", "unconscious", "caido", "prone"];
 
 type DustPuff = { x: number; y: number; start: number; strength: number };
 
@@ -175,7 +180,7 @@ export default function PixiVTTCanvas({
   const dragRef = useRef<DragState>(null);
   const latestTokensRef = useRef<Token[]>([]);
   const overlayDivRefs = useRef(new Map<string, HTMLDivElement>());
-  const overlayMetaRef = useRef(new Map<string, { width: number; height: number; yAnchor: number }>());
+  const overlayMetaRef = useRef(new Map<string, { width: number; height: number; yAnchor: number; downed: boolean; dead: boolean; hidden: boolean; selected: boolean }>());
   const pixiWrapperRefs = useRef(new Map<string, any>());
   const mapRafRef = useRef<number | null>(null);
   const pendingMapOffsetRef = useRef<Point | null>(null);
@@ -335,8 +340,24 @@ export default function PixiVTTCanvas({
   useEffect(() => {
     const map = overlayMetaRef.current;
     map.clear();
-    tokenImageOverlays.forEach((overlay) => map.set(overlay.id, { width: overlay.width, height: overlay.height, yAnchor: overlay.yAnchor }));
-  }, [tokenImageOverlays]);
+    tokenImageOverlays.forEach((overlay) => {
+      const token = tokens.find((entry) => entry.id === overlay.id);
+      const ficha = token?.ficha_id ? fichasMap[token.ficha_id] : null;
+      const conds = token ? tokenConditions(token).map((c) => c.toLowerCase()) : [];
+      const vida = ficha?.dados?.status?.vida;
+      const hp = typeof token?.hp === "number" && typeof token?.max_hp === "number" && token.max_hp > 0 ? token.hp : vida?.max ? vida.atual : null;
+      const dead = conds.includes("morto") || conds.includes("dead");
+      map.set(overlay.id, {
+        width: overlay.width,
+        height: overlay.height,
+        yAnchor: overlay.yAnchor,
+        dead,
+        downed: dead || DOWN_CONDITIONS.some((c) => conds.includes(c)) || (hp !== null && hp <= 0),
+        hidden: token?.visible_to_players === false,
+        selected: selectedTokenId === overlay.id,
+      });
+    });
+  }, [fichasMap, selectedTokenId, tokenImageOverlays, tokens]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -537,6 +558,13 @@ export default function PixiVTTCanvas({
     const handleCombatFloat = (event: Event) => {
       const detail = (event as CustomEvent<{ tokenId?: string; text?: string; tone?: CombatFloater["tone"] }>).detail;
       if (!detail?.tokenId || !detail.text) return;
+      const floatToken = latestTokensRef.current.find((entry) => entry.id === detail.tokenId);
+      if (floatToken?.visible_to_players === false && !canEditScene) return; // nao entrega posicao oculta
+      const hitAnim = tokenAnimRef.current.get(detail.tokenId);
+      if (hitAnim) {
+        hitAnim.flash = 1;
+        hitAnim.flashTone = detail.tone ?? "damage";
+      }
       const key = `float-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setCombatFloaters((current) => [...current, { key, tokenId: detail.tokenId!, text: detail.text!, tone: detail.tone ?? "damage" }]);
       window.setTimeout(() => {
@@ -545,7 +573,7 @@ export default function PixiVTTCanvas({
     };
     window.addEventListener("aq-combat-float", handleCombatFloat as EventListener);
     return () => window.removeEventListener("aq-combat-float", handleCombatFloat as EventListener);
-  }, []);
+  }, [canEditScene]);
 
   useEffect(() => {
     const handleLunge = (event: Event) => {
@@ -703,7 +731,7 @@ export default function PixiVTTCanvas({
           const ty = held ? dragPos!.y : token.y;
           let a = anim.get(token.id);
           if (!a) {
-            a = { x: tx, y: ty, vx: 0, vy: 0, lift: 0, squash: 0, facing: 1, facingTarget: 1, walk: 0, depthKey: "" };
+            a = { x: tx, y: ty, vx: 0, vy: 0, lift: 0, squash: 0, facing: 1, facingTarget: 1, walk: 0, depthKey: "", flash: 0, flashTone: "damage", down: 0 };
             anim.set(token.id, a);
           }
           const px = a.x;
@@ -802,18 +830,32 @@ export default function PixiVTTCanvas({
             if (div.style.zIndex !== zi) div.style.zIndex = zi;
             const pose = poseDivRefs.current.get(token.id);
             if (pose) {
-              const lean = clamp(a.vx * (held ? 2.2 : 1.2), -13, 13);
+              // tombado (caido/inconsciente/morto/PV 0): deita sobre a base
+              a.down += ((meta.downed && !held ? 1 : 0) - a.down) * Math.min(1, 0.12 * dt);
+              a.flash = Math.max(0, a.flash - 0.045 * dt);
+              const shake = a.flash > 0 && a.flashTone === "damage" ? Math.sin(t * 70) * 7 * a.flash : 0;
+              const lean = clamp(a.vx * (held ? 2.2 : 1.2), -13, 13) + a.down * 84 * (a.facing >= 0 ? 1 : -1);
               const sq = a.squash > 0 ? Math.sin(a.squash * Math.PI) * 0.16 : 0;
               const sx = a.facing * (1 + a.lift * 0.05 + sq);
               const sy = 1 + a.lift * 0.05 - sq * 0.9;
               const lift = (a.lift * LIFT_PX + hop) / Math.max(0.2, s);
-              pose.style.transform = `translate3d(0,${(-lift).toFixed(1)}px,0) rotate(${lean.toFixed(2)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
-              // profundidade atmosferica: o fundo da mesa fica mais escuro
+              pose.style.transform = `translate3d(${(shake / Math.max(0.2, s)).toFixed(1)}px,${(-lift).toFixed(1)}px,0) rotate(${lean.toFixed(2)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
+              // profundidade atmosferica + estado: selecao, clarao, tombado, oculto
               const depth = clamp(pr.y / Hscreen, 0, 1);
-              const bright = (0.72 + depth * 0.3 + a.lift * 0.08).toFixed(2);
-              if (bright !== a.depthKey) {
-                a.depthKey = bright;
-                pose.style.filter = `brightness(${bright}) saturate(${(0.82 + depth * 0.22).toFixed(2)})`;
+              const bright = 0.72 + depth * 0.3 + a.lift * 0.08;
+              const fq = Math.round(a.flash * 10) / 10;
+              const dq = Math.round(a.down * 10) / 10;
+              const key = `${bright.toFixed(2)}|${meta.selected ? 1 : 0}|${fq}|${a.flashTone}|${dq}|${meta.dead ? 1 : 0}|${meta.hidden && canEditScene ? 1 : 0}`;
+              if (key !== a.depthKey) {
+                a.depthKey = key;
+                const parts = [`brightness(${(bright * (1 + fq * 0.9) * (1 - dq * 0.25)).toFixed(2)})`, `saturate(${((0.82 + depth * 0.22) * (1 - dq * (meta.dead ? 0.9 : 0.55))).toFixed(2)})`];
+                if (fq > 0) {
+                  const glow = a.flashTone === "heal" ? "80,230,140" : a.flashTone === "miss" ? "230,230,255" : "255,50,60";
+                  parts.push(`drop-shadow(0 0 ${(4 + fq * 10).toFixed(0)}px rgba(${glow},${fq.toFixed(2)}))`);
+                }
+                if (meta.selected) parts.push("drop-shadow(0 0 1.5px #e0b15a) drop-shadow(0 0 1.5px #e0b15a) drop-shadow(0 0 10px rgba(224,177,90,0.55))");
+                pose.style.filter = parts.join(" ");
+                pose.style.opacity = meta.hidden && canEditScene ? "0.55" : "1";
               }
             }
           }
@@ -987,6 +1029,31 @@ export default function PixiVTTCanvas({
     };
   }, [cenaId]);
 
+  const patchToken = useCallback(async (tokenId: string, patch: Partial<Token>) => {
+    setTokens((current) => current.map((entry) => (entry.id === tokenId ? { ...entry, ...patch } : entry)));
+    const { error } = await withFreshSession(() => supabase.from("tokens").update(patch).eq("id", tokenId));
+    if (error) console.error("[PixiVTTCanvas] erro ao atualizar token:", error);
+  }, []);
+
+  // ── menu circular do token (segurar no celular / clique direito no PC) ──
+  const [radial, setRadial] = useState<{ tokenId: string; x: number; y: number } | null>(null);
+  const longPressRef = useRef<number | null>(null);
+  const clearLongPress = () => {
+    if (longPressRef.current) window.clearTimeout(longPressRef.current);
+    longPressRef.current = null;
+  };
+  const openRadial = (tokenId: string, x: number, y: number) => {
+    clearLongPress();
+    dragRef.current = null;
+    dragTokenPosRef.current = null;
+    hoverTokenRef.current = null;
+    if (canVibrate()) navigator.vibrate(18);
+    playSfx("pickup");
+    const W = sizeRef.current.width;
+    const H = sizeRef.current.height;
+    setRadial({ tokenId, x: clamp(x, 96, Math.max(96, W - 96)), y: clamp(y, 110, Math.max(110, H - 110)) });
+  };
+
   const persistToken = useCallback(async (tokenId: string, point: Point) => {
     const { error } = await withFreshSession(() => supabase.from("tokens").update({ x: point.x, y: point.y }).eq("id", tokenId));
     if (error) console.error("[PixiVTTCanvas] erro ao mover token:", error);
@@ -1152,17 +1219,18 @@ export default function PixiVTTCanvas({
 
   useEffect(() => {
     const onFocus = (event: Event) => {
-      if (!followCamRef.current || dragRef.current) return; // nunca briga com a mao do jogador
-      const detail = (event as CustomEvent<{ tokenIds?: string[]; points?: Point[]; reason?: string }>).detail ?? {};
+      const detail = (event as CustomEvent<{ tokenIds?: string[]; points?: Point[]; reason?: string; force?: boolean }>).detail ?? {};
+      if ((!followCamRef.current && !detail.force) || dragRef.current) return; // nunca briga com a mao do jogador
       const W = sizeRef.current.width;
       const H = sizeRef.current.height;
       if (!W || !H) return;
       const pts: Point[] = [];
       (detail.tokenIds ?? []).slice(0, 4).forEach((id) => {
-        const a = tokenAnimRef.current.get(id);
         const token = latestTokensRef.current.find((entry) => entry.id === id);
-        if (a) pts.push({ x: a.x, y: a.y });
-        else if (token) pts.push({ x: token.x, y: token.y });
+        // token oculto: a camera do jogador nao pode entregar onde ele esta
+        if (!token || (token.visible_to_players === false && !canEditScene)) return;
+        const a = tokenAnimRef.current.get(id);
+        pts.push(a ? { x: a.x, y: a.y } : { x: token.x, y: token.y });
       });
       (detail.points ?? []).slice(0, 4).forEach((p) => {
         if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) pts.push({ x: p.x, y: p.y });
@@ -1191,7 +1259,7 @@ export default function PixiVTTCanvas({
     };
     window.addEventListener("aq-camera-focus", onFocus as EventListener);
     return () => window.removeEventListener("aq-camera-focus", onFocus as EventListener);
-  }, [setCameraTarget]);
+  }, [canEditScene, setCameraTarget]);
 
   // ── enquadramento: centraliza nos personagens (ou no mapa) ao abrir a cena ──
   const computeFraming = useCallback((): Camera | null => {
@@ -1403,6 +1471,15 @@ export default function PixiVTTCanvas({
         // tocar = selecionar (no pointerUp); arrastar = mover. NAO abre a ficha no toque.
         dragRef.current = { type: "token", tokenId: token.id, startPointer: point, startToken: { x: token.x, y: token.y }, moved: false };
         hoverTokenRef.current = token.id; // ja sobe um pouco ao encostar o dedo
+        clearLongPress();
+        if (event.pointerType !== "mouse") {
+          const cx = event.clientX;
+          const cy = event.clientY;
+          longPressRef.current = window.setTimeout(() => {
+            const current = dragRef.current;
+            if (current?.type === "token" && current.tokenId === token.id && !current.moved) openRadial(token.id, cx, cy);
+          }, 480);
+        }
       } else {
         // arrastar o vazio no modo selecao = pan da camera (otimo no touch)
         onSelectToken(null);
@@ -1442,6 +1519,7 @@ export default function PixiVTTCanvas({
       const moveDist = Math.hypot(point.x - drag.startPointer.x, point.y - drag.startPointer.y);
       if (!drag.moved && moveDist < 9) return;
       if (!drag.moved) {
+        clearLongPress();
         if (canVibrate()) navigator.vibrate(8);
         playSfx("pickup");
       }
@@ -1492,6 +1570,7 @@ export default function PixiVTTCanvas({
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    clearLongPress();
     pointersRef.current.delete(event.pointerId);
     const drag = dragRef.current;
     if (drag?.type === "token") {
@@ -1768,6 +1847,12 @@ export default function PixiVTTCanvas({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onPointerLeave={() => { hoverTokenRef.current = null; }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (scenePreferences.toolMode !== "select") return;
+        const token = hitOverlayAt(event.clientX, event.clientY) ?? hitTokenAt(screenToWorld(pointerFromEvent(event.nativeEvent as unknown as PointerEvent)));
+        if (token) openRadial(token.id, event.clientX, event.clientY);
+      }}
       onWheel={(event) => {
         event.preventDefault();
         zoomAt({ x: event.clientX, y: event.clientY }, targetCamRef.current.zoom * (event.deltaY > 0 ? 0.9 : 1.1));
@@ -1845,6 +1930,83 @@ export default function PixiVTTCanvas({
         ))}
       </div>
 
+      {/* menu circular do token */}
+      {radial
+        ? (() => {
+            const token = tokens.find((entry) => entry.id === radial.tokenId);
+            if (!token) return null;
+            const conds = tokenConditions(token);
+            const downed = conds.some((c) => DOWN_CONDITIONS.includes(c.toLowerCase()));
+            const lightTag = conds.find((c) => c.startsWith("luz:"));
+            const lightCycle: Array<number | null> = [null, 0, 4, 7];
+            const lightNow = lightTag ? Number(lightTag.slice(4)) : null;
+            const lightNext = lightCycle[(Math.max(0, lightCycle.indexOf(lightNow)) + 1) % lightCycle.length];
+            const close = () => setRadial(null);
+            const actions = [
+              { key: "info", label: "Detalhes", icon: <Info size={17} />, run: () => onSelectToken(token) },
+              { key: "focus", label: "Focar", icon: <Crosshair size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [token.id], reason: "turn", force: true } })) },
+              { key: "ping", label: "Ping", icon: <MapPin size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq-map-ping-request", { detail: { x: token.x, y: token.y } })) },
+              ...(canEditScene
+                ? [
+                    {
+                      key: "light",
+                      label: lightNext === null ? "Luz padrão" : lightNext === 0 ? "Apagar luz" : lightNext === 4 ? "Lanterna" : "Holofote",
+                      icon: <Flame size={17} />,
+                      run: () => {
+                        const base = conds.filter((c) => !c.startsWith("luz:"));
+                        void patchToken(token.id, { conditions: lightNext === null ? base : [...base, `luz:${lightNext}`] });
+                      },
+                    },
+                    {
+                      key: "hide",
+                      label: token.visible_to_players === false ? "Revelar" : "Ocultar",
+                      icon: token.visible_to_players === false ? <Eye size={17} /> : <EyeOff size={17} />,
+                      run: () => void patchToken(token.id, { visible_to_players: token.visible_to_players === false }),
+                    },
+                    {
+                      key: "down",
+                      label: downed ? "Levantar" : "Derrubar",
+                      icon: <Skull size={17} />,
+                      run: () => {
+                        const base = conds.filter((c) => !DOWN_CONDITIONS.includes(c.toLowerCase()));
+                        void patchToken(token.id, { conditions: downed ? base : [...base, "caido"] });
+                      },
+                    },
+                  ]
+                : []),
+            ];
+            const R = 78;
+            return (
+              <>
+                {/* o tabuleiro captura o ponteiro: o menu nao deixa o toque descer ate ele */}
+                <button type="button" className="fixed inset-0 z-[70] cursor-default bg-black/25" aria-label="Fechar menu do token" onPointerDown={(event) => event.stopPropagation()} onClick={close} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); close(); }} />
+                <div className="aq-radial fixed z-[71]" style={{ left: radial.x, top: radial.y }} role="menu" aria-label={`Ações de ${tokenName(token, null)}`} onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()}>
+                  <div className="aq-radial-hub">{tokenName(token, null)}</div>
+                  {actions.map((action, index) => {
+                    const angle = -Math.PI / 2 + (index / actions.length) * Math.PI * 2;
+                    return (
+                      <button
+                        key={action.key}
+                        type="button"
+                        role="menuitem"
+                        className="aq-radial-item"
+                        style={{ "--rx": `${(Math.cos(angle) * R).toFixed(1)}px`, "--ry": `${(Math.sin(angle) * R).toFixed(1)}px`, "--i": index } as React.CSSProperties}
+                        onClick={() => {
+                          action.run();
+                          close();
+                        }}
+                      >
+                        {action.icon}
+                        <span>{action.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()
+        : null}
+
       {/* map pings (posicionados pelo ticker) */}
       {mapPings.map((ping) => (
         <div
@@ -1905,7 +2067,7 @@ export default function PixiVTTCanvas({
       )}
 
       <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_60%,rgba(6,4,6,0.42)_100%)]" />
-      <div className="aq-hud-fade fixed right-2 top-[128px] z-40 flex items-center gap-1 rounded-full border border-[#e0b15a]/16 bg-[#100a12]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
+      <div className="aq-hud-fade aq-zoom-dock-v2 fixed right-2 top-[128px] z-40 flex items-center gap-1 rounded-full border border-[#e0b15a]/16 bg-[#100a12]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
         <button className="rounded-full border border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e0b15a]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
           <Plus size={14} />
         </button>

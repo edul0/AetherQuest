@@ -3542,3 +3542,154 @@ body[data-aq-focus="1"] .aq-hud-fade {
 .aq-die-root[data-dimmed="true"] {
   filter: brightness(0.72) saturate(0.75) !important;
 }
+
+/* menu circular do token */
+.aq-radial {
+  width: 0;
+  height: 0;
+}
+
+.aq-radial-hub {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 7.5rem;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  border: 1px solid rgba(224, 177, 90, 0.5);
+  border-radius: 999px;
+  background: rgba(14, 9, 16, 0.92);
+  padding: 0.35rem 0.7rem;
+  color: #f3d9a0;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: aq-chip-pop 300ms var(--aq-ease-spring) both;
+}
+
+.aq-radial-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  width: 3.4rem;
+  height: 3.4rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid rgba(224, 177, 90, 0.45);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(60, 40, 70, 0.98), rgba(18, 11, 22, 0.98));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 236, 200, 0.12);
+  color: #f3d9a0;
+  transform: translate(calc(-50% + var(--rx)), calc(-50% + var(--ry)));
+  animation: aq-radial-in 340ms var(--aq-ease-spring) both;
+  animation-delay: calc(var(--i) * 30ms);
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.aq-radial-item span {
+  max-width: 3.1rem;
+  overflow: hidden;
+  font-size: 0.5rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.aq-radial-item:hover,
+.aq-radial-item:focus-visible {
+  border-color: #f3d9a0;
+  background: radial-gradient(circle at 35% 30%, rgba(120, 84, 40, 0.98), rgba(40, 24, 14, 0.98));
+}
+
+@keyframes aq-radial-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  to { opacity: 1; transform: translate(calc(-50% + var(--rx)), calc(-50% + var(--ry))); }
+}
+
+/* ── celular em paisagem: HUD compacto nas bordas, mesa livre no centro ── */
+@media (orientation: landscape) and (max-height: 500px) {
+  .aq-hud-topbar {
+    top: max(0.4rem, env(safe-area-inset-top)) !important;
+    left: max(0.5rem, env(safe-area-inset-left)) !important;
+    right: auto !important;
+    gap: 0.35rem !important;
+  }
+
+  .aq-hud-topbar .aq-hud-brand {
+    display: none !important;
+  }
+
+  .aq-hud-icon,
+  .aq-hud-menu {
+    min-height: 2.25rem !important;
+    min-width: 2.25rem !important;
+    height: 2.25rem !important;
+  }
+
+  .aq-vtt-strip {
+    top: max(0.4rem, env(safe-area-inset-top)) !important;
+    left: auto !important;
+    right: 7.6rem !important;
+    max-width: 34vw !important;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+
+  .aq-vtt-strip > div:first-child {
+    display: none !important;
+  }
+
+  .aq-zoom-dock-v2 {
+    top: max(0.4rem, env(safe-area-inset-top)) !important;
+    right: max(0.5rem, env(safe-area-inset-right)) !important;
+    flex-direction: column;
+  }
+
+  .aq-zoom-dock-v2 > div:last-child {
+    display: none !important;
+  }
+
+  .aq-roster-dock {
+    left: 50% !important;
+    right: auto !important;
+    bottom: max(0.4rem, env(safe-area-inset-bottom)) !important;
+    max-width: 52vw !important;
+    transform: translateX(-50%) !important;
+    padding: 0.3rem !important;
+  }
+
+  .aq-roster-card {
+    width: 8.4rem !important;
+    min-width: 8.4rem !important;
+    padding: 0.4rem !important;
+  }
+
+  .aq-roster-card > *:nth-child(n + 3) {
+    display: none !important;
+  }
+
+  .aq-chat-toggle {
+    bottom: max(0.5rem, env(safe-area-inset-bottom)) !important;
+    left: max(0.5rem, env(safe-area-inset-left)) !important;
+  }
+
+  .aq-tools-toggle {
+    bottom: max(0.5rem, env(safe-area-inset-bottom)) !important;
+    right: max(3.6rem, env(safe-area-inset-right)) !important;
+  }
+
+  .aq-handout-dock {
+    top: 3.2rem !important;
+    bottom: auto !important;
+    left: max(0.5rem, env(safe-area-inset-left)) !important;
+    right: auto !important;
+    width: 10.5rem !important;
+  }
+}

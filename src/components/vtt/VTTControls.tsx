@@ -187,7 +187,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
     <>
       <button
         onClick={() => setPanelOpen(true)}
-        className="aq-hud-fade fixed bottom-[104px] right-3 z-50 flex items-center gap-2 rounded-full border border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.92)] px-4 py-3 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md md:bottom-5 md:right-4"
+        className="aq-hud-fade aq-tools-toggle fixed bottom-[104px] right-3 z-50 flex items-center gap-2 rounded-full border border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.92)] px-4 py-3 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md md:bottom-5 md:right-4"
       >
         <SlidersHorizontal size={15} />
         Ferramentas
