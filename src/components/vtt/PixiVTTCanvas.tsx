@@ -1378,6 +1378,7 @@ export default function PixiVTTCanvas({
     let best: Token | null = null;
     let bestZ = -Infinity;
     for (const token of latestTokensRef.current) {
+      if (token.visible_to_players === false && !canEditScene) continue; // oculto: jogador nao acerta
       const el = poseDivRefs.current.get(token.id);
       if (!el) continue;
       const r = el.getBoundingClientRect();
@@ -1404,6 +1405,7 @@ export default function PixiVTTCanvas({
     let best: Token | null = null;
     let bestZ = -Infinity;
     for (const token of list) {
+      if (token.visible_to_players === false && !canEditScene) continue; // oculto: jogador nao acerta
       const a = tokenAnimRef.current.get(token.id) ?? { x: token.x, y: token.y };
       const radius = resolveTokenSize(token, sizeRef.current.width) * 0.52;
       if (Math.hypot(worldPoint.x - a.x, worldPoint.y - a.y) <= radius) {
@@ -1934,7 +1936,7 @@ export default function PixiVTTCanvas({
       {radial
         ? (() => {
             const token = tokens.find((entry) => entry.id === radial.tokenId);
-            if (!token) return null;
+            if (!token || (token.visible_to_players === false && !canEditScene)) return null;
             const conds = tokenConditions(token);
             const downed = conds.some((c) => DOWN_CONDITIONS.includes(c.toLowerCase()));
             const lightTag = conds.find((c) => c.startsWith("luz:"));
