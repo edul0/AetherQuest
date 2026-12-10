@@ -124,12 +124,28 @@ export function useAmbientAudio(preset: AmbiancePreset, enabled: boolean) {
     if (ctx.state === "suspended") void ctx.resume();
     teardown();
     if (preset !== "none") voicesRef.current = build(ctx, masterRef.current, preset);
-    const target = preset === "none" ? 0 : 0.45;
+    const target = preset === "none" ? 0 : 0.32;
     const now = ctx.currentTime;
     masterRef.current.gain.cancelScheduledValues(now);
     masterRef.current.gain.setValueAtTime(masterRef.current.gain.value, now);
     masterRef.current.gain.linearRampToValueAtTime(target, now + 1.6);
   }, [preset, enabled]);
+
+  // som ligado por padrao: o navegador so libera audio depois de um gesto,
+  // entao retoma o contexto no primeiro toque/clique
+  useEffect(() => {
+    if (!enabled) return;
+    const resume = () => {
+      const ctx = ctxRef.current;
+      if (ctx && ctx.state === "suspended") void ctx.resume();
+    };
+    window.addEventListener("pointerdown", resume, { passive: true });
+    window.addEventListener("keydown", resume);
+    return () => {
+      window.removeEventListener("pointerdown", resume);
+      window.removeEventListener("keydown", resume);
+    };
+  }, [enabled]);
 
   useEffect(() => () => { teardown(); try { ctxRef.current?.close(); } catch { /* noop */ } }, []);
 }

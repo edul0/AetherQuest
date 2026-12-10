@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Eye, EyeOff, Minus, Plus, RotateCcw, X } from "lucide-react";
+import { Box, Eye, EyeOff, Minus, Plus, RotateCcw, Video, VideoOff, X } from "lucide-react";
+import { playSfx } from "@/src/lib/sfx";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
@@ -43,6 +44,18 @@ const PERSP_KEY = "aq:tabletop-3d";
 // (antes ele se encaixava na tela de cada um e os tokens desalinhavam entre PC e celular)
 const MAP_REF = { width: 1600, height: 900 };
 const LIFT_PX = 26; // altura que a miniatura sobe quando e pega
+const CAM_FOLLOW_KEY = "aq:cam-follow";
+
+// luz que o token carrega, em casas: condicao "luz:N"; jogador = lanterna padrao
+function tokenLightCells(token: Token) {
+  const tag = tokenConditions(token).find((condition) => condition.startsWith("luz:"));
+  if (tag) {
+    const n = Number(tag.slice(4));
+    return Number.isFinite(n) ? clamp(n, 0, 12) : 0;
+  }
+  return token.ficha_id ? 3.5 : 0;
+}
+
 const canVibrate = () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -509,6 +522,8 @@ export default function PixiVTTCanvas({
     const handleMapPing = (event: Event) => {
       const detail = (event as CustomEvent<MapPing>).detail;
       if (!detail?.id) return;
+      playSfx("ping", { minGapMs: 120 });
+      window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { points: [{ x: detail.x, y: detail.y }], reason: "ping" } }));
       setMapPings((current) => [...current.filter((ping) => ping.id !== detail.id), detail]);
       window.setTimeout(() => {
         setMapPings((current) => current.filter((ping) => ping.id !== detail.id));
@@ -713,13 +728,16 @@ export default function PixiVTTCanvas({
             a.squash = 1;
             dustRef.current.push({ x: a.x, y: a.y, start: performance.now(), strength: 1 });
             if (canVibrate()) navigator.vibrate(14);
+            playSfx("drop", { minGapMs: 80 });
           }
           a.squash = Math.max(0, a.squash - 0.06 * dt);
 
           // passo: pulinhos enquanto anda (mini sendo levada pela mesa)
+          const prevStep = Math.floor(a.walk / Math.PI);
           if (speed > 0.25 && !held) a.walk += speed * 0.07 * dt;
           else a.walk += (Math.round(a.walk / Math.PI) * Math.PI - a.walk) * Math.min(1, 0.2 * dt);
           const stepAmp = held ? 0 : Math.min(1, speed / 3);
+          if (stepAmp > 0.35 && Math.floor(a.walk / Math.PI) !== prevStep) playSfx("step", { key: `step-${token.id}`, minGapMs: 160 });
           const hop = Math.abs(Math.sin(a.walk)) * 9 * stepAmp;
 
           // vira o corpo ao mudar de direcao horizontal (como girar a miniatura)
@@ -869,9 +887,13 @@ export default function PixiVTTCanvas({
               let mask = "";
               for (const token of toks) {
                 if (token.visible_to_players === false && !canEditScene) continue;
+                const cells = tokenLightCells(token);
+                if (cells <= 0) continue; // monstros nao brilham: so aparecem dentro da luz dos outros
                 const a = anim.get(token.id) ?? { x: token.x, y: token.y };
                 const pr = project((a.x - cam.x) * z, (a.y - cam.y) * z);
-                const R = Math.max(40, resolveTokenSize(token, sizeRef.current.width) * 2.7 * z * pr.k);
+                const ph = idlePhase(token.id) * 3;
+                const flicker = 1 + Math.sin(t * 7.3 + ph) * 0.025 + Math.sin(t * 13.1 + ph * 1.7) * 0.015;
+                const R = Math.max(30, cells * gridParamsRef.current.size * z * pr.k * flicker);
                 mask += `${mask ? "," : ""}radial-gradient(circle ${R.toFixed(0)}px at ${pr.x.toFixed(0)}px ${pr.y.toFixed(0)}px, transparent 0%, transparent 54%, black 100%)`;
               }
               lightEl.style.maskImage = mask || "none";
@@ -1107,6 +1129,69 @@ export default function PixiVTTCanvas({
     img.src = mapaUrl;
     return () => { cancelled = true; };
   }, [mapFrame, mapaUrl, pixiReady]);
+
+  // ── camera diretora: segue turno, combate e pings (desligavel) ─────────
+  const [followCam, setFollowCam] = useState(true);
+  const followCamRef = useRef(true);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CAM_FOLLOW_KEY);
+      if (raw !== null) setFollowCam(raw === "1");
+    } catch {
+      /* sem storage */
+    }
+  }, []);
+  useEffect(() => {
+    followCamRef.current = followCam;
+    try {
+      window.localStorage.setItem(CAM_FOLLOW_KEY, followCam ? "1" : "0");
+    } catch {
+      /* sem storage */
+    }
+  }, [followCam]);
+
+  useEffect(() => {
+    const onFocus = (event: Event) => {
+      if (!followCamRef.current || dragRef.current) return; // nunca briga com a mao do jogador
+      const detail = (event as CustomEvent<{ tokenIds?: string[]; points?: Point[]; reason?: string }>).detail ?? {};
+      const W = sizeRef.current.width;
+      const H = sizeRef.current.height;
+      if (!W || !H) return;
+      const pts: Point[] = [];
+      (detail.tokenIds ?? []).slice(0, 4).forEach((id) => {
+        const a = tokenAnimRef.current.get(id);
+        const token = latestTokensRef.current.find((entry) => entry.id === id);
+        if (a) pts.push({ x: a.x, y: a.y });
+        else if (token) pts.push({ x: token.x, y: token.y });
+      });
+      (detail.points ?? []).slice(0, 4).forEach((p) => {
+        if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) pts.push({ x: p.x, y: p.y });
+      });
+      if (!pts.length) return;
+      const cur = targetCamRef.current;
+      const minX = Math.min(...pts.map((p) => p.x));
+      const maxX = Math.max(...pts.map((p) => p.x));
+      const minY = Math.min(...pts.map((p) => p.y));
+      const maxY = Math.max(...pts.map((p) => p.y));
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      if (detail.reason === "ping") {
+        // so vai ate o ping se ele estiver fora da tela (com folga)
+        const sx = (cx - cur.x) * cur.zoom;
+        const sy = (cy - cur.y) * cur.zoom;
+        if (sx > W * 0.12 && sx < W * 0.88 && sy > H * 0.15 && sy < H * 0.85) return;
+      }
+      const mobile = W < 768;
+      const pad = resolveTokenSize(latestTokensRef.current[0] ?? ({} as Token), W) * 1.4;
+      const fit = Math.min(W / (maxX - minX + pad * 2), H / (maxY - minY + pad * 2));
+      const want = detail.reason === "combat" ? cur.zoom * 1.12 : cur.zoom;
+      const zoom = clamp(Math.min(fit, Math.max(cur.zoom, want)), 0.45, mobile ? 1.1 : 1.4);
+      camVelRef.current = { x: 0, y: 0 };
+      setCameraTarget({ x: cx - W / (2 * zoom), y: cy - pad * 0.2 - H / (2 * zoom), zoom });
+    };
+    window.addEventListener("aq-camera-focus", onFocus as EventListener);
+    return () => window.removeEventListener("aq-camera-focus", onFocus as EventListener);
+  }, [setCameraTarget]);
 
   // ── enquadramento: centraliza nos personagens (ou no mapa) ao abrir a cena ──
   const computeFraming = useCallback((): Camera | null => {
@@ -1356,7 +1441,10 @@ export default function PixiVTTCanvas({
       // limiar: so vira "arrasto" depois de mover ~9px — um toque curto continua sendo seleção
       const moveDist = Math.hypot(point.x - drag.startPointer.x, point.y - drag.startPointer.y);
       if (!drag.moved && moveDist < 9) return;
-      if (!drag.moved && canVibrate()) navigator.vibrate(8);
+      if (!drag.moved) {
+        if (canVibrate()) navigator.vibrate(8);
+        playSfx("pickup");
+      }
       const z = renderCamRef.current.zoom;
       const next = snapPoint(
         {
@@ -1591,7 +1679,7 @@ export default function PixiVTTCanvas({
 
       // ── condition badge dots ──────────────────────────────────────────
       const conditions = tokenConditions(token)
-        .filter((c) => !c.startsWith("visual:") && !c.startsWith("cutout:"))
+        .filter((c) => !c.startsWith("visual:") && !c.startsWith("cutout:") && !c.startsWith("luz:"))
         .slice(0, 5);
       if (conditions.length > 0) {
         const dotR = Math.max(5, tokenPx * 0.1);
@@ -1826,6 +1914,15 @@ export default function PixiVTTCanvas({
         </button>
         <button className="rounded-full border border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e0b15a]/45 active:scale-90 md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget(computeFraming() ?? { ...DEFAULT_CAMERA }); }} aria-label="Enquadrar a cena">
           <RotateCcw size={14} />
+        </button>
+        <button
+          className={`rounded-full border p-2 transition md:p-2.5 ${followCam ? "border-[#e0b15a]/60 bg-[#e0b15a]/20 text-[#f3d9a0]" : "border-[#e0b15a]/18 text-white hover:border-[#e0b15a]/45 active:scale-90"}`}
+          onClick={() => setFollowCam((v) => !v)}
+          aria-label="Câmera segue a ação"
+          aria-pressed={followCam}
+          title={followCam ? "Câmera segue turno, combate e pings" : "Câmera livre"}
+        >
+          {followCam ? <Video size={14} /> : <VideoOff size={14} />}
         </button>
         <button
           className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#e0b15a]/60 bg-[#e0b15a]/20 text-[#f8edd6]" : "border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] hover:border-[#e0b15a]/45 active:scale-90"}`}
