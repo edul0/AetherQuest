@@ -184,7 +184,7 @@ export interface FichaVTTSnapshot {
   };
 }
 
-export type VTTToolMode = "select" | "pan" | "measure" | "map" | "fog";
+export type VTTToolMode = "select" | "pan" | "measure" | "map" | "fog" | "walls";
 
 export type AmbiancePreset = "none" | "dust" | "embers" | "snow" | "arcane" | "rain";
 

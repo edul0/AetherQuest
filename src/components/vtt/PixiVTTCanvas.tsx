@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Crosshair, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Video, VideoOff, X } from "lucide-react";
+import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
+import { distanceToSegment, sanitizeWalls, visibilityPolygon, type Wall } from "@/src/lib/visibility";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
@@ -18,6 +19,7 @@ type DragState =
   | { type: "pinch"; distance: number; center: Point; camera: Camera }
   | { type: "measure"; startWorld: Point; endWorld: Point }
   | { type: "fog"; painting: boolean }
+  | { type: "wall"; start: Point; end: Point }
   | null;
 
 // Fog cell key = "gx,gy" in grid units
@@ -222,8 +224,19 @@ export default function PixiVTTCanvas({
   const sizeRef = useRef({ width: 1, height: 1 });
   const boardPlaneRef = useRef<HTMLDivElement | null>(null);
   const perspRef = useRef(false);
-  const lightingRef = useRef<HTMLDivElement | null>(null);
+  const lightingRef = useRef<HTMLCanvasElement | null>(null);
   const darknessRef = useRef(false);
+  // paredes / portas da cena (bloqueiam luz e visao)
+  const [walls, setWalls] = useState<Wall[]>([]);
+  const wallsRef = useRef<Wall[]>([]);
+  const wallsVersionRef = useRef(0);
+  const wallLayerRef = useRef<any>(null);
+  const wallPersistTimerRef = useRef<number | null>(null);
+  const wallPersistUnavailableRef = useRef(false);
+  const visionCacheRef = useRef(new Map<string, { key: string; poly: Array<{ x: number; y: number }> }>());
+  const [wallEraser, setWallEraser] = useState(false);
+  const [playerPreview, setPlayerPreview] = useState(false);
+  const playerPreviewRef = useRef(false);
   const fxLayerRef = useRef<any>(null);
   const lungeRef = useRef<{ attackerId: string; targetId: string; hit: boolean; start: number } | null>(null);
 
@@ -525,6 +538,95 @@ export default function PixiVTTCanvas({
     };
   }, [canEditScene, cenaId]);
 
+  // ── paredes: carregadas da cena e sincronizadas (coluna opcional) ──────
+  const applyWalls = useCallback((next: Wall[]) => {
+    wallsRef.current = next;
+    wallsVersionRef.current += 1;
+    visionCacheRef.current.clear();
+    setWalls(next);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    applyWalls([]);
+    void (async () => {
+      const { data, error } = await supabase.from("cenas").select("walls").eq("id", cenaId).maybeSingle();
+      if (!active || error || !data) return; // banco sem a coluna: segue sem paredes salvas
+      applyWalls(sanitizeWalls((data as { walls?: unknown }).walls));
+    })();
+    const channel = supabase
+      .channel(`walls_sync_${cenaId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "cenas", filter: `id=eq.${cenaId}` }, (payload) => {
+        if (canEditScene) return; // o mestre e a fonte da verdade
+        const raw = (payload.new as { walls?: unknown })?.walls;
+        if (raw !== undefined) applyWalls(sanitizeWalls(raw));
+      })
+      .subscribe();
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [applyWalls, canEditScene, cenaId]);
+
+  const updateWalls = useCallback(
+    (next: Wall[]) => {
+      applyWalls(next);
+      if (!canEditScene || wallPersistUnavailableRef.current) return;
+      if (wallPersistTimerRef.current) window.clearTimeout(wallPersistTimerRef.current);
+      wallPersistTimerRef.current = window.setTimeout(async () => {
+        const { error } = await withFreshSession(() => supabase.from("cenas").update({ walls: wallsRef.current }).eq("id", cenaId));
+        if (error) {
+          wallPersistUnavailableRef.current = true;
+          console.warn("[PixiVTTCanvas] paredes nao persistidas (rode a migracao 20261210_scene_walls.sql):", error.message);
+        }
+      }, 500);
+    },
+    [applyWalls, canEditScene, cenaId],
+  );
+
+  useEffect(() => {
+    playerPreviewRef.current = playerPreview;
+  }, [playerPreview]);
+
+  // desenho das paredes (mestre): parede = ouro; porta fechada = bronze; aberta = vao
+  const drawWalls = useCallback((draft?: { start: Point; end: Point } | null) => {
+    const layer = wallLayerRef.current;
+    if (!layer) return;
+    layer.clear();
+    if (!canEditScene) return;
+    const show = scenePreferences.toolMode === "walls";
+    for (const w of wallsRef.current) {
+      if (w.door) {
+        const mx = (w.x1 + w.x2) / 2;
+        const my = (w.y1 + w.y2) / 2;
+        if (w.open) {
+          layer.moveTo(w.x1, w.y1).lineTo(w.x1 + (mx - w.x1) * 0.25, w.y1 + (my - w.y1) * 0.25);
+          layer.moveTo(w.x2, w.y2).lineTo(w.x2 + (mx - w.x2) * 0.25, w.y2 + (my - w.y2) * 0.25);
+          layer.stroke({ width: 6, color: 0x7fd18b, alpha: show ? 0.9 : 0.35 });
+        } else {
+          layer.moveTo(w.x1, w.y1).lineTo(w.x2, w.y2).stroke({ width: 8, color: 0xb0662c, alpha: show ? 0.95 : 0.4 });
+        }
+        layer.circle(mx, my, 6).fill({ color: w.open ? 0x7fd18b : 0xf0c27a, alpha: show ? 1 : 0.4 });
+      } else {
+        layer.moveTo(w.x1, w.y1).lineTo(w.x2, w.y2).stroke({ width: 6, color: 0xe0b15a, alpha: show ? 0.9 : 0.3 });
+      }
+    }
+    if (draft) {
+      layer.moveTo(draft.start.x, draft.start.y).lineTo(draft.end.x, draft.end.y).stroke({ width: 6, color: 0xfff1c9, alpha: 0.8 });
+      layer.circle(draft.start.x, draft.start.y, 7).fill({ color: 0xfff1c9, alpha: 0.9 });
+      layer.circle(draft.end.x, draft.end.y, 7).fill({ color: 0xfff1c9, alpha: 0.9 });
+    }
+  }, [canEditScene, scenePreferences.toolMode]);
+
+  useEffect(() => {
+    drawWalls();
+  }, [drawWalls, pixiReady, walls]);
+
+  const snapWallPoint = (p: Point): Point => {
+    const gs = scenePreferences.gridSize || 50;
+    return scenePreferences.snapToGrid ? { x: Math.round(p.x / gs) * gs, y: Math.round(p.y / gs) * gs } : p;
+  };
+
   const persistFog = useCallback(() => {
     if (!canEditScene || fogPersistUnavailableRef.current) return;
     if (fogPersistTimerRef.current) window.clearTimeout(fogPersistTimerRef.current);
@@ -621,10 +723,12 @@ export default function PixiVTTCanvas({
       const tokenLayer = new PIXI.Container();
       const fogLayer = new PIXI.Graphics();
       const measureLayer = new PIXI.Graphics();
+      const wallLayer = new PIXI.Graphics(); // paredes/portas (so o mestre ve)
       const fxLayer = new PIXI.Graphics(); // impactos de combate (mundo)
       const atmosphere = new PIXI.Container(); // tela cheia, acima do mundo
       tokenLayer.sortableChildren = true;
-      world.addChild(mapLayer, grid, tokenLayer, fogLayer, measureLayer, fxLayer);
+      world.addChild(mapLayer, grid, wallLayer, tokenLayer, fogLayer, measureLayer, fxLayer);
+      wallLayerRef.current = wallLayer;
       mapLayerRef.current = mapLayer;
       app.stage.addChild(world);
       app.stage.addChild(atmosphere);
@@ -913,38 +1017,74 @@ export default function PixiVTTCanvas({
           measureElRef.current.style.top = `${pr.y - 44}px`;
         }
 
-        // ── escuridao dinamica: trevas com pocas de luz nos personagens ───
+        // ── escuridao + linha de visao: paredes cortam luz e visao ──────────
+        // canvas 2D em tela: cobre de breu e "recorta" o que cada fonte enxerga
         const lightEl = lightingRef.current;
         if (lightEl) {
-          if (!darknessRef.current) {
+          const lctx = lightEl.getContext("2d");
+          const walls = wallsRef.current;
+          const darkOn = darknessRef.current;
+          const visionOn = !darkOn && walls.length > 0;
+          const playerView = !canEditScene || playerPreviewRef.current;
+          if (!lctx || (!darkOn && !visionOn)) {
             if (lightEl.style.opacity !== "0") {
               lightEl.style.opacity = "0";
-              lightEl.style.maskImage = "none";
-              (lightEl.style as any).webkitMaskImage = "none";
+              lctx?.clearRect(0, 0, lightEl.width, lightEl.height);
             }
           } else {
-            lightEl.style.opacity = canEditScene ? "0.58" : "0.95";
-            const toks = latestTokensRef.current;
-            if (toks.length) {
-              let mask = "";
-              for (const token of toks) {
-                if (token.visible_to_players === false && !canEditScene) continue;
-                const cells = tokenLightCells(token);
-                if (cells <= 0) continue; // monstros nao brilham: so aparecem dentro da luz dos outros
-                const a = anim.get(token.id) ?? { x: token.x, y: token.y };
-                const pr = project((a.x - cam.x) * z, (a.y - cam.y) * z);
-                const ph = idlePhase(token.id) * 3;
-                const flicker = 1 + Math.sin(t * 7.3 + ph) * 0.025 + Math.sin(t * 13.1 + ph * 1.7) * 0.015;
-                const R = Math.max(30, cells * gridParamsRef.current.size * z * pr.k * flicker);
-                mask += `${mask ? "," : ""}radial-gradient(circle ${R.toFixed(0)}px at ${pr.x.toFixed(0)}px ${pr.y.toFixed(0)}px, transparent 0%, transparent 54%, black 100%)`;
+            const Wc = sizeRef.current.width;
+            const Hc = sizeRef.current.height;
+            if (lightEl.width !== Wc || lightEl.height !== Hc) {
+              lightEl.width = Wc;
+              lightEl.height = Hc;
+            }
+            lightEl.style.opacity = darkOn ? (playerView ? "0.95" : "0.58") : playerView ? "0.9" : "0.32";
+            lctx.globalCompositeOperation = "source-over";
+            lctx.fillStyle = "#070409";
+            lctx.fillRect(0, 0, Wc, Hc);
+            lctx.globalCompositeOperation = "destination-out";
+            const gs = gridParamsRef.current.size;
+            const cache = visionCacheRef.current;
+            for (const token of latestTokensRef.current) {
+              if (token.visible_to_players === false && !canEditScene) continue;
+              // escuro: quem carrega luz; claro com paredes: visao dos personagens de jogador
+              const cells = darkOn ? tokenLightCells(token) : token.ficha_id ? 60 : 0;
+              if (cells <= 0) continue;
+              const a = anim.get(token.id) ?? { x: token.x, y: token.y };
+              const radius = cells * gs;
+              const key = `${Math.round(a.x)},${Math.round(a.y)},${Math.round(radius)},${wallsVersionRef.current}`;
+              let entry = cache.get(token.id);
+              if (!entry || entry.key !== key) {
+                entry = { key, poly: walls.length ? visibilityPolygon(a.x, a.y, radius, walls) : [] };
+                cache.set(token.id, entry);
               }
-              lightEl.style.maskImage = mask || "none";
-              (lightEl.style as any).webkitMaskImage = mask || "none";
-              (lightEl.style as any).maskComposite = "intersect";
-              (lightEl.style as any).webkitMaskComposite = "source-in";
-            } else {
-              lightEl.style.maskImage = "none";
-              (lightEl.style as any).webkitMaskImage = "none";
+              const center = project((a.x - cam.x) * z, (a.y - cam.y) * z);
+              const ph = idlePhase(token.id) * 3;
+              const flicker = darkOn ? 1 + Math.sin(t * 7.3 + ph) * 0.025 + Math.sin(t * 13.1 + ph * 1.7) * 0.015 : 1;
+              const Rs = Math.max(30, radius * z * center.k * flicker);
+              lctx.save();
+              if (entry.poly.length > 2) {
+                lctx.beginPath();
+                entry.poly.forEach((p, i) => {
+                  const sp = project((p.x - cam.x) * z, (p.y - cam.y) * z);
+                  if (i === 0) lctx.moveTo(sp.x, sp.y);
+                  else lctx.lineTo(sp.x, sp.y);
+                });
+                lctx.closePath();
+                lctx.clip();
+              }
+              if (darkOn) {
+                const g = lctx.createRadialGradient(center.x, center.y, 0, center.x, center.y, Rs);
+                g.addColorStop(0, "rgba(0,0,0,1)");
+                g.addColorStop(0.55, "rgba(0,0,0,1)");
+                g.addColorStop(1, "rgba(0,0,0,0)");
+                lctx.fillStyle = g;
+                lctx.fillRect(center.x - Rs, center.y - Rs, Rs * 2, Rs * 2);
+              } else {
+                lctx.fillStyle = "rgba(0,0,0,1)";
+                lctx.fillRect(0, 0, Wc, Hc);
+              }
+              lctx.restore();
             }
           }
         }
@@ -1450,6 +1590,12 @@ export default function PixiVTTCanvas({
       onSelectToken(null);
       return;
     }
+    if (scenePreferences.toolMode === "walls" && canEditScene) {
+      const start = snapWallPoint(screenToWorld(point));
+      dragRef.current = { type: "wall", start, end: start };
+      onSelectToken(null);
+      return;
+    }
     if (scenePreferences.toolMode === "map") {
       dragRef.current = { type: "map", startPointer: point, startOffset: { x: scenePreferences.mapOffsetX, y: scenePreferences.mapOffsetY } };
       onSelectToken(null);
@@ -1514,6 +1660,12 @@ export default function PixiVTTCanvas({
       const cell = screenToCell(point);
       const key = `${cell.x},${cell.y}`;
       toggleFogCell(key, drag.painting);
+      return;
+    }
+    if (drag.type === "wall") {
+      const end = snapWallPoint(screenToWorld(point));
+      dragRef.current = { ...drag, end };
+      drawWalls({ start: drag.start, end });
       return;
     }
     if (drag.type === "token") {
@@ -1587,6 +1739,38 @@ export default function PixiVTTCanvas({
       dragTokenPosRef.current = null;
       if (event.pointerType !== "mouse") hoverTokenRef.current = null;
       if (token && !drag.moved) onSelectToken(selectedTokenId === token.id ? null : token);
+    }
+    if (drag?.type === "wall") {
+      const gs = scenePreferences.gridSize || 50;
+      const len = Math.hypot(drag.end.x - drag.start.x, drag.end.y - drag.start.y);
+      if (len >= gs * 0.4 && !wallEraser) {
+        // arrastar = nova parede
+        updateWalls([...wallsRef.current, { id: `w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, x1: drag.start.x, y1: drag.start.y, x2: drag.end.x, y2: drag.end.y }]);
+        playSfx("drop", { minGapMs: 60 });
+      } else {
+        // toque = parede > porta fechada > porta aberta > parede (ou apaga, com a borracha)
+        const tap = screenToWorld(pointerFromEvent(event.nativeEvent));
+        const reach = 28 / Math.max(0.2, renderCamRef.current.zoom);
+        let hit: Wall | null = null;
+        let best = reach;
+        for (const w of wallsRef.current) {
+          const d = distanceToSegment(tap, w);
+          if (d < best) { best = d; hit = w; }
+        }
+        if (hit) {
+          const target = hit;
+          if (wallEraser) updateWalls(wallsRef.current.filter((w) => w.id !== target.id));
+          else
+            updateWalls(
+              wallsRef.current.map((w) =>
+                w.id !== target.id ? w : !w.door ? { ...w, door: true, open: false } : !w.open ? { ...w, open: true } : { ...w, door: false, open: false },
+              ),
+            );
+          playSfx("pickup");
+        } else {
+          drawWalls();
+        }
+      }
     }
     if (drag?.type === "measure") {
       // keep line visible briefly then clear
@@ -1893,11 +2077,11 @@ export default function PixiVTTCanvas({
       </div>
 
       {/* escuridao dinamica (poças de luz nos personagens) */}
-      <div
+      <canvas
         ref={lightingRef}
-        className="pointer-events-none fixed inset-0 z-[9]"
+        className="pointer-events-none fixed inset-0 z-[9] h-full w-full"
         aria-hidden="true"
-        style={{ opacity: 0, background: "radial-gradient(circle at 50% 40%, #100a12, #080509)", transition: "opacity 500ms ease" }}
+        style={{ opacity: 0, transition: "opacity 500ms ease" }}
       />
       {/* miniaturas em pe: ordenadas por profundidade dentro desta camada */}
       <div className="pointer-events-none absolute inset-0 z-[4]" aria-hidden="true">
@@ -2047,9 +2231,28 @@ export default function PixiVTTCanvas({
         </div>
       )}
 
+      {/* walls mode: dicas e acoes */}
+      {scenePreferences.toolMode === "walls" && canEditScene ? (
+        <div className="fixed left-1/2 top-[11rem] z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e0b15a]/20 md:top-[4.6rem] md:max-w-[min(40rem,calc(100vw-34rem))] bg-[#0e0910]/90 px-4 py-2 backdrop-blur-md">
+          <div className="text-[10px] font-black uppercase tracking-widest text-white/60">
+            {wallEraser ? "Toque numa parede para apagar" : "Arraste para erguer parede · toque nela: porta / abrir"}
+          </div>
+          <button type="button" onClick={() => setWallEraser((v) => !v)} aria-pressed={wallEraser} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] transition active:scale-95 ${wallEraser ? "border-[#e0b15a]/60 bg-[#e0b15a]/18 text-[#f3d9a0]" : "border-white/12 text-white/60"}`}>
+            <Eraser size={12} /> Borracha
+          </button>
+          <button type="button" onClick={() => setPlayerPreview((v) => !v)} aria-pressed={playerPreview} title="Ver a cena como os jogadores veem" className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] transition active:scale-95 ${playerPreview ? "border-[#e0b15a]/60 bg-[#e0b15a]/18 text-[#f3d9a0]" : "border-white/12 text-white/60"}`}>
+            <Eye size={12} /> Visão dos jogadores
+          </button>
+          <button type="button" onClick={() => { if (wallsRef.current.length && window.confirm("Apagar todas as paredes desta cena?")) updateWalls([]); }} className="flex items-center gap-1.5 rounded-full border border-red-400/25 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-red-200/80 transition active:scale-95">
+            <Trash2 size={12} /> Limpar
+          </button>
+          <span className="flex items-center gap-1 text-[10px] font-bold text-white/40"><DoorOpen size={12} /> {walls.length}</span>
+        </div>
+      ) : null}
+
       {/* fog mode overlay hint */}
       {scenePreferences.toolMode === "fog" && (
-        <div className="fixed bottom-24 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#e0b15a]/16 bg-[#100a12]/88 px-4 py-2 backdrop-blur-md">
+        <div className="fixed left-1/2 top-[11rem] z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl md:top-[4.6rem] border border-[#e0b15a]/16 bg-[#100a12]/88 px-4 py-2 backdrop-blur-md">
           <div className="text-[10px] font-black uppercase tracking-widest text-white/60">
             Arraste para cobrir · toque em célula coberta para revelar
           </div>

@@ -30,6 +30,7 @@ import {
   Users,
   Wind,
   X,
+  BrickWall,
 } from "lucide-react";
 import type { AmbiancePreset } from "@/src/lib/types";
 
@@ -59,6 +60,7 @@ const TOOL_OPTIONS: Array<{ id: VTTToolMode; label: string; icon: typeof MousePo
   { id: "measure", label: "Medir", icon: Ruler },
   { id: "map", label: "Mover mapa", icon: Move },
   { id: "fog", label: "Névoa", icon: Cloud },
+  { id: "walls", label: "Paredes", icon: BrickWall },
 ];
 
 export default function VTTControls({ cenaId, salaId, preferences, onPreferencesChange, onMapUrlChange }: VTTControlsProps) {
