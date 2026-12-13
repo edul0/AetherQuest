@@ -16,6 +16,7 @@ Funciona no navegador do PC e do Android e pode ser instalada como app (PWA).
 - Escuridão dinâmica: o mapa fica em trevas e só a luz em volta dos personagens aparece.
 - Névoa de guerra pintada pelo mestre e sincronizada com os jogadores.
 - "Revelar ao andar": personagens de jogador abrem a névoa em volta de si ao se mover.
+- Paredes e portas desenhadas pelo mestre bloqueiam luz e linha de visão: cada jogador só vê o que os personagens enxergam. Precisa da migração `20261210_scene_walls.sql`.
 - Som ambiente gerado no navegador, sem arquivos de áudio.
 
 **Combate no tabuleiro**
