@@ -1330,7 +1330,7 @@ export default function FichaPersonagemPage() {
         </section>
 
         <section className="space-y-6">
-          <div className="op2-card grid gap-3 sm:grid-cols-2 md:grid-cols-[1.2fr_repeat(3,1fr)]">
+          <div className="op2-card grid grid-cols-2 gap-3 md:grid-cols-[1.2fr_repeat(3,1fr)]">
             <div className="flex items-center gap-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.6)] p-4">
               <Shield className="text-[var(--aq-accent)]" />
               <div>
