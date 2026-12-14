@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Cinzel, Inter } from "next/font/google";
 import { Plus, Shield, Swords, Trash2 } from "lucide-react";
 import { isExpiredJwtError, recoverExpiredSession, supabase, withFreshSession } from "@/src/lib/supabase";
+import { OP2_PERFIS, OP2_PRESET_KEY, defaultOp2 } from "@/src/lib/op2";
 import { PRESETS } from "@/src/lib/constants";
 
 const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
@@ -93,6 +94,7 @@ export default function FichasHubPage() {
           token_images: { portrait: "", top: "", side: "" },
           atributos: { forca: 1, agilidade: 1, destreza: 1, vigor: 1, intelecto: 1, presenca: 1, sabedoria: 1, carisma: 1 },
           rolagens_status: Object.fromEntries((preset.statusRolls ?? []).map((entry) => [entry.key, 0])),
+          ...(selectedPresetId === OP2_PRESET_KEY ? { op2: defaultOp2() } : {}),
           status: {
             vida: { atual: 10, max: 10 },
             sanidade: { atual: 10, max: 10 },
@@ -196,7 +198,7 @@ export default function FichasHubPage() {
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {Object.entries(PRESETS).map(([presetId, preset]) => (
+            {Object.entries(PRESETS).filter(([, preset]) => !preset.hidden).map(([presetId, preset]) => (
               <button
                 key={presetId}
                 onClick={() => setSelectedPresetId(presetId)}
@@ -213,10 +215,21 @@ export default function FichasHubPage() {
                   {selectedPresetId === presetId ? <span className="aq-pill">Ativo</span> : null}
                 </div>
                 <div className="mt-4 space-y-2 text-xs uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">
-                  <div>{`${preset.progressLabel ?? "Nível"} ${preset.progressMin ?? 1}-${preset.progressMax ?? 20}`}</div>
-                  <div>{`${preset.classes?.length ?? 0} classes`}</div>
-                  <div>{`${preset.racas?.length ?? 0} raças`}</div>
-                  <div>{`${preset.origens?.length ?? 0} origens`}</div>
+                  {presetId === OP2_PRESET_KEY ? (
+                    <>
+                      <div>3 perfis · Nível 1-10</div>
+                      <div>20 perícias em dados d4-d12</div>
+                      <div>PV e Determinação (PD)</div>
+                      <div>Teste: 2 dados contra DT 7</div>
+                    </>
+                  ) : (
+                    <>
+                      <div>{`${preset.progressLabel ?? "Nível"} ${preset.progressMin ?? 1}-${preset.progressMax ?? 20}`}</div>
+                      <div>{`${preset.classes?.length ?? 0} classes`}</div>
+                      <div>{`${preset.racas?.length ?? 0} raças`}</div>
+                      <div>{`${preset.origens?.length ?? 0} origens`}</div>
+                    </>
+                  )}
                 </div>
               </button>
             ))}
@@ -233,8 +246,11 @@ export default function FichasHubPage() {
               const sanidade = ficha.dados?.status?.sanidade ?? { atual: 0, max: 0 };
               const vidaRatio = vida.max ? Math.max(0, Math.min(1, vida.atual / vida.max)) : 0;
               const sanRatio = sanidade.max ? Math.max(0, Math.min(1, sanidade.atual / sanidade.max)) : 0;
-              const classe = ficha.dados?.classe_custom || ficha.dados?.classe || "";
-              const progressao = ficha.dados?.progressao ?? ficha.dados?.nex;
+              const op2 = ficha.sistema_preset === OP2_PRESET_KEY ? ficha.dados?.op2 : null;
+              const classe = op2
+                ? [OP2_PERFIS.find((p) => p.id === op2.perfil)?.label, op2.ocupacao].filter(Boolean).join(" · ")
+                : ficha.dados?.classe_custom || ficha.dados?.classe || "";
+              const progressao = op2 ? op2.nivel : ficha.dados?.progressao ?? ficha.dados?.nex;
               const presetNome = PRESETS[ficha.sistema_preset]?.nome ?? String(ficha.sistema_preset ?? "desconhecido").replace(/_/g, " ");
               const initials = (ficha.nome_personagem || "??").slice(0, 2).toUpperCase();
 

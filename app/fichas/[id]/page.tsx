@@ -1,7 +1,7 @@
 "use client";
 import { SigilLoader } from "@/src/components/ui/Sigil";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Cinzel, Inter } from "next/font/google";
 import {
@@ -16,6 +16,8 @@ import {
   X,
 } from "lucide-react";
 import { PRESETS } from "@/src/lib/constants";
+import Op2Sheet from "@/src/components/ficha/Op2Sheet";
+import { OP2_PRESET_KEY, normalizeOp2, type Op2Data } from "@/src/lib/op2";
 import { supabase } from "@/src/lib/supabase";
 import { AttributeDefinition, AttributeMap, ChoiceOption, Skill, SystemPreset } from "@/src/lib/types";
 import IdentityBriefing from "@/src/components/ficha/IdentityBriefing";
@@ -378,6 +380,19 @@ export default function FichaPersonagemPage() {
   }, []);
 
   const preset = useMemo(() => getPreset(ficha?.sistema_preset), [ficha?.sistema_preset]);
+  const isOp2 = ficha?.sistema_preset === OP2_PRESET_KEY;
+  const op2Data = useMemo(() => normalizeOp2(ficha?.dados?.op2), [ficha?.dados?.op2]);
+  const setOp2 = useCallback((next: Op2Data) => {
+    setFicha((current: any) => ({
+      ...current,
+      dados: {
+        ...current.dados,
+        op2: next,
+        // a mesa le status.vida/sanidade: PV e PD do Ordem 2
+        status: { ...(current.dados?.status ?? {}), vida: { ...next.pv }, sanidade: { ...next.pd } },
+      },
+    }));
+  }, []);
   const progressLabel = preset.progressLabel ?? "Nivel";
   const progressMin = preset.progressMin ?? 1;
   const progressMax = preset.progressMax ?? 20;
@@ -473,7 +488,7 @@ export default function FichaPersonagemPage() {
         return {
           title: "Sistemas",
           description: "Troque o sistema num menu próprio para manter a ficha limpa e entender o que muda antes de aplicar.",
-          items: Object.entries(PRESETS).map(([key, value]) => ({
+          items: Object.entries(PRESETS).filter(([, value]) => !value.hidden).map(([key, value]) => ({
             nome: value.nome,
             grupo: key,
             desc: value.attributeAssignmentText ?? value.loreNotes?.[0]?.texto ?? "Sistema completo com atributos, perícias e progressão próprios.",
@@ -626,12 +641,25 @@ export default function FichaPersonagemPage() {
     const nextClass = nextPreset.classes?.[0]?.nome ?? "";
     const nextPath = nextPreset.classes?.[0]?.caminhos?.[0]?.nome ?? "";
 
-    setFicha((current: any) =>
-      normalizeFicha({
+    setFicha((current: any) => {
+      const goingOp2 = nextPresetId === OP2_PRESET_KEY;
+      const leavingOp2 = current?.sistema_preset === OP2_PRESET_KEY && !goingOp2;
+      const op2 = normalizeOp2(current?.dados?.op2);
+      // o status do Ordem 1 fica guardado enquanto a ficha usa o Ordem 2
+      const status = goingOp2
+        ? { ...(current?.dados?.status ?? {}), vida: { ...op2.pv }, sanidade: { ...op2.pd } }
+        : leavingOp2 && current?.dados?.status_op1
+          ? current.dados.status_op1
+          : current?.dados?.status;
+      const status_op1 = goingOp2 && current?.sistema_preset !== OP2_PRESET_KEY ? current?.dados?.status : current?.dados?.status_op1;
+      return normalizeFicha({
         ...current,
         sistema_preset: nextPresetId,
         dados: {
           ...current.dados,
+          op2: goingOp2 ? op2 : current?.dados?.op2,
+          status,
+          status_op1,
           raca: nextRace,
           raca_custom: "",
           origem: nextOrigin,
@@ -644,8 +672,8 @@ export default function FichaPersonagemPage() {
           nex: nextPreset.progressMin ?? 1,
           deslocamento: nextPreset.racas?.[0]?.deslocamento ?? current?.dados?.deslocamento ?? "9m",
         },
-      }),
-    );
+      });
+    });
     setCompendiumFilter("all");
   };
 
@@ -862,6 +890,27 @@ export default function FichaPersonagemPage() {
     }
   };
 
+  // Ordem 2: salva sozinho (PV/PD/Impeto mudam toda hora durante a sessao)
+  const op2SavedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!id || !ficha || ficha.sistema_preset !== OP2_PRESET_KEY) return;
+    const signature = JSON.stringify([ficha.nome_personagem, ficha.dados]);
+    if (op2SavedRef.current === null) {
+      op2SavedRef.current = signature; // primeira carga nao salva
+      return;
+    }
+    if (signature === op2SavedRef.current) return;
+    const timer = window.setTimeout(async () => {
+      const { error } = await supabase
+        .from("fichas")
+        .update({ nome_personagem: ficha.nome_personagem, sistema_preset: ficha.sistema_preset, dados: ficha.dados })
+        .eq("id", id);
+      if (!error) op2SavedRef.current = signature;
+      else console.warn("[ficha] autosave falhou:", error.message);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [ficha, id]);
+
   const deletarFicha = async () => {
     if (!id) {
       return;
@@ -884,6 +933,20 @@ export default function FichaPersonagemPage() {
   };
 
   // rolagem de teste (1d20 + bonus) com eco direto no chat da mesa vinculada
+  const publishToMesa = async (content: string) => {
+    const salaId = mesaQueryId || ficha?.sala_id || null;
+    if (!salaId) return;
+    try {
+      const { data } = await supabase.auth.getUser();
+      const payload: Record<string, unknown> = { content, sala_id: salaId, type: "roll", author_name: ficha?.nome_personagem || "Aventureiro" };
+      if (data?.user?.id) payload.user_id = data.user.id;
+      const { error } = await supabase.from("messages").insert([payload]);
+      if (error) await supabase.from("messages").insert([{ content, sala_id: salaId }]);
+    } catch (error) {
+      console.warn("[ficha] mensagem nao publicada na mesa:", error);
+    }
+  };
+
   const rolarTeste = async (label: string, bonus: number) => {
     const die = Math.floor(Math.random() * 20) + 1;
     const total = die + bonus;
@@ -1003,6 +1066,20 @@ export default function FichaPersonagemPage() {
         </div>
       </header>
 
+      {isOp2 ? (
+        <div className="aq-shell mt-6 px-2 md:mt-8 md:px-4 xl:px-6">
+          <Op2Sheet
+            nome={ficha.nome_personagem ?? ""}
+            art={ficha.dados?.token_images?.side || ficha.dados?.token_images?.portrait || ficha.dados?.avatar_url || ""}
+            data={op2Data}
+            onChange={setOp2}
+            onNameChange={(nome) => setFicha((current: any) => ({ ...current, nome_personagem: nome }))}
+            onSwitchSystem={() => handleSystemChange("ordem_paranormal")}
+            onPublish={(content) => void publishToMesa(content)}
+            canPublish={Boolean(mesaQueryId || ficha?.sala_id)}
+          />
+        </div>
+      ) : (
       <div className="aq-shell mt-6 space-y-8 px-2 md:mt-8 md:px-4 xl:px-6">
         <IdentityBriefing
           title="Origem da Ficha"
@@ -1590,6 +1667,7 @@ export default function FichaPersonagemPage() {
         </section>
         </div>
       </div>
+      )}
 
       {modalOpen ? (
         <div
