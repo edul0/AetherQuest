@@ -4040,3 +4040,185 @@ body[data-aq-focus="1"] .aq-hud-fade {
   /* no celular, PV/PD/Ímpeto (o que muda toda hora) vêm logo após o cabeçalho */
   .op2-grid > :last-child { order: -1; }
 }
+
+/* =====================================================================
+   FICHA ORDEM 1 — mesmo idioma visual da ficha do Ordem 2, com a cor
+   da classe (Combatente vermelho, Especialista azul, Ocultista roxo)
+   e os atributos no pentagrama
+   ===================================================================== */
+.op1-sheet { --op2: #e0b15a; }
+
+.op1-portrait {
+  position: relative;
+  display: grid;
+  height: 8.5rem;
+  width: 8.5rem;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--op2) 70%, transparent);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  color: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 0 24px -6px var(--op2);
+  transition: transform 260ms var(--aq-ease-spring);
+}
+
+.op1-portrait img { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; }
+.op1-portrait:hover { transform: rotate(-1.5deg) scale(1.03); }
+
+.op1-portrait span {
+  position: absolute;
+  inset: auto 0 0 0;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.9));
+  padding: 0.3rem;
+  color: #fff;
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.op1-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 0.35rem 0.65rem;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  transition: border-color 160ms ease, transform 220ms var(--aq-ease-spring);
+}
+
+.op1-chip span {
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.op1-chip:hover { border-color: var(--op2); transform: translateY(-1px); }
+
+.op1-powers {
+  max-width: 44rem;
+  border-left: 3px solid var(--op2);
+  background: rgba(0, 0, 0, 0.35);
+  padding: 0.5rem 0.75rem;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.82rem;
+}
+
+.op1-powers summary { cursor: pointer; color: #fff; font-size: 0.7rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
+.op1-powers p { margin-top: 0.4rem; }
+.op1-powers strong { color: var(--op2); }
+
+/* pentagrama dos atributos */
+.op1-penta {
+  position: relative;
+  margin: 0.5rem auto 0;
+  aspect-ratio: 1;
+  width: 100%;
+}
+
+.op1-penta-svg { position: absolute; inset: 0; height: 100%; width: 100%; overflow: visible; }
+.op1-penta-ring { fill: none; stroke: color-mix(in srgb, var(--op2) 55%, transparent); stroke-width: 1.5; }
+.op1-penta-ring-in { stroke-dasharray: 3 6; opacity: 0.6; }
+.op1-penta-star { fill: color-mix(in srgb, var(--op2) 8%, transparent); stroke: var(--op2); stroke-width: 2; stroke-linejoin: round; }
+
+.op1-penta-node {
+  position: absolute;
+  display: flex;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  align-items: center;
+}
+
+.op1-penta-value {
+  position: relative;
+  display: grid;
+  height: 3.6rem;
+  width: 3.6rem;
+  place-items: center;
+  border: 2px solid var(--op2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #2a1a1d, #0a0608);
+  color: #fff;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 900;
+  box-shadow: 0 0 18px -4px var(--op2), inset 0 0 12px rgba(0, 0, 0, 0.8);
+  transition: transform 260ms var(--aq-ease-spring), box-shadow 200ms ease;
+}
+
+.op1-penta-value small {
+  position: absolute;
+  right: -0.4rem;
+  top: -0.3rem;
+  border-radius: 999px;
+  background: var(--op2);
+  padding: 0 0.3rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.6rem;
+}
+
+.op1-penta-value:hover { transform: scale(1.1); box-shadow: 0 0 28px -2px var(--op2); }
+.op1-penta-value:active { transform: scale(0.92); }
+
+.op1-penta-label {
+  margin-top: 0.25rem;
+  background: #07050a;
+  padding: 0 0.35rem;
+  color: var(--op2);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+}
+
+.op1-penta-edit { margin-top: 0.2rem; display: flex; gap: 0.25rem; }
+
+@media (max-width: 480px) {
+  .op1-penta-value { height: 3rem; width: 3rem; font-size: 1.4rem; }
+}
+
+/* pericias do Ordem 1 */
+.op1-dice {
+  border: 1px solid color-mix(in srgb, var(--op2) 50%, transparent);
+  border-radius: 4px;
+  padding: 0 0.35rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.op1-bonus {
+  min-width: 2.4rem;
+  color: #fff;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 1rem;
+  font-weight: 900;
+  text-align: right;
+}
+
+.op1-tab {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 0.45rem 0.9rem;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.op1-tab[data-active="true"] { background: var(--op2); border-color: var(--op2); color: #fff; }
+
+/* paineis antigos dentro da ficha nova herdam o fundo preto */
+.op1-sheet .aq-kicker { color: var(--op2) !important; }
+.op1-sheet .aq-kicker::before { border-color: var(--op2); background: color-mix(in srgb, var(--op2) 30%, transparent); box-shadow: 0 0 8px var(--op2); }

@@ -16,6 +16,7 @@ export default function FichasHubPage() {
   const router = useRouter();
   const [fichas, setFichas] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [selectedPresetId, setSelectedPresetId] = useState("ordem_paranormal");
 
   const redirectToLogin = useCallback(() => {
@@ -41,12 +42,21 @@ export default function FichasHubPage() {
         setFichas(data ?? []);
       } catch (error) {
         console.error("Erro ao carregar fichas:", error);
+        setLoadError("Não foi possível carregar suas fichas agora. Recarregue a página em instantes.");
       } finally {
         setLoading(false);
       }
     };
 
     carregarFichas();
+    // servidor sem resposta: libera a tela com aviso em vez de carregar para sempre
+    const timer = window.setTimeout(() => {
+      setLoading((current) => {
+        if (current) setLoadError("O servidor demorou demais para responder. Ele pode estar fora do ar; recarregue em instantes.");
+        return false;
+      });
+    }, 12000);
+    return () => window.clearTimeout(timer);
   }, [redirectToLogin]);
 
   const criarNovaFicha = async () => {
@@ -236,6 +246,9 @@ export default function FichasHubPage() {
           </div>
         </section>
 
+        {loadError ? (
+          <div className="mb-6 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100" role="alert">{loadError}</div>
+        ) : null}
         {fichas.length === 0 ? (
           <div className="aq-empty-state">Nenhum personagem encontrado.</div>
         ) : (

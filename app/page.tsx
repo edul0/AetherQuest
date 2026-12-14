@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Cinzel, Inter } from "next/font/google";
 import { BookOpen, CloudFog, Dices, Map, Play, Swords } from "lucide-react";
-import { supabase } from "@/src/lib/supabase";
+import { getSessionWithTimeout } from "@/src/lib/supabase";
 import { Sigil } from "@/src/components/ui/Sigil";
 
 const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
@@ -45,15 +45,16 @@ export default function HomePage() {
   const go = async (path: string) => {
     if (going) return;
     setGoing(path);
+    // nunca prende o botao: se o Supabase demorar, segue para a pagina (ela cuida do login)
+    const fallback = window.setTimeout(() => setGoing(null), 8000);
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      router.push(session ? path : `/login?next=${encodeURIComponent(path)}`);
+      const { session, timedOut } = await getSessionWithTimeout(3500);
+      router.push(session || timedOut ? path : `/login?next=${encodeURIComponent(path)}`);
     } catch (error) {
       console.error("[home] erro ao verificar sessão", error);
       router.push(`/login?next=${encodeURIComponent(path)}`);
     } finally {
+      window.clearTimeout(fallback);
       setGoing(null);
     }
   };
