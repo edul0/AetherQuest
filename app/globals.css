@@ -4480,3 +4480,68 @@ body[data-aq-focus="1"] .aq-hud-fade {
 @media (prefers-reduced-motion: reduce) {
   .op2-poster-art { animation: none; }
 }
+
+/* arte centralizada pelo conteiner (a animacao de respiracao mexe so no img) */
+.op2-poster-artwrap {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 0;
+  display: flex;
+  height: 97%;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.op2-poster-artwrap .op2-poster-art {
+  position: static;
+  height: 100%;
+  width: auto;
+  max-width: 46%;
+  transform: none;
+  animation: op2-art-in2 900ms var(--aq-ease-out) both, aq-token-breathe-stand 6s ease-in-out 900ms infinite;
+}
+
+@keyframes op2-art-in2 {
+  from { opacity: 0; transform: translateY(24px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 900px) {
+  .op2-poster-artwrap { top: 3.2rem; bottom: auto; height: 380px; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
+  .op2-poster-artwrap .op2-poster-art { max-width: 80%; -webkit-mask-image: none; mask-image: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .op2-poster-artwrap .op2-poster-art { animation: none; }
+}
+
+/* cabecalho centralizado sobre o personagem */
+.op2-poster-head {
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 0 0.7rem;
+  text-align: center;
+}
+.op2-poster-name { text-align: center; margin: 0 auto; }
+.op2-poster-id { justify-content: center; }
+
+@media (max-width: 900px) {
+  /* arte no fluxo, logo abaixo do cabecalho, sem sobrepor texto */
+  .op2-poster { display: flex; flex-direction: column; }
+  .op2-poster-head { order: 0; }
+  .op2-poster-artwrap,
+  .op2-poster-noart { order: 1; position: relative; inset: auto; top: auto; height: 320px; margin: 0.4rem auto 0; width: 100%; }
+  .op2-poster-noart { width: 60%; }
+  .op2-poster-body { order: 2; margin-top: -2.5rem; }
+  .op2-poster-foot { order: 3; }
+  .op2-poster-attrs { justify-content: center; }
+  .op2-poster-attr { margin-left: 0 !important; }
+  .op2-poster-left > .op2-poster-tag { display: table; margin-left: auto; margin-right: auto; }
+}
+@media (max-width: 900px) {
+  .op2-poster-attrlist { align-items: center; }
+}
+@media (min-width: 901px) {
+  /* arte comeca abaixo do cabecalho e termina acima do rodape */
+  .op2-poster-artwrap { top: 10.5rem; bottom: 3.6rem; height: auto; }
+}

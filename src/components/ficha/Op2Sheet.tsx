@@ -241,7 +241,9 @@ export default function Op2Sheet({ nome, art, artHref, data, onChange, onNameCha
       <section className="op2-poster" data-has-art={Boolean(art)}>
         <div className="op2-poster-frame" aria-hidden="true" />
         {art ? (
-          <img src={art} alt="" className="op2-poster-art" />
+          <div className="op2-poster-artwrap">
+            <img src={art} alt="" className="op2-poster-art" />
+          </div>
         ) : (
           <div className="op2-poster-noart">
             <svg viewBox="0 0 100 220" aria-hidden="true"><path d="M50 8c13 0 22 10 22 24s-9 26-22 26-22-12-22-26S37 8 50 8Zm-34 76c6-14 20-20 34-20s28 6 34 20l8 70H8l8-70Zm6 80h56l-6 50H28l-6-50Z" /></svg>
