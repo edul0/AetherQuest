@@ -1,7 +1,29 @@
 -- Tokens ocultos (visible_to_players = false) so podem ser lidos pelo dono
 -- da sala (mestre). Antes, qualquer participante recebia a linha inteira,
 -- e o monstro "oculto" chegava ao aparelho do jogador.
-drop policy if exists tokens_select_room_participant on public.tokens;
+--
+-- Politicas permissivas se somam com OU: se sobrar qualquer outra politica
+-- de leitura antiga (ex.: tokens_select_session_participant), ela anula esta.
+-- Por isso removemos TODAS as politicas de SELECT da tabela antes de criar
+-- a nova, e avisamos se existir politica FOR ALL (que tambem libera leitura).
+do $$
+declare
+  pol record;
+begin
+  for pol in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'tokens' and cmd = 'SELECT'
+  loop
+    execute format('drop policy if exists %I on public.tokens', pol.policyname);
+  end loop;
+
+  for pol in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'tokens' and cmd = 'ALL'
+  loop
+    raise warning 'Politica FOR ALL "%" em public.tokens tambem libera leitura de tokens ocultos; revise-a.', pol.policyname;
+  end loop;
+end $$;
 
 create policy tokens_select_room_participant
 on public.tokens
