@@ -2,6 +2,7 @@
 
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
+import { sanitizeCombatPayload, sanitizePing } from "@/src/lib/realtimeGuards";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -347,7 +348,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     const channel = supabase
       .channel(`combat-fx:${salaAtiva.id}`)
       .on("broadcast", { event: "cinematic_attack" }, ({ payload }) => {
-        playCombatFx(payload as CinematicCombatPayload);
+        const safe = sanitizeCombatPayload(payload);
+        if (safe) playCombatFx(safe);
+      })
+      .on("broadcast", { event: "token_hidden" }, ({ payload }) => {
+        const tokenId = (payload as { tokenId?: unknown } | null)?.tokenId;
+        if (typeof tokenId === "string" && tokenId.length <= 80) window.dispatchEvent(new CustomEvent("aq-token-hidden", { detail: { tokenId } }));
       })
       .on("broadcast", { event: "cinematic_roll" }, ({ payload }) => {
         // payload vem de outro cliente: valida antes de animar
@@ -361,7 +367,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         if (name) playTurnBanner(name, tokenId);
       })
       .on("broadcast", { event: "map_ping" }, ({ payload }) => {
-        if (payload) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: payload }));
+        const safe = sanitizePing(payload);
+        if (safe) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: safe }));
       })
       .subscribe();
 
@@ -384,6 +391,18 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     },
     [playTurnBanner],
   );
+
+  // mestre oculta token: avisa os jogadores para tirarem da mesa na hora
+  useEffect(() => {
+    if (role !== "mestre") return;
+    const onChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ tokenId?: string; visible?: boolean }>).detail;
+      if (!detail?.tokenId || detail.visible !== false) return;
+      void combatChannelRef.current?.send({ type: "broadcast", event: "token_hidden", payload: { tokenId: detail.tokenId } });
+    };
+    window.addEventListener("aq-token-visibility-changed", onChange as EventListener);
+    return () => window.removeEventListener("aq-token-visibility-changed", onChange as EventListener);
+  }, [role]);
 
   const chatAuthor = useMemo(() => {
     if (role === "mestre") return "Mestre";
@@ -1698,7 +1717,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   <div className="flex items-center gap-2">
                     {ficha?.avatar_url ? <img src={ficha.avatar_url} alt={ficha.nome_personagem} className="h-10 w-10 rounded-[0.8rem] object-cover" /> : <div className="flex h-10 w-10 items-center justify-center rounded-[0.8rem] text-xs font-black text-white" style={{ background: !token.cor || /^#(8ab8ff|4ad9d9)$/i.test(token.cor) ? "#e0b15a" : token.cor, color: "#140c06" }}>{initials}</div>}
                     <div className="min-w-0">
-                      <div className="truncate text-[11px] font-black uppercase tracking-[0.08em] text-[var(--aq-title)]">{isMaster ? ficha?.nome_personagem ?? token.nome : "Sua vida"}</div>
+                      <div className="truncate text-[11px] font-black uppercase tracking-[0.08em] text-[var(--aq-title)]">{isMaster || ficha?.user_id !== currentUserId ? ficha?.nome_personagem ?? token.nome : "Sua vida"}</div>
                       <div className="truncate text-[8px] uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">{isMaster ? token.nome : ficha?.nome_personagem ?? token.nome}</div>
                     </div>
                   </div>

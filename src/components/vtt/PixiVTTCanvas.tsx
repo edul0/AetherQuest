@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
-import { distanceToSegment, sanitizeWalls, visibilityPolygon, type Wall } from "@/src/lib/visibility";
+import { distanceToSegment, pointInPolygon, sanitizeWalls, visibilityPolygon, type Wall } from "@/src/lib/visibility";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
@@ -233,7 +233,8 @@ export default function PixiVTTCanvas({
   const wallLayerRef = useRef<any>(null);
   const wallPersistTimerRef = useRef<number | null>(null);
   const wallPersistUnavailableRef = useRef(false);
-  const visionCacheRef = useRef(new Map<string, { key: string; poly: Array<{ x: number; y: number }> }>());
+  const visionCacheRef = useRef(new Map<string, { key: string; poly: Array<{ x: number; y: number }>; sx: number; sy: number; radius: number; dark: boolean; frame: number }>());
+  const lightFrameRef = useRef(0);
   const [wallEraser, setWallEraser] = useState(false);
   const [playerPreview, setPlayerPreview] = useState(false);
   const playerPreviewRef = useRef(false);
@@ -241,6 +242,8 @@ export default function PixiVTTCanvas({
   const lungeRef = useRef<{ attackerId: string; targetId: string; hit: boolean; start: number } | null>(null);
 
   const [tokens, setTokens] = useState<Token[]>([]);
+  // jogador nunca guarda token oculto; o mestre ve tudo
+  const visibleForMe = useCallback((token: Token) => canEditScene || token.visible_to_players !== false, [canEditScene]);
   const [zoomPct, setZoomPct] = useState(100);
   const [perspective, setPerspective] = useState(false);
   const [fogMap, setFogMap] = useState<FogMap>(new Set<string>());
@@ -899,8 +902,22 @@ export default function PixiVTTCanvas({
             }
           }
 
+          // visao de verdade: jogador so ve NPC dentro da luz/linha de visao do grupo
+          let culled = false;
+          if ((!canEditScene || playerPreviewRef.current) && !token.ficha_id && (darknessRef.current || wallsRef.current.length > 0)) {
+            culled = true;
+            for (const entry of visionCacheRef.current.values()) {
+              const d = Math.hypot(rx - entry.sx, ry - entry.sy);
+              if (d > entry.radius * (entry.dark ? 0.85 : 1)) continue;
+              if (entry.poly.length > 2 && !pointInPolygon({ x: rx, y: ry }, entry.poly)) continue;
+              culled = false;
+              break;
+            }
+          }
+
           const wrapper = pixiWrapperRefs.current.get(token.id);
           if (wrapper) {
+            if (wrapper.visible === culled) wrapper.visible = !culled;
             wrapper.x = rx;
             wrapper.y = ry;
             const breathe = wrapper.__idle ? (Math.sin(t * 1.4 + (wrapper.__phase ?? 0)) * 0.5 + 0.5) * 0.04 : 0;
@@ -923,6 +940,10 @@ export default function PixiVTTCanvas({
           }
           const div = overlayDivRefs.current.get(token.id);
           const meta = overlayMetaRef.current.get(token.id);
+          if (div) {
+            const vis = culled ? "hidden" : "";
+            if (div.style.visibility !== vis) div.style.visibility = vis;
+          }
           if (div && meta) {
             const pr = project((rx - cam.x) * z, (ry - cam.y) * z);
             const s = z * pr.k * (1 + scaleBoost);
@@ -1024,6 +1045,7 @@ export default function PixiVTTCanvas({
           const lctx = lightEl.getContext("2d");
           const walls = wallsRef.current;
           const darkOn = darknessRef.current;
+          lightFrameRef.current += 1;
           const visionOn = !darkOn && walls.length > 0;
           const playerView = !canEditScene || playerPreviewRef.current;
           if (!lctx || (!darkOn && !visionOn)) {
@@ -1055,9 +1077,10 @@ export default function PixiVTTCanvas({
               const key = `${Math.round(a.x)},${Math.round(a.y)},${Math.round(radius)},${wallsVersionRef.current}`;
               let entry = cache.get(token.id);
               if (!entry || entry.key !== key) {
-                entry = { key, poly: walls.length ? visibilityPolygon(a.x, a.y, radius, walls) : [] };
+                entry = { key, poly: walls.length ? visibilityPolygon(a.x, a.y, radius, walls) : [], sx: a.x, sy: a.y, radius, dark: darkOn, frame: 0 };
                 cache.set(token.id, entry);
               }
+              entry.frame = lightFrameRef.current;
               const center = project((a.x - cam.x) * z, (a.y - cam.y) * z);
               const ph = idlePhase(token.id) * 3;
               const flicker = darkOn ? 1 + Math.sin(t * 7.3 + ph) * 0.025 + Math.sin(t * 13.1 + ph * 1.7) * 0.015 : 1;
@@ -1086,6 +1109,8 @@ export default function PixiVTTCanvas({
               }
               lctx.restore();
             }
+            // fontes que sumiram (luz apagada, token removido) saem do cache
+            for (const [id, entry] of cache) if (entry.frame !== lightFrameRef.current) cache.delete(id);
           }
         }
 
@@ -1152,24 +1177,42 @@ export default function PixiVTTCanvas({
         return;
       }
       setCanvasError("");
-      setTokens((data ?? []) as Token[]);
+      setTokens(((data ?? []) as Token[]).filter(visibleForMe));
     };
     void loadTokens();
     const channel = supabase
       .channel(`pixi_vtt_tokens_${cenaId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tokens", filter: `cena_id=eq.${cenaId}` }, (payload) => {
-        if (payload.eventType === "INSERT") setTokens((current) => [...current.filter((token) => token.id !== payload.new.id), payload.new as Token]);
-        if (payload.eventType === "UPDATE") setTokens((current) => current.map((token) => (token.id === payload.new.id ? (payload.new as Token) : token)));
+        if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+          const next = payload.new as Token;
+          setTokens((current) => {
+            const rest = current.filter((token) => token.id !== next.id);
+            // token oculto: some para o jogador (o mestre continua vendo)
+            if (!visibleForMe(next)) return rest;
+            return current.some((token) => token.id === next.id) ? current.map((token) => (token.id === next.id ? next : token)) : [...rest, next];
+          });
+        }
         if (payload.eventType === "DELETE") setTokens((current) => current.filter((token) => token.id !== payload.old.id));
       })
       .subscribe();
+    // mestre ocultou um token: aviso pelo canal da mesa (o banco nao manda mais a linha)
+    const onHidden = (event: Event) => {
+      if (canEditScene) return;
+      const id = (event as CustomEvent<{ tokenId?: unknown }>).detail?.tokenId;
+      if (typeof id === "string") setTokens((current) => current.filter((token) => token.id !== id));
+    };
+    window.addEventListener("aq-token-hidden", onHidden as EventListener);
     return () => {
       active = false;
       supabase.removeChannel(channel);
+      window.removeEventListener("aq-token-hidden", onHidden as EventListener);
     };
-  }, [cenaId]);
+  }, [canEditScene, cenaId, visibleForMe]);
 
   const patchToken = useCallback(async (tokenId: string, patch: Partial<Token>) => {
+    if (patch.visible_to_players === false) {
+      window.dispatchEvent(new CustomEvent("aq-token-visibility-changed", { detail: { tokenId, visible: false } }));
+    }
     setTokens((current) => current.map((entry) => (entry.id === tokenId ? { ...entry, ...patch } : entry)));
     const { error } = await withFreshSession(() => supabase.from("tokens").update(patch).eq("id", tokenId));
     if (error) console.error("[PixiVTTCanvas] erro ao atualizar token:", error);
@@ -1480,14 +1523,18 @@ export default function PixiVTTCanvas({
     const radius = FOG_REVEAL_RADIUS;
     const next = new Set(fogMapRef.current);
     let changed = false;
+    const wallList = wallsRef.current;
     tokens.forEach((token) => {
       if (!token.ficha_id || token.visible_to_players === false) return;
+      // com paredes, so abre a nevoa que o personagem enxerga
+      const sight = wallList.length ? visibilityPolygon(token.x, token.y, (radius + 0.75) * gs, wallList) : null;
       const cx = Math.floor(token.x / gs);
       const cy = Math.floor(token.y / gs);
       const r = Math.ceil(radius);
       for (let dx = -r; dx <= r; dx += 1) {
         for (let dy = -r; dy <= r; dy += 1) {
           if (dx * dx + dy * dy > radius * radius) continue;
+          if (sight && sight.length > 2 && !pointInPolygon({ x: (cx + dx + 0.5) * gs, y: (cy + dy + 0.5) * gs }, sight)) continue;
           if (next.delete(`${cx + dx},${cy + dy}`)) changed = true;
         }
       }
@@ -1496,7 +1543,7 @@ export default function PixiVTTCanvas({
     fogMapRef.current = next;
     setFogMap(next);
     persistFog();
-  }, [autoReveal, canEditScene, persistFog, scenePreferences.gridSize, tokens]);
+  }, [autoReveal, canEditScene, persistFog, scenePreferences.gridSize, tokens, walls]);
 
   const updatePinchIfNeeded = (nextPointers: Map<number, Point>) => {
     if (nextPointers.size < 2) return false;

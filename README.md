@@ -17,6 +17,7 @@ Funciona no navegador do PC e do Android e pode ser instalada como app (PWA).
 - Névoa de guerra pintada pelo mestre e sincronizada com os jogadores.
 - "Revelar ao andar": personagens de jogador abrem a névoa em volta de si ao se mover.
 - Paredes e portas desenhadas pelo mestre bloqueiam luz e linha de visão: cada jogador só vê o que os personagens enxergam. Precisa da migração `20261210_scene_walls.sql`.
+- Tokens ocultos não chegam aos jogadores: o banco só entrega a linha ao mestre (migração `20261214_tokens_hidden_from_players.sql`), e o app descarta o que vier oculto.
 - Som ambiente gerado no navegador, sem arquivos de áudio.
 
 **Combate no tabuleiro**
