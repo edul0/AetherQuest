@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Cinzel, Inter } from "next/font/google";
 import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X } from "lucide-react";
-import { supabase } from "@/src/lib/supabase";
+import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
 import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
 import type { DiceFxPayload } from "@/src/components/vtt/Chat";
@@ -266,6 +266,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const handouts = useHandoutsSync(salaAtiva?.id, cenaAtiva?.id);
   const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
   useWakeLock(activeMesa);
+  // nunca deixa a tela presa no carregamento: depois de 12s mostra o lobby com aviso
+  useEffect(() => {
+    if (!loading) return;
+    const timer = window.setTimeout(() => {
+      setLoading(false);
+      setMesaError((current) => current || "A mesa demorou demais para carregar. O servidor pode estar fora do ar; recarregue a página em instantes.");
+    }, 12000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
   useEffect(() => {
     // durante a mesa o fundo animado global sai de cena (GPU so pro tabuleiro)
     if (!activeMesa) return;
@@ -506,8 +515,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   }, [currentUserId, fichaEscolhidaId, role, roster]);
 
   const ensureSession = async () => {
-    const { data, error } = await supabase.auth.getSession();
-    if (error) throw error;
+    const { session: current, timedOut } = await getSessionWithTimeout(5000);
+    if (timedOut) throw new Error("O servidor não respondeu. Verifique a conexão ou se o projeto do Supabase está ativo, e recarregue.");
+    const data = { session: current };
     if (!data.session) throw new Error("NO_SESSION");
     setCurrentUserId(data.session.user.id);
 

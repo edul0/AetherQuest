@@ -182,7 +182,7 @@ export default function PixiVTTCanvas({
   const dragRef = useRef<DragState>(null);
   const latestTokensRef = useRef<Token[]>([]);
   const overlayDivRefs = useRef(new Map<string, HTMLDivElement>());
-  const overlayMetaRef = useRef(new Map<string, { width: number; height: number; yAnchor: number; downed: boolean; dead: boolean; hidden: boolean; selected: boolean }>());
+  const overlayMetaRef = useRef(new Map<string, { width: number; height: number; yAnchor: number; downed: boolean; dead: boolean; zeroHp: boolean; standee: boolean; hidden: boolean; selected: boolean }>());
   const pixiWrapperRefs = useRef(new Map<string, any>());
   const mapRafRef = useRef<number | null>(null);
   const pendingMapOffsetRef = useRef<Point | null>(null);
@@ -368,7 +368,11 @@ export default function PixiVTTCanvas({
         height: overlay.height,
         yAnchor: overlay.yAnchor,
         dead,
-        downed: dead || DOWN_CONDITIONS.some((c) => conds.includes(c)) || (hp !== null && hp <= 0),
+        // so deita quando derrubado de proposito (menu/condicao); PV 0 sozinho
+        // nao deita: ficha nova costuma vir com vida 0 e o boneco ficaria no chao
+        downed: dead || DOWN_CONDITIONS.some((c) => conds.includes(c)),
+        zeroHp: hp !== null && hp <= 0 && (vida?.max ?? token?.max_hp ?? 0) > 0,
+        standee: overlay.mode === "standee",
         hidden: token?.visible_to_players === false,
         selected: selectedTokenId === overlay.id,
       });
@@ -956,7 +960,7 @@ export default function PixiVTTCanvas({
             const pose = poseDivRefs.current.get(token.id);
             if (pose) {
               // tombado (caido/inconsciente/morto/PV 0): deita sobre a base
-              a.down += ((meta.downed && !held ? 1 : 0) - a.down) * Math.min(1, 0.12 * dt);
+              a.down += ((meta.downed && meta.standee && !held ? 1 : 0) - a.down) * Math.min(1, 0.12 * dt);
               a.flash = Math.max(0, a.flash - 0.045 * dt);
               const shake = a.flash > 0 && a.flashTone === "damage" ? Math.sin(t * 70) * 7 * a.flash : 0;
               const lean = clamp(a.vx * (held ? 2.2 : 1.2), -13, 13) + a.down * 84 * (a.facing >= 0 ? 1 : -1);
@@ -970,10 +974,13 @@ export default function PixiVTTCanvas({
               const bright = 0.72 + depth * 0.3 + a.lift * 0.08;
               const fq = Math.round(a.flash * 10) / 10;
               const dq = Math.round(a.down * 10) / 10;
-              const key = `${bright.toFixed(2)}|${meta.selected ? 1 : 0}|${fq}|${a.flashTone}|${dq}|${meta.dead ? 1 : 0}|${meta.hidden && canEditScene ? 1 : 0}`;
+              // sem cor: derrubado/morto (disco nao gira) ou PV 0
+              const gray = meta.downed || meta.zeroHp ? (meta.dead ? 0.9 : 0.6) : 0;
+              const key = `${bright.toFixed(2)}|${meta.selected ? 1 : 0}|${fq}|${a.flashTone}|${dq}|${gray}|${meta.hidden && canEditScene ? 1 : 0}`;
               if (key !== a.depthKey) {
                 a.depthKey = key;
-                const parts = [`brightness(${(bright * (1 + fq * 0.9) * (1 - dq * 0.25)).toFixed(2)})`, `saturate(${((0.82 + depth * 0.22) * (1 - dq * (meta.dead ? 0.9 : 0.55))).toFixed(2)})`];
+                const parts = [`brightness(${(bright * (1 + fq * 0.9) * (1 - Math.max(dq, gray > 0 ? 0.6 : 0) * 0.25)).toFixed(2)})`, `saturate(${((0.82 + depth * 0.22) * (1 - gray)).toFixed(2)})`];
+                if (meta.zeroHp && !meta.downed) parts.push("drop-shadow(0 0 6px rgba(220,40,60,0.75))");
                 if (fq > 0) {
                   const glow = a.flashTone === "heal" ? "80,230,140" : a.flashTone === "miss" ? "230,230,255" : "255,50,60";
                   parts.push(`drop-shadow(0 0 ${(4 + fq * 10).toFixed(0)}px rgba(${glow},${fq.toFixed(2)}))`);

@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { PRESETS } from "@/src/lib/constants";
 import Op2Sheet from "@/src/components/ficha/Op2Sheet";
+import AttributePentagram, { classColor } from "@/src/components/ficha/AttributePentagram";
+import { DiceRoll3D, type DiceRollEvent } from "@/src/components/vtt/DiceRoll3D";
 import { OP2_PRESET_KEY, normalizeOp2, type Op2Data } from "@/src/lib/op2";
 import { supabase } from "@/src/lib/supabase";
 import { AttributeDefinition, AttributeMap, ChoiceOption, Skill, SystemPreset } from "@/src/lib/types";
@@ -337,6 +339,9 @@ export default function FichaPersonagemPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [compendiumFilter, setCompendiumFilter] = useState("all");
   const [mesaQueryId, setMesaQueryId] = useState<string | null>(null);
+  const [editingSheet, setEditingSheet] = useState(false);
+  const [diceFx, setDiceFx] = useState<DiceRollEvent | null>(null);
+  const diceFxTimerRef = useRef<number | null>(null);
   const [rollToast, setRollToast] = useState<{ label: string; die: number; total: number; bonus: number } | null>(null);
   const rollToastTimerRef = useRef<number | null>(null);
 
@@ -381,6 +386,7 @@ export default function FichaPersonagemPage() {
 
   const preset = useMemo(() => getPreset(ficha?.sistema_preset), [ficha?.sistema_preset]);
   const isOp2 = ficha?.sistema_preset === OP2_PRESET_KEY;
+  const isOrdem1 = ficha?.sistema_preset === "ordem_paranormal";
   const op2Data = useMemo(() => normalizeOp2(ficha?.dados?.op2), [ficha?.dados?.op2]);
   const setOp2 = useCallback((next: Op2Data) => {
     setFicha((current: any) => ({
@@ -947,6 +953,34 @@ export default function FichaPersonagemPage() {
     }
   };
 
+  // Ordem 1: rola d20 igual ao atributo e fica com o maior (atributo 0: 2d20, pior); soma treino/outros
+  const rolarOrdem1 = (label: string, attrValue: number, bonus: number) => {
+    const n = Math.max(0, Math.min(10, Math.floor(attrValue)));
+    const count = n === 0 ? 2 : n;
+    const rolls = Array.from({ length: count }, () => Math.floor(Math.random() * 20) + 1);
+    const pick = n === 0 ? "min" : "max";
+    const chosen = pick === "max" ? Math.max(...rolls) : Math.min(...rolls);
+    const total = chosen + bonus;
+    const bonusLabel = bonus ? (bonus > 0 ? `+${bonus}` : `${bonus}`) : "";
+    if (diceFxTimerRef.current) window.clearTimeout(diceFxTimerRef.current);
+    setDiceFx({
+      id: `op1-${Date.now()}`,
+      author: ficha?.nome_personagem || "Agente",
+      formula: `${label} · ${count}d20${n === 0 ? " (pior)" : ""}${bonusLabel}`,
+      total,
+      natural: chosen,
+      dice: rolls.map((value) => ({ sides: 20, value })),
+      pick,
+    });
+    diceFxTimerRef.current = window.setTimeout(() => setDiceFx(null), 3600);
+    void publishToMesa(`Rolou ${label} (${count}d20${n === 0 ? " pior" : ""}${bonusLabel}): ${total} [${rolls.join(", ")}]`);
+  };
+
+  const rolarPericia = (label: string, attrValue: number, bonus: number) => {
+    if (isOrdem1) rolarOrdem1(label, attrValue, bonus);
+    else void rolarTeste(label, bonus);
+  };
+
   const rolarTeste = async (label: string, bonus: number) => {
     const die = Math.floor(Math.random() * 20) + 1;
     const total = die + bonus;
@@ -1080,174 +1114,115 @@ export default function FichaPersonagemPage() {
           />
         </div>
       ) : (
-      <div className="aq-shell mt-6 space-y-8 px-2 md:mt-8 md:px-4 xl:px-6">
-        <IdentityBriefing
-          title="Origem da Ficha"
-          subtitle="Escolha o sistema, depois feche a identidade base do personagem com raca, origem, classe e caminho. A ficha e a mesa leem esse bloco como o nucleo do personagem, entao tudo daqui precisa estar claro e coerente."
-          tags={[
-            preset.nome,
-            selectedRace ? getChoiceLabel(selectedRace.nome, ficha.dados.raca_custom) : "",
-            selectedOrigin ? getChoiceLabel(selectedOrigin.nome, ficha.dados.origem_custom) : "",
-            selectedClass ? getChoiceLabel(selectedClass.nome, ficha.dados.classe_custom) : "",
-            selectedPath ? getChoiceLabel(selectedPath.nome, ficha.dados.trilha_custom) : "",
-          ]}
-          details={[
-            { label: "Sistema", value: preset.nome },
-            { label: "Raca / Linhagem", value: selectedRace ? getChoiceLabel(selectedRace.nome, ficha.dados.raca_custom) : "" },
-            { label: "Origem", value: selectedOrigin ? getChoiceLabel(selectedOrigin.nome, ficha.dados.origem_custom) : "" },
-            { label: `Classe / ${getPathLabel(ficha.sistema_preset)}`, value: selectedPath ? getChoiceLabel(selectedPath.nome, ficha.dados.trilha_custom) : selectedClass ? getChoiceLabel(selectedClass.nome, ficha.dados.classe_custom) : "" },
-          ]}
-        />
+      <div className="op2-sheet op1-sheet aq-shell mt-6 space-y-6 px-2 md:mt-8 md:px-4 xl:px-6" style={{ ["--op2" as string]: classColor(ficha.dados?.classe) }}>
+        <section className="op2-hero op1-hero">
+          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+          <div className="relative z-[1] flex flex-col gap-4 sm:flex-row sm:items-start">
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="op1-portrait" aria-label="Trocar retrato">
+              {ficha.dados.avatar_url ? <img src={ficha.dados.avatar_url} alt="Retrato" /> : <Camera size={22} />}
+              <span>{uploading ? "Enviando..." : "Retrato"}</span>
+            </button>
+            <div className="min-w-0 flex-1">
+              <input
+                value={ficha.nome_personagem ?? ""}
+                onChange={(e) => setFicha((current: any) => ({ ...current, nome_personagem: e.target.value }))}
+                placeholder="Sem nome"
+                aria-label="Nome do personagem"
+                className="op2-name"
+              />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setSelectionMenu("classe")} className="op2-perfil">
+                  {(getChoiceLabel(ficha.dados.classe, ficha.dados.classe_custom) || "Escolher classe").toUpperCase()}
+                </button>
+                {availablePaths.length > 0 ? (
+                  <button type="button" onClick={() => setSelectionMenu("trilha")} className="op1-chip">
+                    {getChoiceLabel(ficha.dados.trilha, ficha.dados.trilha_custom) || `Escolher ${getPathLabel(ficha.sistema_preset).toLowerCase()}`}
+                  </button>
+                ) : null}
+                <span className="text-[11px] font-black uppercase tracking-[0.18em] text-white/60">{progressLabel}</span>
+                <input
+                  type="number"
+                  min={progressMin}
+                  max={progressMax}
+                  step={progressStep}
+                  value={ficha.dados.progressao}
+                  onChange={(e) => setFichaValue("progressao", parseInt(e.target.value, 10) || progressMin)}
+                  className="op2-level !w-16"
+                  aria-label={progressLabel}
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setSelectionMenu("origem")} className="op1-chip"><span>Origem</span>{getChoiceLabel(ficha.dados.origem, ficha.dados.origem_custom) || "Escolher"}</button>
+                <button type="button" onClick={() => setSelectionMenu("raca")} className="op1-chip"><span>Raça</span>{getChoiceLabel(ficha.dados.raca, ficha.dados.raca_custom) || "Escolher"}</button>
+                <button type="button" onClick={() => setSelectionMenu("sistema")} className="op1-chip"><span>Sistema</span>{preset.nome}</button>
+                <button type="button" onClick={() => setEditingSheet((v) => !v)} className="op2-ghost" data-active={editingSheet} aria-pressed={editingSheet}>
+                  {editingSheet ? "Concluir edição" : "Editar ficha"}
+                </button>
+              </div>
+              {(selectedOrigin?.poder || selectedClass?.desc || selectedPath?.desc || selectedRace?.desc) ? (
+                <details className="op1-powers mt-3">
+                  <summary>Poderes de origem, classe e {getPathLabel(ficha.sistema_preset).toLowerCase()}</summary>
+                  {selectedOrigin?.poder ? <p><strong>Origem:</strong> {selectedOrigin.poder}</p> : null}
+                  {selectedRace?.desc ? <p><strong>Raça:</strong> {selectedRace.desc}</p> : null}
+                  {selectedClass?.desc ? <p><strong>Classe:</strong> {selectedClass.desc}</p> : null}
+                  {selectedPath?.desc ? <p><strong>{`${getPathLabel(ficha.sistema_preset)}:`}</strong> {selectedPath.desc}</p> : null}
+                </details>
+              ) : null}
+            </div>
+          </div>
+        </section>
 
         <div className="grid gap-6 xl:grid-cols-[minmax(460px,560px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(520px,620px)_minmax(0,1fr)] 2xl:gap-8">
         <section className="space-y-8">
-          <div className="aq-panel p-5">
-            <div className="flex flex-col gap-5 md:flex-row">
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="group relative flex h-32 w-32 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed border-[var(--aq-border)] bg-[rgba(11,7,12,0.8)]"
-              >
-                <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
-                {ficha.dados.avatar_url ? (
-                  <img src={ficha.dados.avatar_url} alt="Retrato" className="h-full w-full object-cover" />
-                ) : (
-                  <Camera className="text-[var(--aq-text-subtle)] transition-colors group-hover:text-[var(--aq-accent)]" />
-                )}
-                <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,rgba(11,7,12,0.92))] px-3 py-2 text-center text-[10px] font-black uppercase tracking-[0.24em] text-[var(--aq-accent)]">
-                  {uploading ? "Enviando..." : "Retrato"}
-                </div>
-              </div>
-
-              <div className="flex-1 space-y-4">
-                <div className="border-b border-[var(--aq-border)] pb-2">
-                  <div className="aq-kicker">Personagem</div>
-                  <input
-                    value={ficha.nome_personagem ?? ""}
-                    onChange={(e) => setFicha((current: any) => ({ ...current, nome_personagem: e.target.value }))}
-                    placeholder="Sem nome"
-                    className={`mt-1 w-full bg-transparent text-2xl font-black text-[var(--aq-title)] outline-none ${cinzel.className}`}
-                  />
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <div className="aq-kicker">Idade</div>
-                    <input value={ficha.dados.idade ?? ""} onChange={(e) => setFichaValue("idade", e.target.value)} className="aq-input mt-2" />
-                  </div>
-                  <div>
-                    <div className="aq-kicker">Altura</div>
-                    <input value={ficha.dados.altura ?? ""} onChange={(e) => setFichaValue("altura", e.target.value)} className="aq-input mt-2" />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <div className="aq-kicker">Gostos / Observacoes</div>
-                    <input value={ficha.dados.gostos ?? ""} onChange={(e) => setFichaValue("gostos", e.target.value)} className="aq-input mt-2" />
-                  </div>
-                  <div>
-                    <div className="aq-kicker">Sistema</div>
-                    <button onClick={() => setSelectionMenu("sistema")} className="aq-panel mt-2 w-full p-3 text-left transition-all hover:border-[var(--aq-border-strong)]">
-                      <div className="text-sm font-black text-[var(--aq-title)]">{preset.nome}</div>
-                      <div className="mt-1 text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">Abrir menu de sistema</div>
-                    </button>
-                  </div>
-                  <div>
-                    <div className="aq-kicker">{progressLabel}</div>
-                    <input
-                      type="number"
-                      min={progressMin}
-                      max={progressMax}
-                      step={progressStep}
-                      value={ficha.dados.progressao}
-                      onChange={(e) => setFichaValue("progressao", parseInt(e.target.value, 10) || progressMin)}
-                      className="aq-input mt-2"
-                    />
-                  </div>
-                  <div>
-                    <div className="aq-kicker">Raca / Linhagem</div>
-                    <button onClick={() => setSelectionMenu("raca")} className="aq-panel mt-2 w-full p-3 text-left transition-all hover:border-[var(--aq-border-strong)]">
-                      <div className="text-sm font-black text-[var(--aq-title)]">{getChoiceLabel(ficha.dados.raca, ficha.dados.raca_custom) || "Escolher raca"}</div>
-                      <div className="mt-1 text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">Abrir menu de raca</div>
-                    </button>
-                    {selectedRace?.custom ? (
-                      <input
-                        value={ficha.dados.raca_custom ?? ""}
-                        onChange={(e) => setFichaValue("raca_custom", e.target.value)}
-                        placeholder="Defina a raca personalizada"
-                        className="aq-input mt-2"
-                      />
-                    ) : null}
-                  </div>
-                  <div>
-                    <div className="aq-kicker">Origem</div>
-                    <button onClick={() => setSelectionMenu("origem")} className="aq-panel mt-2 w-full p-3 text-left transition-all hover:border-[var(--aq-border-strong)]">
-                      <div className="text-sm font-black text-[var(--aq-title)]">{getChoiceLabel(ficha.dados.origem, ficha.dados.origem_custom) || "Escolher origem"}</div>
-                      <div className="mt-1 text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">Abrir menu de origem</div>
-                    </button>
-                    {selectedOrigin?.custom ? (
-                      <input
-                        value={ficha.dados.origem_custom ?? ""}
-                        onChange={(e) => setFichaValue("origem_custom", e.target.value)}
-                        placeholder="Defina a origem personalizada"
-                        className="aq-input mt-2"
-                      />
-                    ) : null}
-                  </div>
-                  <div className="sm:col-span-2">
-                    <div className="aq-kicker">{`Classe / ${getPathLabel(ficha.sistema_preset)}`}</div>
-                    <button onClick={() => setSelectionMenu("classe")} className="aq-panel mt-2 w-full p-3 text-left transition-all hover:border-[var(--aq-border-strong)]">
-                      <div className="text-sm font-black text-[var(--aq-title)]">{getChoiceLabel(ficha.dados.classe, ficha.dados.classe_custom) || "Escolher classe"}</div>
-                      <div className="mt-1 text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">Abrir menu de classe</div>
-                    </button>
-                    {selectedClass?.custom ? (
-                      <input
-                        value={ficha.dados.classe_custom ?? ""}
-                        onChange={(e) => setFichaValue("classe_custom", e.target.value)}
-                        placeholder="Defina a classe personalizada"
-                        className="aq-input mt-2"
-                      />
-                    ) : null}
-                  </div>
-                  {availablePaths.length > 0 ? (
-                    <div className="sm:col-span-2">
-                    <div className="aq-kicker">{getPathLabel(ficha.sistema_preset)}</div>
-                      <button onClick={() => setSelectionMenu("trilha")} className="aq-panel mt-2 w-full p-3 text-left transition-all hover:border-[var(--aq-border-strong)]">
-                        <div className="text-sm font-black text-[var(--aq-title)]">{getChoiceLabel(ficha.dados.trilha, ficha.dados.trilha_custom) || `Escolher ${getPathLabel(ficha.sistema_preset).toLowerCase()}`}</div>
-                        <div className="mt-1 text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">{`Abrir menu de ${getPathLabel(ficha.sistema_preset).toLowerCase()}`}</div>
-                      </button>
-                      {selectedPath?.custom ? (
-                        <input
-                          value={ficha.dados.trilha_custom ?? ""}
-                          onChange={(e) => setFichaValue("trilha_custom", e.target.value)}
-                          placeholder="Defina o caminho personalizado"
-                          className="aq-input mt-2"
-                        />
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="grid gap-3">
-                  <div className="flex flex-wrap gap-2">
-                    <span className="aq-pill aq-pill-muted">{preset.nome}</span>
-                    {selectedClass ? <span className="aq-pill">{getChoiceLabel(selectedClass.nome, ficha.dados.classe_custom)}</span> : null}
-                    {selectedPath ? <span className="aq-pill">{getChoiceLabel(selectedPath.nome, ficha.dados.trilha_custom)}</span> : null}
-                    {selectedOrigin ? <span className="aq-pill aq-pill-muted">{getChoiceLabel(selectedOrigin.nome, ficha.dados.origem_custom)}</span> : null}
-                    {selectedRace ? <span className="aq-pill aq-pill-muted">{getChoiceLabel(selectedRace.nome, ficha.dados.raca_custom)}</span> : null}
-                  </div>
-                  {(selectedOrigin?.poder || selectedRace?.desc || selectedClass?.desc || selectedPath?.desc) ? (
-                    <div className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.62)] p-4 text-sm text-[var(--aq-text)]">
-                      {selectedOrigin?.poder ? <p><strong className="text-[var(--aq-title)]">Origem:</strong> {selectedOrigin.poder}</p> : null}
-                      {selectedRace?.desc ? <p className="mt-2"><strong className="text-[var(--aq-title)]">Raca:</strong> {selectedRace.desc}</p> : null}
-                      {selectedClass?.desc ? <p className="mt-2"><strong className="text-[var(--aq-title)]">Classe:</strong> {selectedClass.desc}</p> : null}
-                      {selectedPath?.desc ? <p className="mt-2"><strong className="text-[var(--aq-title)]">{`${getPathLabel(ficha.sistema_preset)}:`}</strong> {selectedPath.desc}</p> : null}
-                    </div>
-                  ) : null}
-                </div>
-
-              </div>
+          <div className="op2-card">
+            <h3 className="op2-h"><span style={{ background: "var(--op2)" }}>Identidade</span></h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-[11px] font-black uppercase tracking-[0.14em] text-white/55">
+                Idade
+                <input value={ficha.dados.idade ?? ""} onChange={(e) => setFichaValue("idade", e.target.value)} className="op2-inline mt-1 w-full" />
+              </label>
+              <label className="text-[11px] font-black uppercase tracking-[0.14em] text-white/55">
+                Altura
+                <input value={ficha.dados.altura ?? ""} onChange={(e) => setFichaValue("altura", e.target.value)} className="op2-inline mt-1 w-full" />
+              </label>
+              <label className="text-[11px] font-black uppercase tracking-[0.14em] text-white/55 sm:col-span-2">
+                Gostos / observações
+                <input value={ficha.dados.gostos ?? ""} onChange={(e) => setFichaValue("gostos", e.target.value)} className="op2-inline mt-1 w-full" />
+              </label>
+              {selectedClass?.custom ? (
+                <input value={ficha.dados.classe_custom ?? ""} onChange={(e) => setFichaValue("classe_custom", e.target.value)} placeholder="Classe personalizada" className="op2-inline w-full" />
+              ) : null}
+              {selectedPath?.custom ? (
+                <input value={ficha.dados.trilha_custom ?? ""} onChange={(e) => setFichaValue("trilha_custom", e.target.value)} placeholder="Caminho personalizado" className="op2-inline w-full" />
+              ) : null}
+              {selectedOrigin?.custom ? (
+                <input value={ficha.dados.origem_custom ?? ""} onChange={(e) => setFichaValue("origem_custom", e.target.value)} placeholder="Origem personalizada" className="op2-inline w-full" />
+              ) : null}
+              {selectedRace?.custom ? (
+                <input value={ficha.dados.raca_custom ?? ""} onChange={(e) => setFichaValue("raca_custom", e.target.value)} placeholder="Raça personalizada" className="op2-inline w-full" />
+              ) : null}
             </div>
           </div>
 
-          <div className="aq-panel flex flex-col items-center p-6">
+          {attributeLayout.length === 5 ? (
+            <div className="op2-card">
+              <h3 className="op2-h"><span style={{ background: "var(--op2)" }}>Atributos</span><small>toque para rolar</small></h3>
+              <AttributePentagram
+                editing={editingSheet}
+                attrs={attributeLayout.map((attribute) => ({
+                  id: attribute.id,
+                  label: attribute.label,
+                  nome: attribute.nome,
+                  value: baseAttributes[attribute.id as keyof AttributeMap] ?? 0,
+                  bonus: racialBonuses[attribute.id as keyof AttributeMap] ?? 0,
+                }))}
+                onChange={(id, value) => setFichaValue(`atributos.${id}`, value)}
+                onRoll={(attribute) => rolarPericia(attribute.nome, effectiveAttributes[attribute.id as keyof AttributeMap] ?? 0, 0)}
+              />
+              {preset.attributeAssignmentText ? <p className="mt-3 text-center text-xs leading-relaxed text-white/50">{preset.attributeAssignmentText}</p> : null}
+            </div>
+          ) : (
+          <div className="op2-card flex flex-col items-center">
             <div className={`mb-6 text-center text-2xl font-black tracking-[0.24em] text-[var(--aq-title)] ${cinzel.className}`}>
               ATRIBUTOS
             </div>
@@ -1280,8 +1255,9 @@ export default function FichaPersonagemPage() {
               })}
             </div>
           </div>
+          )}
 
-          <div className="aq-panel space-y-5 p-5">
+          <div className="op2-card space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <div className="aq-kicker">Deslocamento</div>
@@ -1354,7 +1330,7 @@ export default function FichaPersonagemPage() {
         </section>
 
         <section className="space-y-6">
-          <div className="aq-panel grid gap-4 p-5 md:grid-cols-[1.2fr_repeat(3,1fr)]">
+          <div className="op2-card grid grid-cols-2 gap-3 md:grid-cols-[1.2fr_repeat(3,1fr)]">
             <div className="flex items-center gap-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.6)] p-4">
               <Shield className="text-[var(--aq-accent)]" />
               <div>
@@ -1381,8 +1357,8 @@ export default function FichaPersonagemPage() {
           </div>
 
           {(preset.loreNotes ?? []).length > 0 ? (
-            <div className="aq-panel space-y-4 p-5">
-              <div className="aq-kicker">Regras do Sistema</div>
+            <details className="op2-card space-y-4">
+              <summary className="cursor-pointer text-[11px] font-black uppercase tracking-[0.18em] text-white/60">Regras do sistema</summary>
               <div className="grid gap-4 xl:grid-cols-2">
                 {(preset.loreNotes ?? []).map((note) => (
                   <article key={note.titulo} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.62)] p-4">
@@ -1391,7 +1367,7 @@ export default function FichaPersonagemPage() {
                   </article>
                 ))}
               </div>
-            </div>
+            </details>
           ) : null}
 
           <div className="flex flex-wrap gap-3">
@@ -1400,75 +1376,66 @@ export default function FichaPersonagemPage() {
               { id: "habilidades", label: "Habilidades" },
               { id: "armas", label: "Inventario" },
             ].map((tab) => (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id as typeof activeTab)} className={activeTab === tab.id ? "aq-button-primary" : "aq-button-secondary"}>
+              <button key={tab.id} onClick={() => setActiveTab(tab.id as typeof activeTab)} className="op1-tab" data-active={activeTab === tab.id}>
                 {tab.label}
               </button>
             ))}
           </div>
 
-          <div className="aq-panel min-h-[560px] p-6">
+          <div className="op2-card min-h-[420px]">
             {activeTab === "pericias" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-12 gap-2 px-3 text-[10px] font-black uppercase tracking-[0.24em] text-[var(--aq-text-muted)]">
-                  <div className="col-span-5">Pericia</div>
-                  <div className="col-span-2 text-center">Atributo</div>
-                  <div className="col-span-1 text-center">Total</div>
-                  <div className="col-span-2 text-center">Treino</div>
-                  <div className="col-span-2 text-center">Outros</div>
-                </div>
-                <div className="space-y-2">
+              <div>
+                <h3 className="op2-h"><span style={{ background: "var(--op2)" }}>Perícias</span><small>{isOrdem1 ? "toque para rolar · d20 = atributo" : "toque para rolar"}</small></h3>
+                <ul className="divide-y divide-white/5">
                   {(preset.pericias ?? []).map((pericia) => {
                     const treino = ficha.dados.pericias?.[pericia.nome]?.treino || 0;
                     const outros = ficha.dados.pericias?.[pericia.nome]?.outros || 0;
                     const auto = autoSkillMap[pericia.nome] || 0;
                     const atributo = pericia.atributo;
                     const atributoSecundario = pericia.atributoSecundario;
-                    const total =
-                      (effectiveAttributes[atributo] || 0) +
-                      (atributoSecundario ? effectiveAttributes[atributoSecundario] || 0 : 0) +
-                      treino +
-                      outros +
-                      auto;
+                    const attrValue = effectiveAttributes[atributo] || 0;
+                    // Ordem 1: o atributo e a quantidade de d20; so treino/outros somam
+                    const bonus = isOrdem1
+                      ? treino + outros + auto
+                      : attrValue + (atributoSecundario ? effectiveAttributes[atributoSecundario] || 0 : 0) + treino + outros + auto;
                     const trained = treino > 0 || auto > 0;
-
                     return (
-                      <div key={pericia.nome} className="grid grid-cols-12 items-center gap-2 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.6)] px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => void rolarTeste(pericia.nome, total)}
-                          title={`Rolar 1d20${total >= 0 ? `+${total}` : total} de ${pericia.nome}`}
-                          className={`col-span-5 flex items-center gap-3 rounded-xl px-1 py-1 text-left text-sm font-bold transition-colors hover:bg-[rgba(224,177,90,0.08)] ${trained ? "text-[var(--aq-accent)]" : "text-[var(--aq-title)]"}`}
-                        >
-                          <Dices size={14} className={trained ? "text-[var(--aq-accent)]" : "text-[var(--aq-text-subtle)]"} />
-                          <div>
-                            <div>{pericia.nome}</div>
-                            {auto ? <div className="text-[10px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">auto +{auto}</div> : null}
-                          </div>
+                      <li key={pericia.nome} className="op2-skill" data-trained={trained}>
+                        <button type="button" className="op2-skill-main" onClick={() => rolarPericia(pericia.nome, attrValue, bonus)} title={`Rolar ${pericia.nome}`}>
+                          <span className="op2-skill-name" style={trained ? { color: "var(--op2)" } : undefined}>{pericia.nome}</span>
+                          {auto ? <span className="text-[9px] font-black uppercase tracking-[0.14em] text-white/40">auto +{auto}</span> : null}
+                          <span className="ml-auto flex items-center gap-2">
+                            <span className="text-[9px] font-black uppercase tracking-[0.16em] text-white/40">
+                              {atributoSecundario ? `${atributo.slice(0, 3)}+${atributoSecundario.slice(0, 3)}` : atributo.slice(0, 3)}
+                            </span>
+                            {isOrdem1 ? <span className="op1-dice">{attrValue > 0 ? attrValue : 2}d20</span> : null}
+                            <span className="op1-bonus">{bonus >= 0 ? `+${bonus}` : bonus}</span>
+                          </span>
                         </button>
-                        <div className="col-span-2 text-center text-[11px] uppercase tracking-[0.2em] text-[var(--aq-text-muted)]">
-                          {atributoSecundario ? `${atributo.slice(0, 3)} + ${atributoSecundario.slice(0, 3)}` : atributo.slice(0, 3)}
-                        </div>
-                        <div className="col-span-1 text-center text-sm font-black text-[var(--aq-title)]">{total}</div>
-                        <div className="col-span-2 flex justify-center">
-                          <input
-                            type="number"
-                            value={treino}
-                            onChange={(e) => setFichaValue(`pericias.${pericia.nome}.treino`, parseInt(e.target.value, 10) || 0)}
-                            className="aq-input w-14 text-center"
-                          />
-                        </div>
-                        <div className="col-span-2 flex justify-center">
-                          <input
-                            type="number"
-                            value={outros}
-                            onChange={(e) => setFichaValue(`pericias.${pericia.nome}.outros`, parseInt(e.target.value, 10) || 0)}
-                            className="aq-input w-14 text-center"
-                          />
-                        </div>
-                      </div>
+                        {editingSheet ? (
+                          <span className="flex items-center gap-1">
+                            {isOrdem1 ? (
+                              <select
+                                value={treino}
+                                onChange={(e) => setFichaValue(`pericias.${pericia.nome}.treino`, parseInt(e.target.value, 10) || 0)}
+                                className="op2-inline !w-[6.2rem] !py-0.5 text-[11px]"
+                                aria-label={`Treino em ${pericia.nome}`}
+                              >
+                                <option value={0}>Destreinado</option>
+                                <option value={5}>Treinado +5</option>
+                                <option value={10}>Veterano +10</option>
+                                <option value={15}>Expert +15</option>
+                              </select>
+                            ) : (
+                              <input type="number" value={treino} onChange={(e) => setFichaValue(`pericias.${pericia.nome}.treino`, parseInt(e.target.value, 10) || 0)} className="op2-num w-12 text-center" aria-label={`Treino em ${pericia.nome}`} />
+                            )}
+                            <input type="number" value={outros} onChange={(e) => setFichaValue(`pericias.${pericia.nome}.outros`, parseInt(e.target.value, 10) || 0)} className="op2-num w-12 text-center" aria-label={`Outros bônus em ${pericia.nome}`} title="Outros bônus" />
+                          </span>
+                        ) : null}
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </div>
             )}
 
@@ -1781,6 +1748,8 @@ export default function FichaPersonagemPage() {
           </div>
         </div>
       ) : null}
+
+      <DiceRoll3D event={diceFx} />
 
       {rollToast ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-8 z-[90] flex justify-center px-4">

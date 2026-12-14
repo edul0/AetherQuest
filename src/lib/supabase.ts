@@ -49,3 +49,25 @@ export async function withFreshSession<T>(
 
   return operation();
 }
+
+/**
+ * getSession com limite de tempo. Se o Supabase nao responder (projeto
+ * pausado/restaurando, rede ruim), nao trava a tela: devolve timedOut.
+ */
+export async function getSessionWithTimeout(ms = 4000) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<{ session: null; timedOut: true }>((resolve) => {
+    timer = setTimeout(() => resolve({ session: null, timedOut: true }), ms);
+  });
+  try {
+    const result = await Promise.race([
+      supabase.auth.getSession().then(({ data }) => ({ session: data.session, timedOut: false as const })),
+      timeout,
+    ]);
+    return result;
+  } catch {
+    return { session: null, timedOut: false as const };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
