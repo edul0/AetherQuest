@@ -58,6 +58,7 @@ export function DieShape({ sides, size = 28, color = "#c0392b", label }: { sides
 type Props = {
   nome: string;
   art?: string;
+  artHref?: string;
   data: Op2Data;
   onChange: (next: Op2Data) => void;
   onNameChange: (nome: string) => void;
@@ -70,7 +71,7 @@ type RollSetup = { label: string; attr: Op2Attr; skill: string | null };
 
 const attrLabel = (a: Op2Attr) => OP2_ATTRS.find((x) => x.id === a)?.label ?? a;
 
-export default function Op2Sheet({ nome, art, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish }: Props) {
+export default function Op2Sheet({ nome, art, artHref, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish }: Props) {
   const perfil = OP2_PERFIS.find((p) => p.id === data.perfil) ?? OP2_PERFIS[0];
   const color = perfil.color;
   const [setup, setSetup] = useState<RollSetup | null>(null);
@@ -196,7 +197,9 @@ export default function Op2Sheet({ nome, art, data, onChange, onNameChange, onSw
           <span className="op2-tag" style={{ background: color }}>{label}</span>
           <span className="font-mono text-lg font-black text-white">{pool.atual}</span>
           <span className="text-white/40">/</span>
+          {!editing ? <span className="font-mono text-sm font-black text-white/60">{pool.max}</span> : null}
           <input
+            hidden={!editing}
             aria-label={`${label} máximo`}
             type="number"
             min={1}
@@ -234,195 +237,224 @@ export default function Op2Sheet({ nome, art, data, onChange, onNameChange, onSw
 
   return (
     <div className="op2-sheet" style={{ ["--op2" as string]: color }}>
-      {/* cabecalho no estilo das fichas oficiais */}
-      <section className="op2-hero">
-        {art ? <img src={art} alt="" className="op2-hero-art" /> : null}
-        <div className="relative z-[1] min-w-0">
-          <input value={nome} onChange={(e) => onNameChange(e.target.value)} className="op2-name" aria-label="Nome do personagem" placeholder="Nome" />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <select value={data.perfil} onChange={(e) => changePerfil(e.target.value as Op2Data["perfil"])} className="op2-perfil" aria-label="Perfil">
-              {OP2_PERFIS.map((p) => (
-                <option key={p.id} value={p.id}>{p.label.toUpperCase()}</option>
-              ))}
-            </select>
-            <span className="text-white/40">•</span>
-            <input list="op2-ocup" value={data.ocupacao} onChange={(e) => changeOcupacao(e.target.value)} placeholder="Ocupação" className="op2-inline w-44" aria-label="Ocupação" />
-            <datalist id="op2-ocup">
-              {OP2_OCUPACOES.filter((o) => o.nome !== "Outra").map((o) => <option key={o.nome} value={o.nome} />)}
-            </datalist>
-            <span className="text-white/40">•</span>
-            <span className="text-[11px] font-black uppercase tracking-[0.18em] text-white/70">Nível</span>
-            <input type="number" min={1} max={10} value={data.nivel} onChange={(e) => patch({ nivel: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} className="op2-level" aria-label="Nível" />
-            <span className="text-[11px] font-black uppercase tracking-[0.18em] text-white/50">NEX</span>
-            <input type="number" min={0} max={100} value={data.nex} onChange={(e) => patch({ nex: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} className="op2-num w-14" aria-label="NEX" />
+      {/* ficha-poster no estilo das fichas do playtest: personagem no meio */}
+      <section className="op2-poster" data-has-art={Boolean(art)}>
+        <div className="op2-poster-frame" aria-hidden="true" />
+        {art ? (
+          <div className="op2-poster-artwrap">
+            <img src={art} alt="" className="op2-poster-art" />
           </div>
-          <p className="mt-2 max-w-md text-xs text-white/55">{perfil.desc}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => setEditing((v) => !v)} className="op2-ghost" data-active={editing} aria-pressed={editing}>
-              {editing ? <Check size={12} /> : <Pencil size={12} />} {editing ? "Concluir edição" : "Editar ficha"}
-            </button>
-            <button type="button" onClick={onSwitchSystem} className="op2-ghost"><RotateCcw size={12} /> Voltar ao Ordem 1</button>
-            {OP2_TEMPLATES.map((t) => (
-              <button
-                key={t.nome}
-                type="button"
-                className="op2-ghost"
-                onClick={() => {
-                  if (!window.confirm(`Preencher esta ficha com ${t.nome} (personagem pronto do Ato I)? Os valores atuais serão substituídos.`)) return;
-                  onChange(op2FromTemplate(t));
-                  onNameChange(t.nome);
-                }}
-              >
-                <Users size={12} /> Usar {t.nome}
-              </button>
-            ))}
+        ) : (
+          <div className="op2-poster-noart">
+            <svg viewBox="0 0 100 220" aria-hidden="true"><path d="M50 8c13 0 22 10 22 24s-9 26-22 26-22-12-22-26S37 8 50 8Zm-34 76c6-14 20-20 34-20s28 6 34 20l8 70H8l8-70Zm6 80h56l-6 50H28l-6-50Z" /></svg>
+            {artHref ? <a href={artHref}>Adicionar arte do personagem</a> : null}
           </div>
-        </div>
-      </section>
+        )}
 
-      <div className="op2-grid">
-        {/* coluna esquerda: atributos e pericias */}
-        <div className="space-y-4">
-          <section className="op2-card">
-            <h3 className="op2-h"><span style={{ background: color }}>Atributos</span></h3>
-            <div className="grid grid-cols-3 gap-2">
-              {OP2_ATTRS.map((a) => {
-                const die = effAttr(a.id);
-                return (
-                  <div key={a.id} className="op2-attr" title={a.hint}>
-                    <button type="button" className="op2-attr-roll" onClick={() => openRoll({ label: a.label, attr: a.id, skill: null })} aria-label={`Rolar ${a.label}`}>
-                      <DieShape sides={die} size={46} color={color} />
-                    </button>
-                    <div className="mt-1 text-sm font-black uppercase tracking-[0.08em] text-white">{a.label}{boosts.includes(a.id) ? " ↑" : ""}</div>
-                    <div className="text-[10px] text-white/45">{ATTR_LEVEL[die]}</div>
-                    <div className={`mt-1 justify-center gap-1 ${editing ? "flex" : "hidden"}`}>
-                      <button type="button" className="op2-mini" aria-label={`Diminuir ${a.label}`} onClick={() => patch({ atributos: { ...data.atributos, [a.id]: stepDie(data.atributos[a.id], -1) } })}><Minus size={12} /></button>
-                      <button type="button" className="op2-mini" aria-label={`Aumentar ${a.label}`} onClick={() => patch({ atributos: { ...data.atributos, [a.id]: stepDie(data.atributos[a.id], 1) } })}><Plus size={12} /></button>
+        {/* topo: nome e identidade */}
+        <header className="op2-poster-head">
+          <input value={nome} onChange={(e) => onNameChange(e.target.value)} className="op2-name op2-poster-name" aria-label="Nome do personagem" placeholder="NOME" />
+          <div className="op2-poster-id">
+            {editing ? (
+              <select value={data.perfil} onChange={(e) => changePerfil(e.target.value as Op2Data["perfil"])} className="op2-perfil" aria-label="Perfil">
+                {OP2_PERFIS.map((p) => <option key={p.id} value={p.id}>{p.label.toUpperCase()}</option>)}
+              </select>
+            ) : (
+              <span className="op2-perfil">{perfil.label.toUpperCase()}</span>
+            )}
+            <span className="op2-dot">•</span>
+            {editing ? (
+              <>
+                <input list="op2-ocup" value={data.ocupacao} onChange={(e) => changeOcupacao(e.target.value)} placeholder="Ocupação" className="op2-inline w-36" aria-label="Ocupação" />
+                <datalist id="op2-ocup">
+                  {OP2_OCUPACOES.filter((o) => o.nome !== "Outra").map((o) => <option key={o.nome} value={o.nome} />)}
+                </datalist>
+              </>
+            ) : (
+              <span className="op2-poster-ocup">{(data.ocupacao || "Sem ocupação").toUpperCase()}</span>
+            )}
+            <span className="op2-dot">•</span>
+            <span className="op2-poster-ocup">NÍVEL</span>
+            {editing ? (
+              <input type="number" min={1} max={10} value={data.nivel} onChange={(e) => patch({ nivel: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} className="op2-level" aria-label="Nível" />
+            ) : (
+              <span className="op2-level op2-level-static">{data.nivel}</span>
+            )}
+          </div>
+        </header>
+
+        <div className="op2-poster-body">
+          {/* esquerda: atributos e pericias */}
+          <div className="op2-poster-left">
+            <div className="op2-poster-attrs">
+              <span className="op2-poster-tag op2-tag-tilt">Atributos</span>
+              <div className="op2-poster-attrlist">
+                {OP2_ATTRS.map((a, i) => {
+                  const die = effAttr(a.id);
+                  return (
+                    <div key={a.id} className="op2-poster-attr" style={{ marginLeft: `${(2 - i) * 1.4}rem` }} title={`${a.hint} ${ATTR_LEVEL[die]}`}>
+                      <button type="button" onClick={() => openRoll({ label: a.label, attr: a.id, skill: null })} className="op2-poster-attrbtn" aria-label={`Rolar ${a.label}`}>
+                        <span className="op2-poster-attrname">{a.label}{boosts.includes(a.id) ? " ↑" : ""}</span>
+                        <DieShape sides={die} size={30} color={color} />
+                      </button>
+                      {editing ? (
+                        <span className="flex gap-1">
+                          <button type="button" className="op2-mini" aria-label={`Diminuir ${a.label}`} onClick={() => patch({ atributos: { ...data.atributos, [a.id]: stepDie(data.atributos[a.id], -1) } })}><Minus size={11} /></button>
+                          <button type="button" className="op2-mini" aria-label={`Aumentar ${a.label}`} onClick={() => patch({ atributos: { ...data.atributos, [a.id]: stepDie(data.atributos[a.id], 1) } })}><Plus size={11} /></button>
+                        </span>
+                      ) : null}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </section>
 
-          <section className="op2-card">
-            <h3 className="op2-h"><span style={{ background: color }}>Perícias</span><small>toque para rolar</small></h3>
-            <ul className="divide-y divide-white/5">
+            <span className="op2-poster-tag">Perícias</span>
+            <ul className="op2-poster-skills">
               {OP2_SKILLS.map((sk) => {
                 const die = data.pericias[sk.nome] ?? 4;
-                const attrDie = effAttr(sk.attr);
                 return (
-                  <li key={sk.nome} className="op2-skill">
-                    <button type="button" className="op2-skill-main" onClick={() => openRoll({ label: sk.nome === "Aptidão" ? `Aptidão (${data.aptidaoFoco})` : sk.nome, attr: sk.attr, skill: sk.nome })} title={sk.desc}>
-                      <span className="op2-skill-name">{sk.nome}</span>
-                      {sk.nome === "Aptidão" ? <span className="text-[10px] text-white/45">({data.aptidaoFoco})</span> : null}
-                      <span className="ml-auto flex items-center gap-1">
-                        <DieShape sides={die} size={22} color={color} />
-                        <span className="text-white/40">+</span>
-                        <DieShape sides={attrDie} size={22} color={color} />
-                        <span className="hidden w-14 text-left text-[9px] font-black uppercase tracking-[0.12em] text-white/45 sm:inline">{attrLabel(sk.attr)}</span>
-                      </span>
+                  <li key={sk.nome}>
+                    <button type="button" className="op2-poster-skill" onClick={() => openRoll({ label: sk.nome === "Aptidão" ? `Aptidão (${data.aptidaoFoco})` : sk.nome, attr: sk.attr, skill: sk.nome })} title={sk.desc}>
+                      <span className="op2-poster-skillname" data-trained={die > 4}>{sk.nome === "Aptidão" && die > 4 ? `Aptidão (${data.aptidaoFoco})` : sk.nome}</span>
+                      <DieShape sides={die} size={18} color={color} />
+                      <span className="op2-plus">+</span>
+                      <DieShape sides={effAttr(sk.attr)} size={18} color={color} />
+                      <span className="op2-poster-skillattr">{attrLabel(sk.attr)}</span>
                     </button>
-                    <span className={`items-center gap-1 ${editing ? "flex" : "hidden"}`}>
-                      {sk.nome === "Aptidão" ? (
-                        <select value={data.aptidaoFoco} onChange={(e) => patch({ aptidaoFoco: e.target.value })} className="op2-inline !w-24 !py-0.5 text-[10px]" aria-label="Foco da Aptidão">
-                          {APTIDAO_FOCOS.map((f) => <option key={f}>{f}</option>)}
-                        </select>
-                      ) : null}
-                      <button type="button" className="op2-mini" aria-label={`Diminuir ${sk.nome}`} onClick={() => patch({ pericias: { ...data.pericias, [sk.nome]: stepDie(die, -1) } })}><Minus size={11} /></button>
-                      <button type="button" className="op2-mini" aria-label={`Aumentar ${sk.nome}`} onClick={() => patch({ pericias: { ...data.pericias, [sk.nome]: stepDie(die, 1) } })}><Plus size={11} /></button>
-                    </span>
+                    {editing ? (
+                      <span className="flex items-center gap-1">
+                        {sk.nome === "Aptidão" ? (
+                          <select value={data.aptidaoFoco} onChange={(e) => patch({ aptidaoFoco: e.target.value })} className="op2-inline !w-24 !py-0 text-[10px]" aria-label="Foco da Aptidão">
+                            {APTIDAO_FOCOS.map((f) => <option key={f}>{f}</option>)}
+                          </select>
+                        ) : null}
+                        <button type="button" className="op2-mini" aria-label={`Diminuir ${sk.nome}`} onClick={() => patch({ pericias: { ...data.pericias, [sk.nome]: stepDie(die, -1) } })}><Minus size={10} /></button>
+                        <button type="button" className="op2-mini" aria-label={`Aumentar ${sk.nome}`} onClick={() => patch({ pericias: { ...data.pericias, [sk.nome]: stepDie(die, 1) } })}><Plus size={10} /></button>
+                      </span>
+                    ) : null}
                   </li>
                 );
               })}
             </ul>
-            <p className="mt-2 text-[10px] text-white/40">d4 {SKILL_LEVEL[4]} · d6 {SKILL_LEVEL[6]} · d8 {SKILL_LEVEL[8]} · d10 {SKILL_LEVEL[10]} · d12 {SKILL_LEVEL[12]}</p>
-          </section>
-        </div>
+          </div>
 
-        {/* coluna direita: recursos, impeto, habilidades */}
-        <div className="space-y-4">
-          <section className="op2-card space-y-3">
-            <Boxes k="pv" label="PV" />
-            <Boxes k="pd" label="PD" />
-          </section>
+          {/* meio: espaco do personagem (a arte fica atras) */}
+          <div className="op2-poster-center" aria-hidden="true" />
 
-          {data.perfil === "executor" ? (
-            <section className="op2-card">
-              <h3 className="op2-h"><span style={{ background: color }}>Ímpeto</span></h3>
-              <div className="flex gap-1.5">
-                {Array.from({ length: data.impetoMax }, (_, i) => (
-                  <button key={i} type="button" className="op2-impeto" data-on={i < data.impeto} onClick={() => patch({ impeto: i + 1 === data.impeto ? i : i + 1 })} aria-label={`Ímpeto ${i + 1}`} />
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-white/60">Cada teste falho preenche um espaço. Use 1 para somar +d4 a um teste, ou os 3 para subir um atributo em um passo até o fim da cena.</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {OP2_ATTRS.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="op2-ghost"
-                    disabled={data.impeto < 3 || boosts.includes(a.id)}
-                    onClick={() => {
-                      patch({ impeto: data.impeto - 3 });
-                      setBoosts((b) => [...b, a.id]);
-                      onPublish(`Usou 3 de Ímpeto: ${a.label} sobe um passo até o fim da cena.`);
-                    }}
-                  >
-                    <Sparkles size={12} /> {a.label} ↑
-                  </button>
-                ))}
-                {boosts.length ? <button type="button" className="op2-ghost" onClick={() => setBoosts([])}>Fim da cena</button> : null}
-              </div>
-            </section>
-          ) : null}
+          {/* direita: recursos, habilidades, impeto */}
+          <div className="op2-poster-right">
+            <div className="op2-poster-res">
+              <Boxes k="pv" label="PV" />
+              <Boxes k="pd" label="PD" />
+            </div>
 
-          <section className="op2-card">
-            <h3 className="op2-h"><span style={{ background: color }}>Habilidades</span></h3>
-            <div className="space-y-2">
-              {data.habilidades.map((h) => (
-                <div key={h.id} className="op2-hab">
+            {data.habilidades.map((h) => (
+              <div key={h.id} className="op2-poster-hab">
+                {editing ? (
                   <div className="flex items-center gap-2">
                     <input value={h.nome} onChange={(e) => updateHab(h.id, { nome: e.target.value })} className="op2-hab-name" placeholder="Nome" aria-label="Nome da habilidade" />
-                    <span className="text-[9px] font-black uppercase tracking-[0.14em] text-white/35">{h.origem}</span>
                     <button type="button" className="op2-mini" onClick={() => patch({ habilidades: data.habilidades.filter((x) => x.id !== h.id) })} aria-label="Remover habilidade"><Trash2 size={11} /></button>
                   </div>
-                  <textarea value={h.desc} onChange={(e) => updateHab(h.id, { desc: e.target.value })} rows={2} className="op2-hab-desc" placeholder="Efeito" aria-label="Efeito da habilidade" />
-                </div>
-              ))}
-              <button
-                type="button"
-                className="op2-ghost"
-                onClick={() => patch({ habilidades: [...data.habilidades, { id: `h-${Date.now().toString(36)}`, nome: "", desc: "", origem: "nivel" }] })}
-              >
+                ) : (
+                  <span className="op2-poster-tag">{h.nome || "Habilidade"}</span>
+                )}
+                {editing ? (
+                  <textarea value={h.desc} onChange={(e) => updateHab(h.id, { desc: e.target.value })} rows={3} className="op2-hab-desc" placeholder="Efeito" aria-label="Efeito da habilidade" />
+                ) : (
+                  <p className="op2-poster-habtext">{h.desc}</p>
+                )}
+                {h.nome === "Ímpeto" && data.perfil === "executor" ? (
+                  <>
+                    <div className="op2-poster-impeto" role="group" aria-label="Barra de ímpeto">
+                      {Array.from({ length: data.impetoMax }, (_, i) => (
+                        <button key={i} type="button" data-on={i < data.impeto} onClick={() => patch({ impeto: i + 1 === data.impeto ? i : i + 1 })} aria-label={`Ímpeto ${i + 1}`} />
+                      ))}
+                    </div>
+                    {data.impeto >= 3 || boosts.length ? (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {OP2_ATTRS.map((a) => (
+                          <button
+                            key={a.id}
+                            type="button"
+                            className="op2-ghost"
+                            disabled={data.impeto < 3 || boosts.includes(a.id)}
+                            onClick={() => {
+                              patch({ impeto: data.impeto - 3 });
+                              setBoosts((b) => [...b, a.id]);
+                              onPublish(`Usou 3 de Ímpeto: ${a.label} sobe um passo até o fim da cena.`);
+                            }}
+                          >
+                            <Sparkles size={11} /> {a.label} ↑
+                          </button>
+                        ))}
+                        {boosts.length ? <button type="button" className="op2-ghost" onClick={() => setBoosts([])}>Fim da cena</button> : null}
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+            ))}
+            {editing ? (
+              <button type="button" className="op2-ghost" onClick={() => patch({ habilidades: [...data.habilidades, { id: `h-${Date.now().toString(36)}`, nome: "", desc: "", origem: "nivel" }] })}>
                 <Plus size={12} /> Nova habilidade
               </button>
-            </div>
-          </section>
-
-          <section className="op2-card">
-            <h3 className="op2-h"><span style={{ background: color }}>Anotações</span></h3>
-            <textarea value={data.notas} onChange={(e) => patch({ notas: e.target.value })} rows={4} className="op2-hab-desc" placeholder="Pistas, teorias, histórico..." aria-label="Anotações" />
-          </section>
-
-          {last ? (
-            <section className="op2-card" data-verdict={last.fumble ? "fumble" : last.crit ? "crit" : last.success ? "success" : "fail"}>
-              <h3 className="op2-h"><span style={{ background: color }}>Último teste</span><small>{last.label}</small></h3>
-              <div className="flex items-center gap-3">
-                <div className="font-mono text-3xl font-black text-white">{last.total}</div>
-                <div className="text-sm text-white/70">
-                  {last.fumble ? "Falha crítica" : last.crit ? "Sucesso crítico" : last.success ? "Sucesso" : "Falha"} · DT {last.dt}
-                  <div className="text-[11px] text-white/45">RA {last.ra} · RB {last.rb} · {last.dice.map((d) => `d${d.sides}:${d.value}${d.counted ? "" : "×"}`).join("  ")}</div>
-                </div>
-              </div>
-              {last.fumbleEffect ? (
-                <p className="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-100">
-                  d8 = {last.fumbleEffect.roll}: <strong>{last.fumbleEffect.nome}</strong> — {last.fumbleEffect.efeito}
-                </p>
-              ) : null}
-            </section>
-          ) : null}
+            ) : null}
+          </div>
         </div>
+
+        <footer className="op2-poster-foot">
+          <button type="button" onClick={() => setEditing((v) => !v)} className="op2-ghost" data-active={editing} aria-pressed={editing}>
+            {editing ? <Check size={12} /> : <Pencil size={12} />} {editing ? "Concluir edição" : "Editar ficha"}
+          </button>
+          <button type="button" onClick={onSwitchSystem} className="op2-ghost"><RotateCcw size={12} /> Voltar ao Ordem 1</button>
+          {editing
+            ? OP2_TEMPLATES.map((t) => (
+                <button
+                  key={t.nome}
+                  type="button"
+                  className="op2-ghost"
+                  onClick={() => {
+                    if (!window.confirm(`Preencher esta ficha com ${t.nome} (personagem pronto do Ato I)? Os valores atuais serão substituídos.`)) return;
+                    onChange(op2FromTemplate(t));
+                    onNameChange(t.nome);
+                  }}
+                >
+                  <Users size={12} /> Usar {t.nome}
+                </button>
+              ))
+            : null}
+          <span className="ml-auto hidden text-[10px] text-white/35 sm:inline">Toque num atributo ou perícia para rolar</span>
+        </footer>
+      </section>
+
+      <div className="op2-grid">
+        <section className="op2-card">
+          <h3 className="op2-h"><span style={{ background: color }}>Anotações</span></h3>
+          <textarea value={data.notas} onChange={(e) => patch({ notas: e.target.value })} rows={4} className="op2-hab-desc" placeholder="Pistas, teorias, histórico..." aria-label="Anotações" />
+        </section>
+        {last ? (
+          <section className="op2-card" data-verdict={last.fumble ? "fumble" : last.crit ? "crit" : last.success ? "success" : "fail"}>
+            <h3 className="op2-h"><span style={{ background: color }}>Último teste</span><small>{last.label}</small></h3>
+            <div className="flex items-center gap-3">
+              <div className="font-mono text-3xl font-black text-white">{last.total}</div>
+              <div className="text-sm text-white/70">
+                {last.fumble ? "Falha crítica" : last.crit ? "Sucesso crítico" : last.success ? "Sucesso" : "Falha"} · DT {last.dt}
+                <div className="text-[11px] text-white/45">RA {last.ra} · RB {last.rb} · {last.dice.map((d) => `d${d.sides}:${d.value}${d.counted ? "" : "×"}`).join("  ")}</div>
+              </div>
+            </div>
+            {last.fumbleEffect ? (
+              <p className="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-100">
+                d8 = {last.fumbleEffect.roll}: <strong>{last.fumbleEffect.nome}</strong> — {last.fumbleEffect.efeito}
+              </p>
+            ) : null}
+          </section>
+        ) : (
+          <section className="op2-card text-xs text-white/50">
+            <h3 className="op2-h"><span style={{ background: color }}>Regras rápidas</span></h3>
+            Teste: dado do atributo + dado da perícia contra a DT (7 por padrão). Dois dados iguais com valor 6 ou mais: sucesso crítico. Todos em 1: falha crítica. PV ou PD em 0: teste de Vigor ou Disciplina para continuar.
+          </section>
+        )}
       </div>
 
       {/* painel de teste */}

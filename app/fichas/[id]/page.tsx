@@ -1105,6 +1105,7 @@ export default function FichaPersonagemPage() {
           <Op2Sheet
             nome={ficha.nome_personagem ?? ""}
             art={ficha.dados?.token_images?.side || ficha.dados?.token_images?.portrait || ficha.dados?.avatar_url || ""}
+            artHref={`/fichas/${ficha.id}/tokens${mesaQueryId ? `?mesa=${encodeURIComponent(mesaQueryId)}` : ""}`}
             data={op2Data}
             onChange={setOp2}
             onNameChange={(nome) => setFicha((current: any) => ({ ...current, nome_personagem: nome }))}
