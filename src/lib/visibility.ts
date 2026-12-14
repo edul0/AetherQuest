@@ -93,3 +93,14 @@ export function visibilityPolygon(sx: number, sy: number, radius: number, walls:
   pts.sort((p, q) => p.a - q.a);
   return pts.map(({ x, y }) => ({ x, y }));
 }
+
+/** Ponto dentro de poligono (par/impar por raio horizontal). */
+export function pointInPolygon(p: Point, poly: Point[]) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const a = poly[i];
+    const b = poly[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y || 1e-9) + a.x) inside = !inside;
+  }
+  return inside;
+}
