@@ -4222,3 +4222,261 @@ body[data-aq-focus="1"] .aq-hud-fade {
 /* paineis antigos dentro da ficha nova herdam o fundo preto */
 .op1-sheet .aq-kicker { color: var(--op2) !important; }
 .op1-sheet .aq-kicker::before { border-color: var(--op2); background: color-mix(in srgb, var(--op2) 30%, transparent); box-shadow: 0 0 8px var(--op2); }
+
+/* =====================================================================
+   FICHA-PÔSTER (Ordem 2): personagem no meio, atributos/perícias à
+   esquerda, recursos/habilidades à direita, moldura dupla na cor do perfil
+   ===================================================================== */
+.op2-poster {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 760px;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse 40% 55% at 50% 45%, color-mix(in srgb, var(--op2) 16%, transparent), transparent 70%),
+    radial-gradient(ellipse at 50% 120%, rgba(0, 0, 0, 0.9), transparent 60%),
+    #070506;
+  padding: 2.2rem 2.6rem 1.4rem;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.9);
+  animation: aq-rise 600ms var(--aq-ease-out) both;
+}
+
+.op2-poster-frame {
+  position: absolute;
+  inset: 0.7rem;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px solid var(--op2);
+  outline: 1px solid color-mix(in srgb, var(--op2) 55%, transparent);
+  outline-offset: 5px;
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 140px, transparent 140px 150px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 140px, transparent 140px 150px);
+}
+
+.op2-poster-art {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 0;
+  height: 97%;
+  max-width: 46%;
+  transform: translateX(-50%);
+  object-fit: contain;
+  object-position: center bottom;
+  filter:
+    drop-shadow(0 0 2px var(--op2))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--op2) 70%, transparent))
+    drop-shadow(0 30px 30px rgba(0, 0, 0, 0.8));
+  animation: op2-art-in 900ms var(--aq-ease-out) both, aq-token-breathe-stand 6s ease-in-out 900ms infinite;
+  transform-origin: 50% 100%;
+}
+
+@keyframes op2-art-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(24px) scale(0.97); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+
+.op2-poster-noart {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 0;
+  display: flex;
+  height: 92%;
+  width: 34%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.op2-poster-noart svg { height: 80%; fill: color-mix(in srgb, var(--op2) 14%, #0d0a0c); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--op2) 50%, transparent)); }
+
+.op2-poster-noart a {
+  border: 1px dashed color-mix(in srgb, var(--op2) 70%, transparent);
+  border-radius: 6px;
+  padding: 0.35rem 0.8rem;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 1.2rem;
+}
+
+.op2-poster-head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--op2) 50%, transparent);
+  padding: 0 0 0.6rem 24%;
+}
+
+.op2-poster-name {
+  width: auto;
+  min-width: 6ch;
+  max-width: 100%;
+  font-size: clamp(2.6rem, 6vw, 4.4rem) !important;
+  field-sizing: content;
+}
+
+.op2-poster-id { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.op2-dot { color: var(--op2); font-weight: 900; }
+.op2-poster-ocup { color: #fff; font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em; text-shadow: 0 2px 6px #000; }
+.op2-level-static { display: inline-grid; height: 2.6rem; width: 2.6rem; place-items: center; clip-path: polygon(6% 0, 100% 4%, 94% 100%, 0 96%); }
+
+.op2-poster-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 31%) minmax(0, 1fr) minmax(0, 31%);
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.op2-poster-left,
+.op2-poster-right { min-width: 0; text-shadow: 0 2px 8px #000, 0 0 2px #000; }
+
+.op2-poster-tag {
+  display: inline-block;
+  margin: 0.4rem 0 0.5rem;
+  background: var(--op2);
+  padding: 0.15rem 0.75rem;
+  color: #fff;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-shadow: none;
+  text-transform: uppercase;
+  clip-path: polygon(2% 0, 100% 8%, 98% 100%, 0 90%);
+}
+
+.op2-tag-tilt { transform: rotate(-6deg); }
+
+.op2-poster-attrs { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; }
+.op2-poster-attrlist { display: flex; flex-direction: column; gap: 0.15rem; }
+.op2-poster-attr { display: flex; align-items: center; gap: 0.4rem; }
+
+.op2-poster-attrbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: transform 240ms var(--aq-ease-spring);
+}
+
+.op2-poster-attrbtn:hover { transform: translateX(4px) scale(1.04); }
+
+.op2-poster-attrname {
+  color: #fff;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  transform: skewX(-6deg);
+}
+
+.op2-poster-skills { display: flex; flex-direction: column; }
+.op2-poster-skills li { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; }
+
+.op2-poster-skill {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  border-radius: 3px;
+  padding: 0.05rem 0.25rem;
+  transition: background 140ms ease;
+}
+
+.op2-poster-skill:hover { background: color-mix(in srgb, var(--op2) 22%, transparent); }
+
+.op2-poster-skillname {
+  color: #f3ece2;
+  font-family: ui-monospace, "Courier New", monospace;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.op2-poster-skillname[data-trained="true"] { color: #fff; font-weight: 900; }
+.op2-plus { color: var(--op2); font-weight: 900; }
+
+.op2-poster-skillattr {
+  width: 3.6rem;
+  color: var(--op2);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.op2-poster-right { display: flex; flex-direction: column; gap: 0.6rem; }
+.op2-poster-res { display: grid; gap: 0.6rem; }
+.op2-poster-res .op2-res { background: rgba(0, 0, 0, 0.45); padding: 0.4rem 0.5rem; border-radius: 4px; }
+
+.op2-poster-hab { border-bottom: 1px solid color-mix(in srgb, var(--op2) 30%, transparent); padding-bottom: 0.5rem; }
+.op2-poster-habtext { color: #efe8de; font-size: 0.88rem; line-height: 1.45; }
+
+.op2-poster-impeto {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  border-radius: 4px;
+  background: var(--op2);
+  padding: 0.25rem;
+  max-width: 15rem;
+}
+
+.op2-poster-impeto button {
+  height: 0.9rem;
+  width: 2.2rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  transition: background 200ms ease, transform 200ms var(--aq-ease-spring);
+}
+
+.op2-poster-impeto button[data-on="true"] { background: #f7dfd6; }
+.op2-poster-impeto button:hover { transform: scaleY(1.2); }
+
+.op2-poster-foot {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--op2) 35%, transparent);
+  padding-top: 0.75rem;
+}
+
+/* celular/tablet: arte no topo, colunas empilhadas */
+@media (max-width: 900px) {
+  .op2-poster { min-height: 0; padding: 1.4rem 1.1rem 1rem; }
+  .op2-poster-art,
+  .op2-poster-noart { top: 3.2rem; bottom: auto; height: 380px; max-width: 80%; width: auto; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
+  .op2-poster-noart { width: 60%; }
+  .op2-poster-head { padding-left: 0; }
+  .op2-poster-body { display: flex; flex-direction: column; margin-top: 330px; }
+  .op2-poster-center { display: none; }
+  .op2-poster-right { order: -1; }
+  .op2-poster-skills li,
+  .op2-poster-skill { justify-content: space-between; }
+  .op2-poster-skill { width: 100%; }
+  .op2-poster-skillname { margin-right: auto; text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .op2-poster-art { animation: none; }
+}
