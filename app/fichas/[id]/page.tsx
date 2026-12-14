@@ -1019,29 +1019,45 @@ export default function FichaPersonagemPage() {
     setFichaValue(`rolagens_status.${key}`, result.total);
   };
 
+  // Retrato (Ordem 1) ou arte do poster (Ordem 2). Salva no banco na hora,
+  // sem depender do botao Sincronizar.
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file || !id) {
+    const input = event.target;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || !id || !ficha) {
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      alert("Escolha um arquivo de imagem (PNG, JPG ou WEBP).");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      alert("Imagem muito grande. O limite é 8 MB.");
       return;
     }
 
     setUploading(true);
     try {
-      const path = `retratos/${id}-${Date.now()}.png`;
-      const { error } = await supabase.storage.from("avatares").upload(path, file, { upsert: true });
+      const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+      const path = `retratos/${id}-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from("avatares").upload(path, file, { upsert: true, contentType: file.type });
       if (error) {
         throw error;
       }
 
       const { data } = supabase.storage.from("avatares").getPublicUrl(path);
       const publicUrl = data.publicUrl;
-      setFicha((current: any) => ({
-        ...current,
-        avatar_url: publicUrl,
-        dados: { ...current.dados, avatar_url: publicUrl },
-      }));
+      const nextDados = isOp2
+        ? { ...ficha.dados, sheet_art: publicUrl, avatar_url: ficha.dados?.avatar_url || publicUrl }
+        : { ...ficha.dados, avatar_url: publicUrl };
+      setFicha((current: any) => ({ ...current, avatar_url: nextDados.avatar_url, dados: { ...current.dados, ...nextDados } }));
+      const { error: saveError } = await supabase.from("fichas").update({ dados: nextDados, avatar_url: nextDados.avatar_url }).eq("id", id);
+      if (saveError) {
+        throw saveError;
+      }
     } catch (error: any) {
-      alert(`Falha no upload: ${error.message}`);
+      alert(`Falha ao enviar a imagem: ${error?.message ?? "erro desconhecido"}`);
     } finally {
       setUploading(false);
     }
@@ -1100,12 +1116,14 @@ export default function FichaPersonagemPage() {
         </div>
       </header>
 
+      <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={handleAvatarUpload} className="hidden" />
       {isOp2 ? (
         <div className="aq-shell mt-6 px-2 md:mt-8 md:px-4 xl:px-6">
           <Op2Sheet
             nome={ficha.nome_personagem ?? ""}
-            art={ficha.dados?.token_images?.side || ficha.dados?.token_images?.portrait || ficha.dados?.avatar_url || ""}
-            artHref={`/fichas/${ficha.id}/tokens${mesaQueryId ? `?mesa=${encodeURIComponent(mesaQueryId)}` : ""}`}
+            art={ficha.dados?.sheet_art || ficha.dados?.token_images?.side || ficha.dados?.token_images?.portrait || ficha.dados?.avatar_url || ""}
+            onPickArt={() => fileInputRef.current?.click()}
+            uploadingArt={uploading}
             data={op2Data}
             onChange={setOp2}
             onNameChange={(nome) => setFicha((current: any) => ({ ...current, nome_personagem: nome }))}
@@ -1117,7 +1135,6 @@ export default function FichaPersonagemPage() {
       ) : (
       <div className="op2-sheet op1-sheet aq-shell mt-6 space-y-6 px-2 md:mt-8 md:px-4 xl:px-6" style={{ ["--op2" as string]: classColor(ficha.dados?.classe) }}>
         <section className="op2-hero op1-hero">
-          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
           <div className="relative z-[1] flex flex-col gap-4 sm:flex-row sm:items-start">
             <button type="button" onClick={() => fileInputRef.current?.click()} className="op1-portrait" aria-label="Trocar retrato">
               {ficha.dados.avatar_url ? <img src={ficha.dados.avatar_url} alt="Retrato" /> : <Camera size={22} />}

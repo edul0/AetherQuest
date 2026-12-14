@@ -58,7 +58,8 @@ export function DieShape({ sides, size = 28, color = "#c0392b", label }: { sides
 type Props = {
   nome: string;
   art?: string;
-  artHref?: string;
+  onPickArt?: () => void;
+  uploadingArt?: boolean;
   data: Op2Data;
   onChange: (next: Op2Data) => void;
   onNameChange: (nome: string) => void;
@@ -71,7 +72,7 @@ type RollSetup = { label: string; attr: Op2Attr; skill: string | null };
 
 const attrLabel = (a: Op2Attr) => OP2_ATTRS.find((x) => x.id === a)?.label ?? a;
 
-export default function Op2Sheet({ nome, art, artHref, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish }: Props) {
+export default function Op2Sheet({ nome, art, onPickArt, uploadingArt, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish }: Props) {
   const perfil = OP2_PERFIS.find((p) => p.id === data.perfil) ?? OP2_PERFIS[0];
   const color = perfil.color;
   const [setup, setSetup] = useState<RollSetup | null>(null);
@@ -247,9 +248,13 @@ export default function Op2Sheet({ nome, art, artHref, data, onChange, onNameCha
         ) : (
           <div className="op2-poster-noart">
             <svg viewBox="0 0 100 220" aria-hidden="true"><path d="M50 8c13 0 22 10 22 24s-9 26-22 26-22-12-22-26S37 8 50 8Zm-34 76c6-14 20-20 34-20s28 6 34 20l8 70H8l8-70Zm6 80h56l-6 50H28l-6-50Z" /></svg>
-            {artHref ? <a href={artHref}>Adicionar arte do personagem</a> : null}
           </div>
         )}
+        {onPickArt ? (
+          <button type="button" className="op2-poster-artbtn" data-empty={!art} onClick={onPickArt} disabled={uploadingArt}>
+            {uploadingArt ? "Enviando..." : art ? "Trocar arte" : "Adicionar arte do personagem"}
+          </button>
+        ) : null}
 
         {/* topo: nome e identidade */}
         <header className="op2-poster-head">
