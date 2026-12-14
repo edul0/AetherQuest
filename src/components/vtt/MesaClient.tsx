@@ -353,7 +353,16 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       })
       .on("broadcast", { event: "token_hidden" }, ({ payload }) => {
         const tokenId = (payload as { tokenId?: unknown } | null)?.tokenId;
-        if (typeof tokenId === "string" && tokenId.length <= 80) window.dispatchEvent(new CustomEvent("aq-token-hidden", { detail: { tokenId } }));
+        if (typeof tokenId !== "string" || tokenId.length > 80) return;
+        // qualquer cliente pode mandar broadcast: confirma no banco antes de tirar o token.
+        // Com a RLS nova o token oculto nao volta na consulta; sem ela, volta marcado como oculto.
+        void (async () => {
+          const { data, error } = await supabase.from("tokens").select("id, visible_to_players").eq("id", tokenId).maybeSingle();
+          if (error) return;
+          if (!data || (data as { visible_to_players?: boolean | null }).visible_to_players === false) {
+            window.dispatchEvent(new CustomEvent("aq-token-hidden", { detail: { tokenId } }));
+          }
+        })();
       })
       .on("broadcast", { event: "cinematic_roll" }, ({ payload }) => {
         // payload vem de outro cliente: valida antes de animar
