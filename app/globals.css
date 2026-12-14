@@ -4545,3 +4545,52 @@ body[data-aq-focus="1"] .aq-hud-fade {
   /* arte comeca abaixo do cabecalho e termina acima do rodape */
   .op2-poster-artwrap { top: 10.5rem; bottom: 3.6rem; height: auto; }
 }
+
+/* botao de arte do poster: acima das colunas, sempre clicavel */
+.op2-poster-artbtn {
+  position: absolute;
+  left: 50%;
+  bottom: 4.4rem;
+  z-index: 4;
+  transform: translateX(-50%);
+  border: 1px dashed color-mix(in srgb, var(--op2) 75%, transparent);
+  border-radius: 6px;
+  background: rgba(7, 5, 6, 0.78);
+  padding: 0.45rem 0.9rem;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  backdrop-filter: blur(4px);
+  transition: background 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+.op2-poster-artbtn:hover { background: color-mix(in srgb, var(--op2) 55%, #070506); }
+.op2-poster-artbtn:active { transform: translateX(-50%) scale(0.96); }
+.op2-poster-artbtn:disabled { opacity: 0.7; cursor: progress; }
+.op2-poster-artbtn[data-empty="false"] { opacity: 0.55; font-size: 0.6rem; padding: 0.3rem 0.7rem; }
+.op2-poster:hover .op2-poster-artbtn[data-empty="false"],
+.op2-poster-artbtn[data-empty="false"]:focus-visible { opacity: 1; }
+.op2-poster-noart a { display: none; }
+
+@media (max-width: 900px) {
+  .op2-poster-artbtn { order: 1; position: relative; left: auto; bottom: auto; transform: none; align-self: center; margin: -3.2rem auto 3rem; }
+  .op2-poster-artbtn:active { transform: scale(0.96); }
+  .op2-poster-artbtn[data-empty="false"] { opacity: 0.85; }
+}
+
+/* arte presa na coluna do meio, com bordas esfumadas: foto com fundo
+   se mistura ao poster em vez de virar um retangulo */
+.op2-poster-artwrap .op2-poster-art {
+  max-width: 36%;
+  object-fit: contain;
+  object-position: center bottom;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent), linear-gradient(180deg, transparent, #000 8%, #000 82%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent), linear-gradient(180deg, transparent, #000 8%, #000 82%, transparent);
+  mask-composite: intersect;
+}
+@media (max-width: 900px) {
+  .op2-poster-artwrap .op2-poster-art { max-width: 86%; }
+}
