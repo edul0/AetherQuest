@@ -336,7 +336,21 @@ export const PRESETS: Record<string, SystemPreset> = {
     proficienciaTreino: 5,
   } as SystemPreset,
   dnd5e: DND5E as SystemPreset,
+  ordem_paranormal_2: {
+    nome: "Ordem Paranormal 2 (playtest)",
+    // ficha propria (src/components/ficha/Op2Sheet.tsx): atributos e pericias sao dados d4..d12
+    origens: [],
+    classes: [],
+    racas: [],
+    categorias_hab: [],
+    armas: [],
+    resourceLabels: { vida: "PV", pe: "—", sanidade: "PD" },
+    attributeAssignmentText:
+      "Playtest alpha: perfis (Executor, Analista, Vigilante) no lugar de classes, atributos e perícias como dados (d4 a d12), teste de 2 dados contra DT 7, PV e Pontos de Determinação.",
+  },
   memorias_postumas: {
+    // sistema antigo: fora das listas, mas fichas existentes continuam abrindo
+    hidden: true,
     nome: "Memorias Postumas",
     origens: [
       { nome: "Sobrevivente", poder: "Voce ja viu o bastante para continuar andando.", proficiencias: ["Vontade", "Percepcao"] },

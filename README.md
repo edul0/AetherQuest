@@ -30,6 +30,7 @@ Funciona no navegador do PC e do Android e pode ser instalada como app (PWA).
 - Fórmulas livres (`2d6+3`, `1d20-1`) e chat da sessão em tempo real.
 
 **Fichas**
+- Dois sistemas na mesma ficha: Ordem Paranormal (1) e Ordem Paranormal 2 (playtest alpha). No Ordem 2: perfis, atributos e perícias em dados d4 a d12, teste contra DT com crítico e falha crítica, PV/PD com testes de Vigor e Disciplina, Ímpeto do Executor e personagens prontos do Ato I.
 - Fichas completas com atributos, perícias, habilidades e armas por sistema.
 - Testes rolados direto da ficha aparecem no chat da mesa.
 - Arte de token: retrato, vista de cima e vista lateral com fundo removido.

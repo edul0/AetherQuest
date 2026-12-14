@@ -23,6 +23,9 @@ export type DiceRollEvent = {
   rolls?: number[]; // legado: varios dados do mesmo tipo
   sides?: number;
   pick?: "sum" | "max" | "min";
+  // sistemas com regra propria (ex.: Ordem 2): conta e veredito ja calculados
+  note?: string;
+  verdict?: "success" | "fail" | "crit" | "fumble";
 };
 
 // tipo visual de cada dado na tela (o d100 vira um par: dezena + unidade)
@@ -327,6 +330,8 @@ export function sanitizeDiceEvent(raw: unknown): DiceRollEvent | null {
   const rolls = Array.isArray(e.rolls) ? e.rolls.slice(0, MAX_DICE).map((v) => toInt(v, 1, sides ?? 1000, 1)) : undefined;
   const natural = e.natural === null || e.natural === undefined ? null : toInt(e.natural, 1, 1000, 1);
   const pick = e.pick === "max" || e.pick === "min" || e.pick === "sum" ? e.pick : undefined;
+  const note = typeof e.note === "string" ? e.note.slice(0, 140) : undefined;
+  const verdict = e.verdict === "success" || e.verdict === "fail" || e.verdict === "crit" || e.verdict === "fumble" ? e.verdict : undefined;
   return {
     id: e.id,
     author: String(e.author ?? "Aventureiro").slice(0, 60),
@@ -337,6 +342,8 @@ export function sanitizeDiceEvent(raw: unknown): DiceRollEvent | null {
     rolls,
     sides,
     pick,
+    note,
+    verdict,
   };
 }
 
@@ -385,8 +392,8 @@ export function DiceRoll3D({ event }: { event: DiceRollEvent | null }) {
   const values = list.map((d) => d.value);
   const chosenGroup = pick === "max" ? values.indexOf(Math.max(...values)) : pick === "min" ? values.indexOf(Math.min(...values)) : -1;
   const chosenDie = chosenGroup >= 0 ? list[chosenGroup] : list.length === 1 ? list[0] : null;
-  const isCrit = chosenDie?.sides === 20 && chosenDie.value === 20;
-  const isFumble = chosenDie?.sides === 20 && chosenDie.value === 1;
+  const isCrit = event.verdict ? event.verdict === "crit" : chosenDie?.sides === 20 && chosenDie.value === 20;
+  const isFumble = event.verdict ? event.verdict === "fumble" : chosenDie?.sides === 20 && chosenDie.value === 1;
   const tone = isCrit ? "crit" : isFumble ? "fumble" : "normal";
   const per = render.length;
   const size = Math.round(Math.min(per > 4 ? 84 : per > 2 ? 104 : 128, (vw * 0.86) / per / 1.2));
@@ -403,8 +410,9 @@ export function DiceRoll3D({ event }: { event: DiceRollEvent | null }) {
   const base = pick === "max" ? Math.max(...values) : pick === "min" ? Math.min(...values) : values.reduce((sum, v) => sum + v, 0);
   const mod = event.total - base;
   const modText = mod ? ` ${mod > 0 ? "+" : "−"} ${Math.abs(mod)}` : "";
-  const breakdown =
-    pick === "sum"
+  const breakdown = event.note
+    ? event.note
+    : pick === "sum"
       ? list.length > 1 || mod
         ? `${values.join(" + ")}${modText} = ${event.total}`
         : null
@@ -441,8 +449,10 @@ export function DiceRoll3D({ event }: { event: DiceRollEvent | null }) {
           {event.author} · {event.formula}
           {extra > 0 ? ` · +${extra} dados` : ""}
         </div>
-        {isCrit ? <div className="aq-dice3d-verdict" data-tone="crit">Sucesso extremo</div> : null}
-        {isFumble ? <div className="aq-dice3d-verdict" data-tone="fumble">Desastre</div> : null}
+        {isCrit ? <div className="aq-dice3d-verdict" data-tone="crit">{event.verdict ? "Sucesso crítico" : "Sucesso extremo"}</div> : null}
+        {isFumble ? <div className="aq-dice3d-verdict" data-tone="fumble">{event.verdict ? "Falha crítica" : "Desastre"}</div> : null}
+        {event.verdict === "success" ? <div className="aq-dice3d-verdict" data-tone="success">Sucesso</div> : null}
+        {event.verdict === "fail" ? <div className="aq-dice3d-verdict" data-tone="fail">Falha</div> : null}
       </div>
       {allLanded && tone !== "normal" ? (
         <div className="aq-dice3d-burst" data-tone={tone}>
