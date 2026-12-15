@@ -81,7 +81,7 @@ export default function AuthSessionBanner() {
   }
 
   return (
-    <div className="fixed bottom-3 right-3 z-[100] md:bottom-4 md:right-4">
+    <div data-aq-auth-banner className="fixed bottom-3 right-3 z-[100] md:bottom-4 md:right-4">
       <div className="flex items-center gap-2 rounded-full border border-[rgba(224,177,90,0.22)] bg-[rgba(11,7,12,0.78)] px-2.5 py-2 text-[10px] text-[var(--aq-text)] shadow-[0_0_14px_rgba(224,177,90,0.08)] backdrop-blur-md md:px-3">
         <span className="flex items-center gap-2 text-[var(--aq-accent)]">
           <ShieldCheck size={13} />

@@ -4594,3 +4594,80 @@ body[data-aq-focus="1"] .aq-hud-fade {
 @media (max-width: 900px) {
   .op2-poster-artwrap .op2-poster-art { max-width: 86%; }
 }
+
+/* =====================================================================
+   FICHA NA MESA: gaveta lateral com a ficha embutida
+   ===================================================================== */
+.aq-ficha-drawer { position: fixed; inset: 0; z-index: 80; display: flex; justify-content: flex-end; }
+.aq-ficha-drawer-scrim { position: absolute; inset: 0; background: rgba(5, 3, 6, 0.45); backdrop-filter: blur(1.5px); animation: aq-fade-in 220ms ease both; cursor: default; }
+.aq-ficha-drawer-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100vw);
+  height: 100%;
+  border-left: 1px solid rgba(224, 177, 90, 0.28);
+  background: #070506;
+  box-shadow: -30px 0 80px -20px rgba(0, 0, 0, 0.9), -1px 0 0 rgba(155, 92, 255, 0.18);
+  animation: aq-drawer-in 320ms var(--aq-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+}
+.aq-ficha-drawer-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-bottom: 1px solid rgba(224, 177, 90, 0.18);
+  background: linear-gradient(90deg, rgba(224, 177, 90, 0.08), rgba(155, 92, 255, 0.06));
+  padding: 0.55rem 0.75rem;
+  padding-top: max(0.55rem, env(safe-area-inset-top));
+}
+.aq-ficha-drawer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f3dfb2; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.22em; text-transform: uppercase; }
+.aq-ficha-drawer-link { border: 1px solid rgba(224, 177, 90, 0.25); border-radius: 999px; padding: 0.3rem 0.7rem; color: #e0b15a; font-size: 0.6rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+.aq-ficha-drawer-link:hover { background: rgba(224, 177, 90, 0.12); }
+.aq-ficha-drawer-close { display: grid; height: 2.1rem; width: 2.1rem; place-items: center; border: 1px solid rgba(224, 177, 90, 0.25); border-radius: 999px; color: #f3dfb2; transition: background 160ms ease, transform 160ms ease; }
+.aq-ficha-drawer-close:hover { background: rgba(224, 177, 90, 0.14); }
+.aq-ficha-drawer-close:active { transform: scale(0.92); }
+.aq-ficha-drawer-frame { flex: 1; width: 100%; border: 0; background: #070506; }
+
+@keyframes aq-drawer-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes aq-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* botao "Ficha" do jogador, no canto inferior esquerdo acima do elenco */
+.aq-my-ficha-btn {
+  position: fixed;
+  left: max(0.75rem, env(safe-area-inset-left));
+  bottom: calc(5.6rem + env(safe-area-inset-bottom));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(224, 177, 90, 0.4);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(40, 24, 10, 0.92), rgba(30, 14, 40, 0.92));
+  padding: 0.55rem 0.95rem;
+  color: #f3dfb2;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.8), 0 0 18px rgba(224, 177, 90, 0.18);
+  backdrop-filter: blur(8px);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.aq-my-ficha-btn:hover { box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.8), 0 0 26px rgba(224, 177, 90, 0.35); }
+.aq-my-ficha-btn:active { transform: scale(0.95); }
+
+/* pagina da ficha dentro da gaveta: sem fundo animado, sem voltar, sem banner */
+html[data-embed] [data-aq-auth-banner],
+html[data-embed] .aq-ficha-back,
+html[data-embed] .aq-orb { display: none !important; }
+html[data-embed] .aq-ficha-topbar > div { justify-content: flex-end; padding-top: 0.5rem; padding-bottom: 0.5rem; }
+html[data-embed] .aq-page { padding-bottom: 2rem; }
+html[data-embed] .op2-poster { min-height: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aq-ficha-drawer-panel, .aq-ficha-drawer-scrim { animation: none; }
+}
+html[data-embed] .aq-backdrop { display: none !important; }
+html[data-embed] body { background: #070506; }
+html[data-embed] [data-aq-ficha-tokens],
+html[data-embed] [data-aq-ficha-delete] { display: none !important; }

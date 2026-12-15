@@ -215,7 +215,6 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   const [actionError, setActionError] = useState("");
   const fichaEfetiva = fichaData ?? fallbackFicha;
   const mesaQuery = salaId ? `?mesa=${encodeURIComponent(salaId)}&from=mesa` : "";
-  const fichaHref = (fichaId: string) => `/fichas/${fichaId}${mesaQuery}`;
   const tokenImagesHref = (fichaId: string) => `/fichas/${fichaId}/tokens${mesaQuery}`;
 
   useEffect(() => {
@@ -536,7 +535,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
               {token.ficha_id ? (
                 <div className="mt-3 grid gap-2">
                   <button
-                    onClick={() => router.push(fichaHref(token.ficha_id!))}
+                    onClick={() => window.dispatchEvent(new CustomEvent("aq:open-ficha", { detail: { fichaId: token.ficha_id } }))}
                     className="flex w-full items-center justify-center gap-2 rounded-xl border border-[rgba(224,177,90,0.24)] bg-[rgba(224,177,90,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] transition-all hover:bg-[rgba(224,177,90,0.14)]"
                   >
                     <ScrollText size={12} />
@@ -691,7 +690,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
               {fichaLoadError ? ` Erro: ${fichaLoadError}` : " Tentando sincronizar..."}
             </p>
             <div className="grid gap-2">
-              <button onClick={() => router.push(fichaHref(token.ficha_id!))} className="rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-amber-100">Abrir ficha vinculada</button>
+              <button onClick={() => window.dispatchEvent(new CustomEvent("aq:open-ficha", { detail: { fichaId: token.ficha_id } }))} className="rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-amber-100">Abrir ficha vinculada</button>
               <button onClick={desvincularFicha} disabled={loading} className="rounded-lg border border-red-400/30 bg-red-400/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-red-200 disabled:opacity-40">Desvincular ficha</button>
             </div>
           </div>

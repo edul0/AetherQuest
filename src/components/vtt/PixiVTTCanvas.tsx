@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X } from "lucide-react";
+import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X, ScrollText } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
 import { distanceToSegment, pointInPolygon, sanitizeWalls, visibilityPolygon, type Wall } from "@/src/lib/visibility";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
@@ -34,6 +34,7 @@ interface VTTCanvasProps {
   onTokensChange?: (tokens: Token[]) => void;
   scenePreferences: SceneViewPreferences;
   canEditScene?: boolean;
+  canOpenFicha?: (fichaId: string) => boolean;
 }
 
 const DEFAULT_CAMERA: Camera = { x: 0, y: 0, zoom: 1 };
@@ -168,6 +169,7 @@ export default function PixiVTTCanvas({
   onTokensChange,
   scenePreferences,
   canEditScene = false,
+  canOpenFicha,
 }: VTTCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const pixiRef = useRef<PixiModule | null>(null);
@@ -2186,6 +2188,9 @@ export default function PixiVTTCanvas({
               { key: "info", label: "Detalhes", icon: <Info size={17} />, run: () => onSelectToken(token) },
               { key: "focus", label: "Focar", icon: <Crosshair size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [token.id], reason: "turn", force: true } })) },
               { key: "ping", label: "Ping", icon: <MapPin size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq-map-ping-request", { detail: { x: token.x, y: token.y } })) },
+              ...(token.ficha_id && canOpenFicha?.(token.ficha_id)
+                ? [{ key: "sheet", label: "Ficha", icon: <ScrollText size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq:open-ficha", { detail: { fichaId: token.ficha_id } })) }]
+                : []),
               ...(canEditScene
                 ? [
                     {
