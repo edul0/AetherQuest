@@ -1230,13 +1230,22 @@ export default function PixiVTTCanvas({
       if (typeof id === "string") setTokens((current) => current.filter((token) => token.id !== id));
     };
     window.addEventListener("aq-token-hidden", onHidden as EventListener);
-    // movimento vindo de outro aparelho pelo canal da mesa: so move tokens que ja conhecemos
+    // aviso de movimento vindo de outro aparelho: relê o token no banco (RLS vale)
+    // e usa a posicao gravada, nunca a da mensagem
     const onRemoteMove = (event: Event) => {
-      const d = (event as CustomEvent<{ cenaId?: unknown; tokenId?: unknown; x?: unknown; y?: unknown }>).detail;
-      if (!d || d.cenaId !== cenaId || typeof d.tokenId !== "string" || typeof d.x !== "number" || typeof d.y !== "number") return;
-      if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) return;
-      const { tokenId, x, y } = d as { tokenId: string; x: number; y: number };
-      setTokens((current) => (current.some((token) => token.id === tokenId) ? current.map((token) => (token.id === tokenId ? { ...token, x, y } : token)) : current));
+      const d = (event as CustomEvent<{ cenaId?: unknown; tokenId?: unknown }>).detail;
+      if (!d || d.cenaId !== cenaId || typeof d.tokenId !== "string" || d.tokenId.length > 80) return;
+      const tokenId = d.tokenId;
+      if (!latestTokensRef.current.some((token) => token.id === tokenId)) return;
+      void (async () => {
+        const { data } = await supabase.from("tokens").select("*").eq("id", tokenId).eq("cena_id", cenaId).maybeSingle();
+        if (!active || !data) return;
+        const row = data as Token;
+        setTokens((current) => {
+          if (!visibleForMe(row)) return current.filter((token) => token.id !== row.id);
+          return current.map((token) => (token.id === row.id ? row : token));
+        });
+      })();
     };
     window.addEventListener("aq:remote-token-move", onRemoteMove);
     return () => {
@@ -1276,13 +1285,14 @@ export default function PixiVTTCanvas({
   };
 
   const persistToken = useCallback(async (tokenId: string, point: Point) => {
-    // aviso imediato pelo canal da mesa (nao depende do realtime do banco);
-    // token oculto nao e transmitido para nao revelar a posicao
-    const moved = latestTokensRef.current.find((entry) => entry.id === tokenId);
-    if (moved && moved.visible_to_players !== false) {
-      window.dispatchEvent(new CustomEvent("aq:token-moved", { detail: { cenaId, tokenId, x: point.x, y: point.y } }));
-    }
     const { error } = await withFreshSession(() => supabase.from("tokens").update({ x: point.x, y: point.y }).eq("id", tokenId));
+    // depois de gravar, avisa os outros aparelhos pelo canal da mesa (nao depende
+    // do realtime do banco). O aviso so diz "releia este token"; quem recebe le a
+    // posicao no banco. Token oculto nao e avisado.
+    const moved = latestTokensRef.current.find((entry) => entry.id === tokenId);
+    if (!error && moved && moved.visible_to_players !== false) {
+      window.dispatchEvent(new CustomEvent("aq:token-moved", { detail: { cenaId, tokenId } }));
+    }
     if (error) console.error("[PixiVTTCanvas] erro ao mover token:", error);
   }, [cenaId]);
 
