@@ -580,7 +580,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     setRollingInit(true);
     playSfx("diceThrow");
     try {
-      const results = turnOrder.map((entry) => ({ entry, ...rollInitiative(entry.token, entry.ficha) }));
+      // cada ficha rola pela regra do proprio sistema; quem nao tem regra (Ordem 2) fica com o valor do mestre
+      const results = turnOrder.flatMap((entry) => {
+        const roll = rollInitiative(entry.token, entry.ficha);
+        return roll ? [{ entry, ...roll }] : [];
+      });
+      const manual = turnOrder.filter((entry) => !results.some((r) => r.entry.token.id === entry.token.id));
       await Promise.all(results.map(({ entry, total }) => supabase.from("tokens").update({ initiative: total }).eq("id", entry.token.id)));
       setTokens((current) => current.map((token) => {
         const hit = results.find((r) => r.entry.token.id === token.id);
@@ -590,8 +595,10 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         .filter(({ entry }) => entry.token.visible_to_players !== false)
         .sort((a, b) => b.total - a.total)
         .map(({ entry, total, detail }) => `${entryName(entry)} ${total} (${detail})`);
-      if (shown.length) void postSystemMessage(`Iniciativa: ${shown.join(" · ")}`);
-      return results.map(({ entry, total }) => ({ entry, total }));
+      const manualShown = manual.filter((entry) => entry.token.visible_to_players !== false).map((entry) => entryName(entry));
+      const note = manualShown.length ? ` — Ordem 2 sem regra de iniciativa, o mestre define: ${manualShown.join(", ")}` : "";
+      if (shown.length || note) void postSystemMessage(`Iniciativa: ${shown.join(" · ")}${note}`);
+      return [...results.map(({ entry, total }) => ({ entry, total })), ...manual.map((entry) => ({ entry, total: entry.initiative }))];
     } finally {
       setRollingInit(false);
     }

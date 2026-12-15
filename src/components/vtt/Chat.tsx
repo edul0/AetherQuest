@@ -74,6 +74,7 @@ export function rollDiceFormula(input: string) {
 
 export type { DiceRollEvent as DiceFxPayload } from "./DiceRoll3D";
 import type { DiceRollEvent, RolledDie } from "./DiceRoll3D";
+import { rollOp2Test, type Die } from "@/src/lib/op2";
 
 const DIE_TYPES = [4, 6, 8, 10, 12, 20, 100] as const;
 
@@ -101,7 +102,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
   // monte de dados escolhido: { lados: quantidade } — mistura livre
   const [pool, setPool] = useState<Record<number, number>>({ 20: 1 });
   const [dieMod, setDieMod] = useState(0);
-  const [dieMode, setDieMode] = useState<"sum" | "max" | "min">("sum");
+  const [dieMode, setDieMode] = useState<"sum" | "max" | "min" | "op2">("sum");
+  const [op2Dt, setOp2Dt] = useState(7);
   const panelOpenRef = useRef(panelOpen);
   panelOpenRef.current = panelOpen;
 
@@ -183,7 +185,9 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
   const poolEntries = DIE_TYPES.filter((sides) => (pool[sides] ?? 0) > 0).map((sides) => ({ sides, qty: pool[sides] }));
   const poolCount = poolEntries.reduce((sum, entry) => sum + entry.qty, 0);
   const modLabel = dieMod ? (dieMod > 0 ? `+${dieMod}` : `${dieMod}`) : "";
-  const modeLabel = dieMode === "max" ? " · maior" : dieMode === "min" ? " · menor" : "";
+  const modeLabel = dieMode === "max" ? " · maior" : dieMode === "min" ? " · menor" : dieMode === "op2" ? ` · Ordem 2 DT ${op2Dt}` : "";
+  // Ordem 2: so d4 a d12, no maximo 4 dados (os 3 maiores somam)
+  const op2Invalid = dieMode === "op2" && (poolCount > 4 || poolEntries.some((entry) => ![4, 6, 8, 10, 12].includes(entry.sides)));
   const poolFormula = poolEntries.map((entry) => `${entry.qty}d${entry.sides}`).join("+") + modLabel;
 
   const addDie = (sides: number) => setPool((current) => ({ ...current, [sides]: Math.min(12, (current[sides] ?? 0) + 1) }));
@@ -194,8 +198,34 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
       return next;
     });
 
+  const rollOp2Pool = async () => {
+    const result = rollOp2Test({ dice: poolEntries.flatMap((entry) => Array.from({ length: entry.qty }, () => ({ sides: entry.sides as Die, source: `d${entry.sides}` }))), dt: op2Dt });
+    const counted = result.dice.filter((d) => d.counted).map((d) => d.value);
+    const verdict = result.fumble ? "fumble" : result.crit ? "crit" : result.success ? "success" : "fail";
+    setPanelOpen(false);
+    onCinematicRoll?.({
+      id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      author: authorName?.trim() || "Aventureiro",
+      formula: `${poolFormula.replace(modLabel, "")} · DT ${op2Dt}`,
+      total: result.total,
+      natural: null,
+      dice: result.dice.map((d) => ({ sides: d.sides, value: d.value })),
+      pick: "sum",
+      note: `${counted.join(" + ")} = ${result.total} contra DT ${op2Dt}`,
+      verdict,
+    });
+    const verdictText = { fumble: "FALHA CRÍTICA", crit: "SUCESSO CRÍTICO", success: "sucesso", fail: "falha" }[verdict];
+    const diceText = result.dice.map((d) => `d${d.sides}:${d.value}${d.counted ? "" : "×"}`).join(" ");
+    const effect = result.fumbleEffect ? ` · d8 ${result.fumbleEffect.roll}: ${result.fumbleEffect.nome}` : "";
+    await publishMessage(`Teste Ordem 2 (DT ${op2Dt}): ${result.total} — ${verdictText} [${diceText}]${effect}`, "roll");
+  };
+
   const rollStructured = async () => {
     if (!poolCount) return;
+    if (dieMode === "op2") {
+      if (!op2Invalid) await rollOp2Pool();
+      return;
+    }
     const dice: RolledDie[] = poolEntries.flatMap((entry) =>
       Array.from({ length: entry.qty }, () => ({ sides: entry.sides, value: Math.floor(Math.random() * entry.sides) + 1 })),
     );
@@ -213,7 +243,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
       total,
       natural,
       dice,
-      pick: dieMode,
+      pick: dieMode as "sum" | "max" | "min",
     });
     const detail = poolEntries
       .map((entry) => `${entry.qty}d${entry.sides} [${dice.filter((die) => die.sides === entry.sides).map((die) => die.value).join(", ")}]`)
@@ -287,13 +317,27 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
           </div>
 
           <div className="aq-dice-steppers">
-            <div className="aq-dice-stepper">
-              <span className="aq-dice-stepper-label">Mod</span>
-              <button onClick={() => setDieMod((m) => Math.max(-20, m - 1))} aria-label="Menos modificador">−</button>
-              <span className="aq-dice-stepper-val">{dieMod >= 0 ? `+${dieMod}` : dieMod}</span>
-              <button onClick={() => setDieMod((m) => Math.min(20, m + 1))} aria-label="Mais modificador">+</button>
-            </div>
+            {dieMode === "op2" ? (
+              <div className="aq-dice-stepper">
+                <span className="aq-dice-stepper-label">DT</span>
+                <button onClick={() => setOp2Dt((v) => Math.max(1, v - 1))} aria-label="Diminuir DT">−</button>
+                <span className="aq-dice-stepper-val">{op2Dt}</span>
+                <button onClick={() => setOp2Dt((v) => Math.min(40, v + 1))} aria-label="Aumentar DT">+</button>
+              </div>
+            ) : (
+              <div className="aq-dice-stepper">
+                <span className="aq-dice-stepper-label">Mod</span>
+                <button onClick={() => setDieMod((m) => Math.max(-20, m - 1))} aria-label="Menos modificador">−</button>
+                <span className="aq-dice-stepper-val">{dieMod >= 0 ? `+${dieMod}` : dieMod}</span>
+                <button onClick={() => setDieMod((m) => Math.min(20, m + 1))} aria-label="Mais modificador">+</button>
+              </div>
+            )}
           </div>
+          {dieMode === "op2" ? (
+            <p className="aq-dice-hint" data-warn={op2Invalid}>
+              {op2Invalid ? "Ordem 2 usa só d4 a d12, no máximo 4 dados." : "Atributo + perícia (até 4 dados). Somam os 3 maiores contra a DT; dois dados iguais de 6+ é crítico."}
+            </p>
+          ) : null}
 
           {/* modo: somar / maior (teste OP) / menor */}
           <div className="aq-dice-modes">
@@ -301,14 +345,26 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
               { id: "sum", label: "Somar" },
               { id: "max", label: "Maior" },
               { id: "min", label: "Menor" },
+              { id: "op2", label: "Ordem 2" },
             ] as const).map((m) => (
-              <button key={m.id} onClick={() => setDieMode(m.id)} className="aq-dice-mode" data-active={dieMode === m.id}>
+              <button
+                key={m.id}
+                onClick={() => {
+                  setDieMode(m.id);
+                  // Ordem 2 so usa d4 a d12: tira d20/d100 do monte ao trocar
+                  if (m.id === "op2") {
+                    setPool((current) => Object.fromEntries(Object.entries(current).filter(([sides]) => [4, 6, 8, 10, 12].includes(Number(sides)))));
+                  }
+                }}
+                className="aq-dice-mode"
+                data-active={dieMode === m.id}
+              >
                 {m.label}
               </button>
             ))}
           </div>
 
-          <button onClick={rollStructured} className="aq-dice-roll" disabled={sending || !poolCount}>
+          <button onClick={rollStructured} className="aq-dice-roll" disabled={sending || !poolCount || op2Invalid}>
             <Dice5 size={16} />
             {poolCount ? `Rolar ${poolFormula}${modeLabel}` : "Escolha os dados"}
           </button>
