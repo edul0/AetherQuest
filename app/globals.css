@@ -4797,3 +4797,12 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .aq-turnstrip, .aq-turn-card, .aq-turnstrip-round strong, .aq-turn-card[data-current="true"] .aq-turn-face, .aq-turnstrip-mine { animation: none; }
 }
+
+/* retrato recortado dentro do cartao (arte de corpo inteiro nao vaza) */
+.aq-turn-face img { position: absolute; inset: 0; height: 100%; width: 100%; border-radius: 10px; object-fit: cover; object-position: center 18%; }
+.aq-turn-face > span { position: relative; z-index: 1; }
+
+/* celular em pe: durante o combate a faixa de turnos ocupa a linha das cenas */
+@media (max-width: 1023px) and (orientation: portrait) {
+  body:has(.aq-turnstrip) .aq-vtt-strip { display: none; }
+}
