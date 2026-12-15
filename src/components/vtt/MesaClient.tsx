@@ -287,7 +287,7 @@ function monsterFichaDados(monster: BestiaryMonster) {
   const art = monsterImage(monster);
   return {
     classe_custom: monster.tipo,
-    trilha_custom: `Ameaça ${monster.ameaca}`,
+    trilha_custom: monster.vd ? `VD ${monster.vd} · ${monster.tamanho}` : `Ameaça ${monster.ameaca}`,
     gostos: `${monster.resumo}${monster.credito ? ` ${monster.credito}.` : ""}`,
     avatar_url: art,
     token_images: { portrait: art, top: "", side: art },
@@ -1470,6 +1470,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             x: 180 + offset,
             y: 180 + offset,
             cor: monster ? monster.art.glow : template ? ELEMENT_COLORS[template.categoria.toLowerCase()] ?? "#d7b46a" : "#d7b46a",
+            // Grande ocupa 2 casas, Enorme 3, Colossal 4
+            ...(monster?.tokenSize && monster.tokenSize > 1 ? { size: monster.tokenSize } : {}),
           },
         ]),
       );
@@ -2178,7 +2180,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                     )}
                     <div className="aq-bestiary-import"><span>Ordem Paranormal</span></div>
                     <div className="aq-bestiary-filter" role="tablist" aria-label="Filtrar por elemento">
-                      {["Todos", "Conhecimento", "Energia", "Morte", "Degolificada"].map((el) => (
+                      {["Todos", "Sangue", "Morte", "Conhecimento", "Energia", "Medo", "Pessoas", "Animais"].map((el) => (
                         <button key={el} type="button" role="tab" aria-selected={bestiaryFilter === el} data-active={bestiaryFilter === el} onClick={() => setBestiaryFilter(el)}>{el}</button>
                       ))}
                     </div>
@@ -2193,11 +2195,11 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                           data-active={monsterPresetId === monster.id}
                           data-threat={monster.ameaca}
                           onClick={() => setMonsterPresetId((current) => (current === monster.id ? "" : monster.id))}
-                          title={`${monster.nome} · ${monster.elemento} · PV ${monster.pv} · DEF ${monster.defesa} (provisório)`}
+                          title={`${monster.nome} · VD ${monster.vd} · ${monster.tamanho} · PV ${monster.pv} · DEF ${monster.defesa} (estimados pelo VD)`}
                         >
                           <img src={monsterImage(monster)} alt="" loading="lazy" />
                           <span className="aq-bestiary-pick-name">{monster.nome}</span>
-                          <span className="aq-bestiary-pick-meta">{monster.ameaca} · PV {monster.pv}</span>
+                          <span className="aq-bestiary-pick-meta">VD {monster.vd}{monster.tokenSize && monster.tokenSize > 1 ? ` · ${monster.tamanho}` : ""}</span>
                         </button>
                       ))}
                     </div>

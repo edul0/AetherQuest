@@ -20,6 +20,9 @@ export type BestiaryMonster = {
   elemento?: string;
   provisorio?: boolean;
   credito?: string;
+  vd?: number;
+  tamanho?: string;
+  tokenSize?: number;
 };
 
 export const BESTIARY: BestiaryMonster[] = [
@@ -179,33 +182,47 @@ export function monsterArtUrl(art: BestiaryMonster["art"]): string {
 }
 
 
-// ── criaturas da Ordem Paranormal (arte enviada pelo mestre) ────────────────
-// Os numeros oficiais estao no livro; aqui eles sao PROVISORIOS, montados pelo
-// elemento e pelo nivel de ameaca, para a criatura ja entrar jogavel na mesa.
-// Ajuste pela ficha oficial.
+// ── ameacas da Ordem Paranormal ─────────────────────────────────────────────
+// VD, tipo e tamanho vem do indice de ameacas do C.R.I.S. (aba Ordem
+// Paranormal). Os demais numeros (PV, Defesa, pericias, dano) sao ESTIMADOS a
+// partir do VD oficial, para a ameaca entrar jogavel na escala certa de poder.
+// O elemento de cada bloco foi deduzido da ordem do indice e da wiki.
 
 type Tier = BestiaryMonster["ameaca"];
 
-const TIER_STATS: Record<Tier, { pv: number; defesa: number; treino: number; dano: string; bonusAttr: number }> = {
-  Baixa: { pv: 15, defesa: 13, treino: 5, dano: "1d8", bonusAttr: 0 },
-  "Média": { pv: 30, defesa: 15, treino: 10, dano: "2d8", bonusAttr: 1 },
-  Alta: { pv: 55, defesa: 18, treino: 10, dano: "3d8", bonusAttr: 1 },
-  Chefe: { pv: 100, defesa: 21, treino: 15, dano: "4d10", bonusAttr: 2 },
-};
-
-const ELEMENT_KIT: Record<string, {
+type Kit = {
   atributos: BestiaryMonster["atributos"];
   pericias: string[];
   ataque: { nome: string; pericia: "Luta" | "Pontaria"; tipo: string; alcance: string };
   habilidade: { nome: string; desc: string; dado?: string };
   glow: string;
-}> = {
+  shape: BestiaryMonster["art"]["shape"];
+};
+
+const KITS: Record<string, Kit> = {
+  Sangue: {
+    atributos: { forca: 3, agilidade: 2, vigor: 3, intelecto: 0, presenca: 1 },
+    pericias: ["Luta", "Atletismo", "Fortitude"],
+    ataque: { nome: "Garras e mordidas", pericia: "Luta", tipo: "Sangue", alcance: "Adjacente" },
+    habilidade: { nome: "Frenesi", desc: "Ao reduzir um alvo a 0 PV, faz um ataque extra contra outro adjacente." },
+    glow: "#c0392b",
+    shape: "brute",
+  },
+  Morte: {
+    atributos: { forca: 2, agilidade: 1, vigor: 3, intelecto: 1, presenca: 2 },
+    pericias: ["Fortitude", "Vontade", "Luta"],
+    ataque: { nome: "Toque da ruína", pericia: "Luta", tipo: "Morte", alcance: "Adjacente" },
+    habilidade: { nome: "Tempo distorcido", desc: "Uma vez por rodada, um alvo adjacente faz Fortitude ou fica lento até o fim do próximo turno." },
+    glow: "#9aa0a6",
+    shape: "wraith",
+  },
   Conhecimento: {
     atributos: { forca: 1, agilidade: 2, vigor: 1, intelecto: 3, presenca: 3 },
     pericias: ["Ocultismo", "Vontade", "Percepção"],
     ataque: { nome: "Toque do saber", pericia: "Luta", tipo: "Conhecimento", alcance: "Adjacente" },
-    habilidade: { nome: "Presença perturbadora", desc: "Quem vê a criatura pela primeira vez faz Vontade (DT 15) ou perde 1d6 de Sanidade.", dado: "1d6" },
+    habilidade: { nome: "Presença perturbadora", desc: "Quem vê a criatura pela primeira vez faz Vontade ou perde Sanidade.", dado: "1d6" },
     glow: "#e0b15a",
+    shape: "wraith",
   },
   Energia: {
     atributos: { forca: 2, agilidade: 3, vigor: 2, intelecto: 1, presenca: 2 },
@@ -213,130 +230,198 @@ const ELEMENT_KIT: Record<string, {
     ataque: { nome: "Descarga caótica", pericia: "Pontaria", tipo: "Energia", alcance: "Curto" },
     habilidade: { nome: "Imprevisível", desc: "No início de cada rodada, role 1d6: com 6 a criatura age duas vezes nesta rodada.", dado: "1d6" },
     glow: "#9a6bff",
+    shape: "wraith",
   },
-  Morte: {
-    atributos: { forca: 2, agilidade: 1, vigor: 3, intelecto: 1, presenca: 2 },
-    pericias: ["Fortitude", "Vontade", "Luta"],
-    ataque: { nome: "Toque da ruína", pericia: "Luta", tipo: "Morte", alcance: "Adjacente" },
-    habilidade: { nome: "Tempo distorcido", desc: "Uma vez por rodada, um alvo adjacente faz Fortitude (DT 15) ou fica lento até o fim do próximo turno." },
-    glow: "#9aa0a6",
+  Medo: {
+    atributos: { forca: 3, agilidade: 2, vigor: 2, intelecto: 2, presenca: 3 },
+    pericias: ["Luta", "Furtividade", "Intimidação"],
+    ataque: { nome: "Garras e cabelos", pericia: "Luta", tipo: "Medo", alcance: "Adjacente" },
+    habilidade: { nome: "Agarrar", desc: "Ao acertar, o alvo faz Atletismo ou fica agarrado." },
+    glow: "#f0ebd8",
+    shape: "wraith",
   },
-  Degolificada: {
-    atributos: { forca: 3, agilidade: 2, vigor: 2, intelecto: 1, presenca: 2 },
-    pericias: ["Luta", "Atletismo", "Furtividade"],
-    ataque: { nome: "Garras e cabelos", pericia: "Luta", tipo: "corte", alcance: "Adjacente" },
-    habilidade: { nome: "Agarrar", desc: "Ao acertar, o alvo faz Atletismo (DT 15) ou fica agarrado." },
-    glow: "#c0392b",
+  Pessoa: {
+    atributos: { forca: 2, agilidade: 2, vigor: 2, intelecto: 1, presenca: 1 },
+    pericias: ["Pontaria", "Luta", "Percepção"],
+    ataque: { nome: "Arma de fogo", pericia: "Pontaria", tipo: "balístico", alcance: "Médio" },
+    habilidade: { nome: "Cobertura", desc: "Atrás de cobertura, recebe +5 na Defesa contra ataques à distância." },
+    glow: "#b08a5a",
+    shape: "humanoid",
+  },
+  Animal: {
+    atributos: { forca: 2, agilidade: 3, vigor: 2, intelecto: 0, presenca: 1 },
+    pericias: ["Luta", "Percepção", "Atletismo"],
+    ataque: { nome: "Mordida", pericia: "Luta", tipo: "perfuração", alcance: "Adjacente" },
+    habilidade: { nome: "Instinto", desc: "Não pode ser surpreendido enquanto estiver acordado." },
+    glow: "#7fbf7f",
+    shape: "hound",
   },
 };
 
-const ORDEM_CREATURES: Array<[id: string, nome: string, grupo: string, tier: Tier, credito?: string]> = [
-  ["existido", "Existido", "Conhecimento", "Baixa"],
-  ["lembrado", "Lembrado", "Conhecimento", "Média"],
-  ["parasita-de-culpa", "Parasita de Culpa", "Conhecimento", "Baixa"],
-  ["vulto", "Vulto", "Conhecimento", "Baixa"],
-  ["mascara-do-desespero", "Máscara do Desespero", "Conhecimento", "Média"],
-  ["estrangeiro", "Estrangeiro", "Conhecimento", "Alta"],
-  ["espreitador", "Espreitador", "Conhecimento", "Média"],
-  ["ocioso", "Ocioso", "Conhecimento", "Média"],
-  ["bicho-papao", "Bicho-Papão", "Conhecimento", "Alta"],
-  ["silhueta", "Silhueta", "Conhecimento", "Baixa"],
-  ["degolificada", "Degolificada", "Degolificada", "Média"],
-  ["degolificada-devorada", "Degolificada Devorada", "Degolificada", "Alta"],
-  ["degolificada-conturbada", "Degolificada Conturbada", "Degolificada", "Alta"],
-  ["degolificada-gnostica", "Degolificada Gnóstica", "Degolificada", "Média"],
-  ["degolificada-decrepta", "Degolificada Decrépita", "Degolificada", "Média"],
-  ["perturbado-de-energia", "Perturbado de Energia", "Energia", "Baixa"],
-  ["anarquico", "Anárquico", "Energia", "Média"],
-  ["anarquico-descontrolado", "Anárquico Descontrolado", "Energia", "Alta"],
-  ["ciborgue", "Ciborgue", "Energia", "Alta", "Arte por Andrew"],
-  ["telopsita", "Telopsita", "Energia", "Média"],
-  ["infecticidio", "Infecticídio", "Energia", "Média"],
-  ["anomiatico", "Anomiático", "Energia", "Alta"],
-  ["sukkalgir", "Sukkalgir", "Energia", "Alta"],
-  ["anfitriao", "Anfitrião", "Energia", "Alta"],
-  ["viajante", "Viajante", "Energia", "Média"],
-  ["marionete", "Marionete", "Morte", "Média"],
-  ["aracnasita", "Aracnasita", "Morte", "Média"],
-  ["carnical-preto-da-morte", "Carniçal Preto da Morte", "Morte", "Média"],
-  ["enraizado", "Enraizado", "Morte", "Média"],
-  ["ceifador-espiral", "Ceifador Espiral", "Morte", "Alta"],
-  ["deus-da-morte", "Deus da Morte", "Morte", "Chefe"],
-  ["sempiternal", "Sempiternal", "Morte", "Chefe"],
-  ["esqueleto-de-lodo", "Esqueleto de Lodo", "Morte", "Baixa"],
-  ["nidere", "Nidere", "Morte", "Alta"],
-  ["escutado", "Escutado", "Morte", "Média"],
-  ["mumia-xipofaga", "Múmia Xipófaga", "Morte", "Alta"],
-  ["succ", "Succ", "Morte", "Média"],
+const SIZE_TOKEN: Record<string, number> = { "Minúsculo": 1, Pequeno: 1, "Médio": 1, Grande: 2, Enorme: 3, Colossal: 4 };
+
+// [id, nome, kit, VD, tipo, tamanho, tem imagem?, credito]
+const ORDEM_THREATS: Array<[string, string, string, number, string, string, boolean, string?]> = [
+  ["o-diabo", "O Diabo", "Sangue", 400, "Relíquia", "Médio", false],
+  ["aberracao-de-carne", "Aberração de Carne", "Sangue", 40, "Criatura", "Grande", false],
+  ["aniquilacao", "Aniquilação", "Sangue", 380, "Criatura", "Colossal", false],
+  ["carente", "Carente", "Sangue", 300, "Criatura", "Grande", false],
+  ["dama-de-sangue", "Dama de Sangue", "Sangue", 60, "Criatura", "Enorme", false],
+  ["enpap-x", "Enpap-X", "Sangue", 180, "Criatura", "Grande", false],
+  ["kerberos", "Kerberos", "Sangue", 340, "Criatura", "Enorme", false],
+  ["minotauro", "Minotauro", "Sangue", 280, "Criatura", "Grande", false],
+  ["mulher-afogada", "Mulher Afogada", "Sangue", 140, "Criatura", "Grande", false],
+  ["tita-de-sangue", "Titã de Sangue", "Sangue", 220, "Criatura", "Colossal", false],
+  ["zumbi-de-sangue", "Zumbi de Sangue", "Sangue", 20, "Criatura", "Médio", false],
+  ["zumbi-de-sangue-bestial", "Zumbi de Sangue Bestial", "Sangue", 100, "Criatura", "Grande", false],
+  ["deus-da-morte", "O Deus da Morte", "Morte", 400, "Relíquia", "Grande", true],
+  ["aracnasita", "Aracnasita", "Morte", 80, "Criatura", "Grande", true],
+  ["carnical-preto-da-morte", "Carniçal Preto da Morte", "Morte", 200, "Criatura", "Médio", true],
+  ["ceifador-espiral", "Ceifador Espiral", "Morte", 380, "Criatura", "Grande", true],
+  ["enraizado", "Enraizado", "Morte", 120, "Criatura", "Médio", true],
+  ["escutado", "Escutado", "Morte", 160, "Criatura", "Médio", true],
+  ["esqueleto-de-lodo", "Esqueleto de Lodo", "Morte", 20, "Criatura", "Médio", true],
+  ["marionete", "Marionete", "Morte", 280, "Criatura", "Médio", true],
+  ["mumia-xipofaga", "Múmia Xipófaga", "Morte", 240, "Criatura", "Médio", true],
+  ["nidere", "Nidere", "Morte", 320, "Criatura", "Grande", true],
+  ["sempiternal", "Sempiternal", "Morte", 360, "Criatura", "Médio", true],
+  ["succ", "Succ", "Morte", 40, "Criatura", "Médio", true],
+  ["mascara-do-desespero", "Máscara do Desespero", "Conhecimento", 400, "Relíquia", "Minúsculo", true],
+  ["anjo", "Anjo", "Conhecimento", 380, "Criatura", "Enorme", false],
+  ["bicho-papao", "Bicho-Papão", "Conhecimento", 300, "Criatura", "Grande", true],
+  ["espreitador", "Espreitador", "Conhecimento", 220, "Criatura", "Médio", true],
+  ["estrangeiro", "Estrangeiro", "Conhecimento", 340, "Criatura", "Grande", true],
+  ["existido", "Existido", "Conhecimento", 20, "Criatura", "Médio", true],
+  ["lembrado", "Lembrado", "Conhecimento", 100, "Criatura", "Médio", true],
+  ["ocioso", "Ocioso", "Conhecimento", 260, "Criatura", "Grande", true],
+  ["parasita-de-culpa", "Parasita de Culpa", "Conhecimento", 60, "Criatura", "Médio", true],
+  ["rastejador-sombrio", "Rastejador Sombrio", "Conhecimento", 180, "Criatura", "Médio", false],
+  ["silhueta", "Silhueta", "Conhecimento", 360, "Criatura", "Médio", true],
+  ["vulto", "Vulto", "Conhecimento", 40, "Criatura", "Médio", true],
+  ["anfitriao", "Anfitrião", "Energia", 413, "Relíquia", "Médio", true],
+  ["anarquico", "Anárquico", "Energia", 20, "Criatura", "Médio", true],
+  ["anarquico-descontrolado", "Anárquico Descontrolado", "Energia", 120, "Criatura", "Médio", true],
+  ["anomalia", "Anomalia", "Energia", 380, "Criatura", "Médio", false],
+  ["anomiatico", "Anomiático", "Energia", 240, "Criatura", "Médio", true],
+  ["ciborgue", "Ciborgue", "Energia", 80, "Criatura", "Grande", true, "Arte por Andrew"],
+  ["empecilho", "Empecilho", "Energia", 20, "Criatura", "Enorme", false],
+  ["infecticidio", "Infecticídio", "Energia", 280, "Criatura", "Enorme", true],
+  ["perturbado-de-energia", "Perturbado de Energia", "Energia", 40, "Criatura", "Médio", true],
+  ["sukkalgir", "Sukkalgir", "Energia", 160, "Criatura", "Médio", true],
+  ["telopsita", "Telopsia", "Energia", 340, "Criatura", "Médio", true],
+  ["tempestuoso", "Tempestuoso", "Energia", 360, "Criatura", "Médio", false],
+  ["viajante", "Viajante", "Energia", 200, "Criatura", "Médio", true],
+  ["degolificada", "Degolificada", "Medo", 320, "Criatura", "Médio", true],
+  ["degolificada-devorada", "Degolificada Devorada", "Medo", 320, "Variante", "Médio", true],
+  ["degolificada-conturbada", "Degolificada Conturbada", "Medo", 320, "Variante", "Médio", true],
+  ["degolificada-gnostica", "Degolificada Gnóstica", "Medo", 320, "Variante", "Médio", true],
+  ["degolificada-decrepta", "Degolificada Decrépita", "Medo", 320, "Variante", "Médio", true],
+  ["bandido", "Bandido", "Pessoa", 10, "Pessoa", "Médio", false],
+  ["capanga", "Capanga", "Pessoa", 20, "Pessoa", "Médio", false],
+  ["soldado-de-aluguel", "Soldado de Aluguel", "Pessoa", 40, "Pessoa", "Médio", false],
+  ["assassino", "Assassino", "Pessoa", 80, "Pessoa", "Médio", false],
+  ["comandante-mercenario", "Comandante Mercenário", "Pessoa", 120, "Pessoa", "Médio", false],
+  ["iniciado", "Iniciado", "Pessoa", 20, "Pessoa", "Médio", false],
+  ["investido", "Investido", "Pessoa", 40, "Pessoa", "Médio", false],
+  ["lider-do-culto", "Líder do Culto", "Pessoa", 140, "Pessoa", "Médio", false],
+  ["policial", "Policial", "Pessoa", 20, "Pessoa", "Médio", false],
+  ["policial-de-elite", "Policial de Elite", "Pessoa", 60, "Pessoa", "Médio", false],
+  ["chefe-de-policia", "Chefe de Polícia", "Pessoa", 100, "Pessoa", "Médio", false],
+  ["cao-de-guarda", "Cão de Guarda", "Animal", 10, "Animal", "Médio", false],
+  ["enxame-de-abelhas", "Enxame de Abelhas", "Animal", 10, "Animal (Enxame)", "Médio", false],
+  ["enxame-de-ratos", "Enxame de Ratos", "Animal", 10, "Animal (Enxame)", "Médio", false],
+  ["jacare", "Jacaré", "Animal", 40, "Animal", "Grande", false],
+  ["javaporco", "Javaporco", "Animal", 20, "Animal", "Médio", false],
+  ["onca-pintada", "Onça-Pintada", "Animal", 40, "Animal", "Médio", false],
+  ["succuri", "Sucuri", "Animal", 40, "Animal", "Grande", false],
 ];
 
-// elementos de cada criatura conforme a wiki da comunidade (ordemparanormal.fandom.com)
+// elementos completos conforme a wiki da comunidade (ordemparanormal.fandom.com)
 const WIKI_ELEMENTS: Record<string, string> = {
-  existido: "Conhecimento",
-  lembrado: "Conhecimento",
   "parasita-de-culpa": "Conhecimento, Morte, Sangue e Medo",
-  vulto: "Conhecimento",
   "mascara-do-desespero": "Conhecimento e Medo",
   estrangeiro: "Transmissão",
   espreitador: "Conhecimento e Medo",
-  ocioso: "Conhecimento",
-  "bicho-papao": "Conhecimento",
-  silhueta: "Conhecimento",
   degolificada: "Medo, Sangue, Conhecimento, Energia e Morte",
-  anarquico: "Energia",
-  "anarquico-descontrolado": "Energia",
   infecticidio: "Energia e Sangue",
-  anomiatico: "Energia",
   sukkalgir: "Energia e Conhecimento",
   anfitriao: "Energia, Conhecimento e Medo",
   viajante: "Energia, Conhecimento e Medo",
   ciborgue: "Energia, Sangue e Medo",
-  marionete: "Morte",
   aracnasita: "Morte e Medo",
   "carnical-preto-da-morte": "Morte e Conhecimento",
-  enraizado: "Morte",
   "ceifador-espiral": "Morte e Medo",
   "deus-da-morte": "Morte, Conhecimento e Medo",
-  sempiternal: "Morte",
-  "esqueleto-de-lodo": "Morte",
   nidere: "Morte, Sangue e Medo",
   escutado: "Morte, Energia e Medo",
   succ: "Morte e Energia",
 };
 
-export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_CREATURES.map(([id, nome, grupo, tier, credito]) => {
-  const kit = ELEMENT_KIT[grupo];
-  const t = TIER_STATS[tier];
+export function tierFromVd(vd: number): Tier {
+  if (vd <= 40) return "Baixa";
+  if (vd <= 160) return "Média";
+  if (vd <= 300) return "Alta";
+  return "Chefe";
+}
+
+// estimativas a partir do VD oficial
+function statsFromVd(vd: number) {
+  const dice = 1 + Math.floor(vd / 60);
+  const die = vd < 200 ? 8 : vd < 340 ? 10 : 12;
+  const bonus = Math.floor(vd / 40);
+  return {
+    pv: Math.round(10 + vd * 1.1),
+    defesa: 12 + Math.round(vd / 25),
+    treino: vd <= 40 ? 5 : vd <= 160 ? 10 : 15,
+    bonusAttr: Math.min(3, Math.floor(vd / 100)),
+    dano: `${dice}d${die}${bonus ? `+${bonus}` : ""}`,
+  };
+}
+
+export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_THREATS.map(([id, nome, kitName, vd, tipo, tamanho, hasImage, credito]) => {
+  const kit = KITS[kitName];
+  const t = statsFromVd(vd);
+  const tier = tierFromVd(vd);
   const atributos = Object.fromEntries(
-    Object.entries(kit.atributos).map(([k, v]) => [k, Math.min(5, v + (v >= 2 ? t.bonusAttr : 0))]),
+    Object.entries(kit.atributos).map(([k, v]) => [k, Math.min(6, v + (v >= 2 ? t.bonusAttr : 0))]),
   ) as BestiaryMonster["atributos"];
-  const pericias = Object.fromEntries(kit.pericias.map((nomePericia, i) => [nomePericia, i === 0 ? t.treino + (tier === "Chefe" ? 5 : 0) : t.treino]));
+  const pericias = Object.fromEntries(kit.pericias.map((nomePericia, i) => [nomePericia, i === 0 && vd > 300 ? t.treino + 5 : t.treino]));
   pericias[kit.ataque.pericia] = Math.max(pericias[kit.ataque.pericia] ?? 0, t.treino);
-  const elemento = grupo === "Degolificada" ? "Degolificada" : grupo;
-  const elementos = WIKI_ELEMENTS[id] ?? (id.startsWith("degolificada") ? WIKI_ELEMENTS.degolificada : grupo);
+  const elementos = WIKI_ELEMENTS[id] ?? (id.startsWith("degolificada") ? WIKI_ELEMENTS.degolificada : kitName === "Pessoa" || kitName === "Animal" ? "" : kitName);
+  const swarm = tipo.includes("Enxame");
+  const reliquia = tipo === "Relíquia";
+  const habilidades = [
+    ...(kitName === "Animal" && swarm ? [{ nome: "Enxame", desc: "Ocupa o espaço dos alvos; sofre metade do dano de ataques que não sejam em área." }] : [kit.habilidade]),
+    ...(reliquia ? [{ nome: "Relíquia", desc: "Entidade ligada a um objeto. Destruir ou selar a relíquia é o caminho para vencê-la." }] : []),
+    ...(vd > 300 ? [{ nome: "Ameaça máxima", desc: "Age duas vezes por rodada, em pontos diferentes da iniciativa." }] : []),
+  ];
+  const tipoLabel = elementos ? `${tipo} de ${elementos}` : tipo;
   return {
     id: `op-${id}`,
     nome,
-    tipo: `Criatura de ${elementos}`,
+    tipo: tipoLabel,
     ameaca: tier,
-    resumo: `Elementos: ${elementos}. Ameaça ${tier.toLowerCase()}. Números provisórios: ajuste pela ficha oficial.`,
+    resumo: `VD ${vd} · ${tipo} · ${tamanho}${elementos ? ` · ${elementos}` : ""}. PV, Defesa e dano estimados pelo VD: ajuste pela ficha oficial.`,
     pv: t.pv,
     defesa: t.defesa,
     atributos,
     pericias,
-    ataques: [{ nome: kit.ataque.nome, pericia: kit.ataque.pericia, dano: `${t.dano} (${kit.ataque.tipo})`, critico: tier === "Baixa" ? "x2" : "19/x2", alcance: kit.ataque.alcance }],
-    habilidades: [kit.habilidade, ...(tier === "Chefe" ? [{ nome: "Ameaça máxima", desc: "Age duas vezes por rodada, em pontos diferentes da iniciativa." }] : [])],
-    art: { shape: "wraith", skin: "#120c14", glow: kit.glow, eyes: 0 },
-    image: `/bestiario/${id}.webp`,
-    elemento,
+    ataques: [{ nome: kit.ataque.nome, pericia: kit.ataque.pericia, dano: `${t.dano} (${kit.ataque.tipo})`, critico: vd <= 40 ? "x2" : "19/x2", alcance: kit.ataque.alcance }],
+    habilidades,
+    art: { shape: swarm ? "swarm" : nome === "Jacaré" || nome === "Sucuri" ? "crawler" : reliquia ? "humanoid" : kit.shape, skin: "#120c14", glow: kit.glow, eyes: swarm ? 9 : reliquia ? 2 : kitName === "Animal" ? 2 : 0 },
+    image: hasImage ? `/bestiario/${id}.webp` : undefined,
+    elemento: kitName === "Pessoa" ? "Pessoas" : kitName === "Animal" ? "Animais" : kitName,
     provisorio: true,
     credito,
+    vd,
+    tamanho,
+    tokenSize: SIZE_TOKEN[tamanho] ?? 1,
   };
 });
 
 export const BESTIARY_ALL: BestiaryMonster[] = [...ORDEM_BESTIARY, ...BESTIARY];
 
-export const ELEMENT_GLOW: Record<string, string> = Object.fromEntries(Object.entries(ELEMENT_KIT).map(([k, v]) => [k, v.glow]));
+export const ELEMENT_GLOW: Record<string, string> = Object.fromEntries(Object.entries(KITS).map(([k, v]) => [k, v.glow]));
 
 /** imagem da criatura: arte enviada (Ordem) ou a arte gerada em SVG */
 export function monsterImage(monster: BestiaryMonster): string {
