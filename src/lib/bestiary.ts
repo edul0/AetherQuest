@@ -23,6 +23,8 @@ export type BestiaryMonster = {
   vd?: number;
   tamanho?: string;
   tokenSize?: number;
+  deslocamento?: string;
+  fonte?: string;
 };
 
 export const BESTIARY: BestiaryMonster[] = [
@@ -339,6 +341,7 @@ const ORDEM_THREATS: Array<[string, string, string, number, string, string, bool
 // elementos completos conforme a wiki da comunidade (ordemparanormal.fandom.com)
 const WIKI_ELEMENTS: Record<string, string> = {
   "parasita-de-culpa": "Conhecimento, Morte, Sangue e Medo",
+  "enpap-x": "Sangue e Conhecimento",
   "mascara-do-desespero": "Conhecimento e Medo",
   estrangeiro: "Transmissão",
   espreitador: "Conhecimento e Medo",
@@ -378,6 +381,82 @@ function statsFromVd(vd: number) {
   };
 }
 
+// Numeros do Livro de Regras versao beta 0.2 (enviado pelo mestre). So as
+// ameacas que aparecem nele; o VD exibido segue o indice do livro final e a
+// ficha avisa que os numeros sao da versao beta. Habilidades so com nome e um
+// resumo proprio da mecanica.
+type OfficialStats = Pick<BestiaryMonster, "pv" | "defesa" | "atributos" | "pericias" | "ataques" | "habilidades" | "deslocamento"> & { vdBeta: number };
+
+const RESIST_SANGUE = { nome: "Resistências", desc: "Resistência 5 a balístico, corte, impacto, perfuração e Sangue. Vulnerável a Morte (dano dobrado)." };
+
+const OFFICIAL_BETA: Record<string, OfficialStats> = {
+  "zumbi-de-sangue": {
+    vdBeta: 10,
+    pv: 45,
+    defesa: 17,
+    atributos: { agilidade: 2, forca: 2, intelecto: 0, presenca: 1, vigor: 1 },
+    pericias: { Iniciativa: 5, "Percepção": 10, Fortitude: 5, Reflexos: 5, Vontade: 5, Luta: 5 },
+    ataques: [{ nome: "Duas garras", pericia: "Luta", dano: "2d6+5", critico: "x2", alcance: "Adjacente" }],
+    habilidades: [
+      { nome: "Presença Perturbadora", desc: "2d6 de dano mental, DT 12; quem tem NEX 10% ou mais é imune.", dado: "2d6" },
+      RESIST_SANGUE,
+      { nome: "Percepção Sensorial", desc: "Cego, sente o ambiente pelo movimento do ar; imune a condições de sentidos." },
+    ],
+    deslocamento: "9m",
+  },
+  "aberracao-de-carne": {
+    vdBeta: 40,
+    pv: 70,
+    defesa: 20,
+    atributos: { agilidade: 2, forca: 3, intelecto: 0, presenca: 1, vigor: 3 },
+    pericias: { Iniciativa: 0, "Percepção": 5, Fortitude: 10, Reflexos: 0, Vontade: 0, Luta: 10 },
+    ataques: [{ nome: "Duas pancadas", pericia: "Luta", dano: "2d8+6", critico: "x2", alcance: "Adjacente" }],
+    habilidades: [
+      { nome: "Presença Perturbadora", desc: "3d6 de dano mental, DT 15; quem tem NEX 15% ou mais é imune.", dado: "3d6" },
+      RESIST_SANGUE,
+      { nome: "Agarrão (Livre)", desc: "Ao acertar uma pancada, pode agarrar o alvo." },
+      { nome: "Abocanhar (Movimento)", desc: "Morde quem estiver agarrado: 3d6 de dano de Sangue (Fortitude DT 15 reduz à metade).", dado: "3d6" },
+    ],
+    deslocamento: "9m",
+  },
+  "zumbi-de-sangue-bestial": {
+    vdBeta: 80,
+    pv: 112,
+    defesa: 15,
+    atributos: { agilidade: 3, forca: 3, intelecto: 0, presenca: 1, vigor: 3 },
+    pericias: { Iniciativa: 10, "Percepção": 5, Fortitude: 5, Reflexos: 5, Vontade: 5, Luta: 10 },
+    ataques: [
+      { nome: "Mordida de sangue", pericia: "Luta", dano: "2d10+4 (Sangue)", critico: "x2", alcance: "Adjacente" },
+      { nome: "Duas garras de sangue", pericia: "Luta", dano: "2d8+2 (Sangue)", critico: "x2", alcance: "Adjacente" },
+    ],
+    habilidades: [
+      { nome: "Presença Perturbadora", desc: "5d6 de dano mental, DT 15; quem tem NEX 20% ou mais é imune.", dado: "5d6" },
+      RESIST_SANGUE,
+      { nome: "Furtivo e Letal", desc: "Causa dano extra ao atacar um alvo desprevenido." },
+      { nome: "Instinto Predatório", desc: "Persegue com vantagem quem está ferido." },
+      { nome: "Percepção Sensorial", desc: "Cego, sente o ambiente pelo movimento do ar; imune a condições de sentidos." },
+    ],
+    deslocamento: "9m",
+  },
+  "enpap-x": {
+    vdBeta: 80,
+    pv: 245,
+    defesa: 22,
+    atributos: { agilidade: 3, forca: 3, intelecto: 0, presenca: 1, vigor: 3 },
+    pericias: { Iniciativa: 5, "Percepção": 10, Fortitude: 15, Reflexos: 10, Vontade: 10, Luta: 15 },
+    ataques: [{ nome: "Duas correntes", pericia: "Luta", dano: "3d6 (Sangue)", critico: "x2", alcance: "Curto" }],
+    habilidades: [
+      { nome: "Presença Perturbadora", desc: "10d6 de dano mental, DT 20; quem tem NEX 45% ou mais é imune.", dado: "10d6" },
+      RESIST_SANGUE,
+      { nome: "Acorrentar (Livre)", desc: "Ao acertar com as correntes, prende o alvo e o estrangula: 2d6 de Sangue por rodada.", dado: "2d6" },
+      { nome: "Força Desencadeada (Reação)", desc: "Acertos críticos aumentam o dano das próximas rolagens no turno." },
+      { nome: "Crescer (Reação)", desc: "Ao chegar a 0 PV, recupera todos os PV e fica mais forte (até o limite descrito no livro)." },
+      { nome: "Marcas do Terror (Movimento)", desc: "Marcas brilham: 2d6 de dano mental (Vontade DT 15 reduz à metade).", dado: "2d6" },
+    ],
+    deslocamento: "12m",
+  },
+};
+
 export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_THREATS.map(([id, nome, kitName, vd, tipo, tamanho, hasImage, credito]) => {
   const kit = KITS[kitName];
   const t = statsFromVd(vd);
@@ -416,6 +495,17 @@ export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_THREATS.map(([id, nome, k
     vd,
     tamanho,
     tokenSize: SIZE_TOKEN[tamanho] ?? 1,
+  };
+}).map((monster) => {
+  const official = OFFICIAL_BETA[monster.id.replace(/^op-/, "")];
+  if (!official) return monster;
+  const { vdBeta, ...stats } = official;
+  return {
+    ...monster,
+    ...stats,
+    resumo: `VD ${monster.vd} (VD ${vdBeta} na versão beta) · ${monster.tamanho}. Números do Livro de Regras versão beta 0.2.`,
+    provisorio: false,
+    fonte: "Livro de Regras v0.2 (beta)",
   };
 });
 
