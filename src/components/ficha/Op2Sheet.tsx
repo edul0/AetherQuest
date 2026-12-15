@@ -59,6 +59,7 @@ type Props = {
   nome: string;
   art?: string;
   onPickArt?: () => void;
+  onDice?: (event: DiceRollEvent) => void;
   uploadingArt?: boolean;
   data: Op2Data;
   onChange: (next: Op2Data) => void;
@@ -72,7 +73,7 @@ type RollSetup = { label: string; attr: Op2Attr; skill: string | null };
 
 const attrLabel = (a: Op2Attr) => OP2_ATTRS.find((x) => x.id === a)?.label ?? a;
 
-export default function Op2Sheet({ nome, art, onPickArt, uploadingArt, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish }: Props) {
+export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish }: Props) {
   const perfil = OP2_PERFIS.find((p) => p.id === data.perfil) ?? OP2_PERFIS[0];
   const color = perfil.color;
   const [setup, setSetup] = useState<RollSetup | null>(null);
@@ -83,6 +84,8 @@ export default function Op2Sheet({ nome, art, onPickArt, uploadingArt, data, onC
   const [extra, setExtra] = useState<Die | null>(null);
   const [last, setLast] = useState<(Op2TestResult & { label: string }) | null>(null);
   const [fx, setFx] = useState<DiceRollEvent | null>(null);
+  // embutida na mesa: a mesa anima os dados para todos; fora dela, anima aqui
+  const showFx = (event: DiceRollEvent) => (onDice ? onDice(event) : setFx(event));
   const [boosts, setBoosts] = useState<Op2Attr[]>([]); // Impeto x3: +1 passo ate o fim da cena (local)
   const [editing, setEditing] = useState(false); // modo editar: ajustes de dados aparecem so aqui
 
@@ -123,7 +126,7 @@ export default function Op2Sheet({ nome, art, onPickArt, uploadingArt, data, onC
     setSetup(null);
     const counted = result.dice.filter((d) => d.counted).map((d) => d.value);
     const verdict = result.fumble ? "fumble" : result.crit ? "crit" : result.success ? "success" : "fail";
-    setFx({
+    showFx({
       id: `op2-${Date.now()}`,
       author: nome || "Sobrevivente",
       formula: `${setup.label} · DT ${dt}`,
@@ -160,7 +163,7 @@ export default function Op2Sheet({ nome, art, onPickArt, uploadingArt, data, onC
     const label = key === "pv" ? "Ferimento (Vigor)" : "Trauma (Disciplina)";
     setLast({ ...result, label });
     const verdict = result.fumble ? "fumble" : result.crit ? "crit" : result.success ? "success" : "fail";
-    setFx({
+    showFx({
       id: `op2s-${Date.now()}`,
       author: nome || "Sobrevivente",
       formula: `${label} · DT ${target}`,

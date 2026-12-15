@@ -15,6 +15,7 @@ interface VTTCanvasProps {
   onTokensChange?: (tokens: Token[]) => void;
   scenePreferences: SceneViewPreferences;
   canEditScene?: boolean;
+  canOpenFicha?: (fichaId: string) => boolean;
 }
 
 export default function VTTCanvas(props: VTTCanvasProps) {

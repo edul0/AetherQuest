@@ -345,6 +345,25 @@ export default function FichaPersonagemPage() {
   const [rollToast, setRollToast] = useState<{ label: string; die: number; total: number; bonus: number } | null>(null);
   const rollToastTimerRef = useRef<number | null>(null);
 
+  // ?embed=1: ficha aberta na gaveta da mesa (iframe da mesma origem)
+  const [embedded, setEmbedded] = useState(false);
+  useEffect(() => {
+    const isEmbed = new URLSearchParams(window.location.search).get("embed") === "1" && window.parent !== window;
+    setEmbedded(isEmbed);
+    if (isEmbed) document.documentElement.dataset.embed = "1";
+    return () => { delete document.documentElement.dataset.embed; };
+  }, []);
+  const sendDice = useCallback(
+    (event: DiceRollEvent) => {
+      if (embedded) {
+        window.parent.postMessage({ type: "aq:dice", event }, window.location.origin);
+        return true;
+      }
+      return false;
+    },
+    [embedded],
+  );
+
   useEffect(() => {
     setMesaQueryId(new URLSearchParams(window.location.search).get("mesa"));
   }, []);
@@ -963,7 +982,7 @@ export default function FichaPersonagemPage() {
     const total = chosen + bonus;
     const bonusLabel = bonus ? (bonus > 0 ? `+${bonus}` : `${bonus}`) : "";
     if (diceFxTimerRef.current) window.clearTimeout(diceFxTimerRef.current);
-    setDiceFx({
+    const fx: DiceRollEvent = {
       id: `op1-${Date.now()}`,
       author: ficha?.nome_personagem || "Agente",
       formula: `${label} · ${count}d20${n === 0 ? " (pior)" : ""}${bonusLabel}`,
@@ -971,8 +990,11 @@ export default function FichaPersonagemPage() {
       natural: chosen,
       dice: rolls.map((value) => ({ sides: 20, value })),
       pick,
-    });
-    diceFxTimerRef.current = window.setTimeout(() => setDiceFx(null), 3600);
+    };
+    if (!sendDice(fx)) {
+      setDiceFx(fx);
+      diceFxTimerRef.current = window.setTimeout(() => setDiceFx(null), 3600);
+    }
     void publishToMesa(`Rolou ${label} (${count}d20${n === 0 ? " pior" : ""}${bonusLabel}): ${total} [${rolls.join(", ")}]`);
   };
 
@@ -1048,9 +1070,8 @@ export default function FichaPersonagemPage() {
 
       const { data } = supabase.storage.from("avatares").getPublicUrl(path);
       const publicUrl = data.publicUrl;
-      const nextDados = isOp2
-        ? { ...ficha.dados, sheet_art: publicUrl, avatar_url: ficha.dados?.avatar_url || publicUrl }
-        : { ...ficha.dados, avatar_url: publicUrl };
+      // uma foto so por personagem: vale no Ordem 1, no Ordem 2 e na mesa
+      const nextDados = { ...ficha.dados, sheet_art: publicUrl, avatar_url: publicUrl };
       setFicha((current: any) => ({ ...current, avatar_url: nextDados.avatar_url, dados: { ...current.dados, ...nextDados } }));
       const { error: saveError } = await supabase.from("fichas").update({ dados: nextDados, avatar_url: nextDados.avatar_url }).eq("id", id);
       if (saveError) {
@@ -1092,11 +1113,11 @@ export default function FichaPersonagemPage() {
       <div className="aq-orb aq-orb-cyan" />
       <div className="aq-orb aq-orb-indigo" />
 
-      <header className="sticky top-0 z-40 border-b border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.86)] backdrop-blur-xl">
+      <header className="aq-ficha-topbar sticky top-0 z-40 border-b border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.86)] backdrop-blur-xl">
         <div className="aq-shell flex items-center justify-between gap-4 px-6 py-4 md:px-8">
           <button
             onClick={() => router.push("/fichas")}
-            className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.28em] text-[var(--aq-accent)] transition-colors hover:text-white"
+            className="aq-ficha-back flex items-center gap-2 text-xs font-black uppercase tracking-[0.28em] text-[var(--aq-accent)] transition-colors hover:text-white"
           >
             <ArrowLeft size={14} />
             Voltar ao Omnis
@@ -1123,6 +1144,7 @@ export default function FichaPersonagemPage() {
             nome={ficha.nome_personagem ?? ""}
             art={ficha.dados?.sheet_art || ficha.dados?.token_images?.side || ficha.dados?.token_images?.portrait || ficha.dados?.avatar_url || ""}
             onPickArt={() => fileInputRef.current?.click()}
+            onDice={embedded ? (event) => void sendDice(event) : undefined}
             uploadingArt={uploading}
             data={op2Data}
             onChange={setOp2}
@@ -1137,7 +1159,7 @@ export default function FichaPersonagemPage() {
         <section className="op2-hero op1-hero">
           <div className="relative z-[1] flex flex-col gap-4 sm:flex-row sm:items-start">
             <button type="button" onClick={() => fileInputRef.current?.click()} className="op1-portrait" aria-label="Trocar retrato">
-              {ficha.dados.avatar_url ? <img src={ficha.dados.avatar_url} alt="Retrato" /> : <Camera size={22} />}
+              {ficha.dados.sheet_art || ficha.dados.avatar_url ? <img src={ficha.dados.sheet_art || ficha.dados.avatar_url} alt="Retrato" /> : <Camera size={22} />}
               <span>{uploading ? "Enviando..." : "Retrato"}</span>
             </button>
             <div className="min-w-0 flex-1">

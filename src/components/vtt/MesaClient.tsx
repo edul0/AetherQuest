@@ -470,6 +470,45 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
   const fichaSelecionada = selectedToken?.ficha_id ? fichasMap[selectedToken.ficha_id] ?? null : null;
   const fichaHref = (fichaId: string) => `/fichas/${fichaId}${salaAtiva?.id ? `?mesa=${encodeURIComponent(salaAtiva.id)}` : ""}`;
+
+  // ficha em gaveta dentro da mesa (iframe da propria pagina da ficha, modo embutido)
+  const [fichaDrawerId, setFichaDrawerId] = useState<string | null>(null);
+  const canOpenFicha = useCallback(
+    (fichaId: string) => role === "mestre" || fichaId === fichaEscolhidaId || (Boolean(currentUserId) && (fichasMap[fichaId] as any)?.user_id === currentUserId),
+    [currentUserId, fichaEscolhidaId, fichasMap, role],
+  );
+
+  useEffect(() => {
+    const handleOpen = (event: Event) => {
+      const fichaId = (event as CustomEvent<{ fichaId?: string }>).detail?.fichaId;
+      if (typeof fichaId === "string" && canOpenFicha(fichaId)) setFichaDrawerId(fichaId);
+    };
+    // a ficha embutida (mesma origem) pede para a mesa animar e transmitir os dados
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data as { type?: string; event?: unknown } | null;
+      if (!data || typeof data !== "object") return;
+      if (data.type === "aq:dice") {
+        const safe = sanitizeDiceEvent(data.event);
+        if (safe) publishDiceFx(safe);
+      } else if (data.type === "aq:close-ficha") {
+        setFichaDrawerId(null);
+      }
+    };
+    window.addEventListener("aq:open-ficha", handleOpen);
+    window.addEventListener("message", handleMessage);
+    return () => {
+      window.removeEventListener("aq:open-ficha", handleOpen);
+      window.removeEventListener("message", handleMessage);
+    };
+  }, [canOpenFicha, publishDiceFx]);
+
+  useEffect(() => {
+    if (!fichaDrawerId) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setFichaDrawerId(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fichaDrawerId]);
   const mesasDisponiveis = useMemo(() => salas.filter((sala) => sala.status !== "arquivada"), [salas]);
   const mesasNaoAtivas = useMemo(() => mesasDisponiveis.filter((sala) => sala.id !== salaAtiva?.id), [mesasDisponiveis, salaAtiva?.id]);
   const mesasFinalizadas = useMemo(() => salas.filter((sala) => sala.status === "arquivada"), [salas]);
@@ -512,6 +551,13 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       if (currentUserId && ficha?.user_id === currentUserId) return true;
       return false;
     });
+  }, [currentUserId, fichaEscolhidaId, role, roster]);
+
+  const myFichaId = useMemo(() => {
+    if (role === "mestre") return null;
+    if (fichaEscolhidaId) return fichaEscolhidaId;
+    const own = roster.find(({ ficha }) => currentUserId && ficha?.user_id === currentUserId);
+    return own?.token.ficha_id ?? null;
   }, [currentUserId, fichaEscolhidaId, role, roster]);
 
   const ensureSession = async () => {
@@ -1116,7 +1162,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     <main className={`aq-page overflow-x-hidden ${inter.className}`}>
       {activeMesa && cenaAtiva && salaAtiva ? (
         <>
-          <VTTCanvas cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={setSelectedToken} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} />
+          <VTTCanvas cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={setSelectedToken} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
           <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
           <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} />
@@ -1144,6 +1190,24 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             </div>
           ) : null}
           <DiceRoll3D event={diceFx} />
+          {fichaDrawerId && salaAtiva ? (
+            <div className="aq-ficha-drawer" role="dialog" aria-label="Ficha do personagem">
+              <button type="button" className="aq-ficha-drawer-scrim" aria-label="Fechar ficha" onClick={() => setFichaDrawerId(null)} />
+              <aside className="aq-ficha-drawer-panel">
+                <div className="aq-ficha-drawer-bar">
+                  <span className="aq-ficha-drawer-title">{(fichasMap[fichaDrawerId] as any)?.nome_personagem || "Ficha"}</span>
+                  <a href={fichaHref(fichaDrawerId)} className="aq-ficha-drawer-link" title="Abrir em página inteira">Página inteira</a>
+                  <button type="button" className="aq-ficha-drawer-close" onClick={() => setFichaDrawerId(null)} aria-label="Fechar ficha"><X size={16} /></button>
+                </div>
+                <iframe key={fichaDrawerId} title="Ficha" className="aq-ficha-drawer-frame" src={`/fichas/${fichaDrawerId}?mesa=${encodeURIComponent(salaAtiva.id)}&embed=1`} />
+              </aside>
+            </div>
+          ) : null}
+          {myFichaId && !fichaDrawerId ? (
+            <button type="button" className="aq-my-ficha-btn" onClick={() => setFichaDrawerId(myFichaId)} aria-label="Abrir minha ficha">
+              <ScrollText size={16} /> <span>Ficha</span>
+            </button>
+          ) : null}
           {turnBanner ? (
             <div className="pointer-events-none fixed inset-x-0 top-[18vh] z-[78] flex justify-center px-4">
               <div className="aq-turn-banner">
@@ -1744,7 +1808,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   <div className="mt-1 text-[8px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">
                     VIDA {vida ? `${vida.atual}/${vida.max}` : "--"} {isMaster && pe ? `PE ${pe.atual}/${pe.max}` : ""} {isMaster && sanidade ? `SAN ${sanidade.atual}/${sanidade.max}` : ""}
                   </div>
-                  {isMaster && token.ficha_id ? <span onClick={(event) => { event.stopPropagation(); router.push(fichaHref(token.ficha_id!)); }} className="mt-2 flex w-full items-center justify-center gap-1 rounded-[12px] border border-[var(--aq-border)] px-2 py-1 text-[8px] font-black uppercase tracking-[0.14em] text-[var(--aq-text-muted)]"><ScrollText size={10} /> Ficha</span> : null}
+                  {isMaster && token.ficha_id ? <span onClick={(event) => { event.stopPropagation(); setFichaDrawerId(token.ficha_id!); }} className="mt-2 flex w-full items-center justify-center gap-1 rounded-[12px] border border-[var(--aq-border)] px-2 py-1 text-[8px] font-black uppercase tracking-[0.14em] text-[var(--aq-text-muted)]"><ScrollText size={10} /> Ficha</span> : null}
                 </button>
               );
             })}
