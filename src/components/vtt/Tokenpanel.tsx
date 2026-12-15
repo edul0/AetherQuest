@@ -516,8 +516,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         {
           sala_id: salaId,
           content: hit
-            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${typed.note ? ` (${typed.note})` : ""}.`
-            : `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}. Errou.`,
+            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${typed.note ? ` (${typed.note})` : ""}.`
+            : `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}. Errou.`,
         },
       ]),
     );
