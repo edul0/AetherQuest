@@ -1,20 +1,27 @@
+-- Idempotente: pode rodar de novo (inclusive sobre a versao anterior).
 -- Estado do combate da mesa (rodada e vez de quem). Antes ia so pelo canal
 -- de broadcast, que nao identifica quem envia: qualquer participante podia
 -- forjar o estado ou encerrar a vez dos outros. Agora:
 --   * so o dono da sala (mestre) escreve;
 --   * participantes da sala leem (e recebem mudancas pelo realtime);
 --   * o jogador encerra a propria vez pela funcao request_turn_end, que
---     confere no banco se o token da vez e de uma ficha dele.
+--     confere se ele e membro da sala e o dono gravado pelo mestre para a vez.
 
 create table if not exists public.combat_states (
   sala_id uuid primary key references public.salas(id) on delete cascade,
   active boolean not null default false,
   round integer not null default 1 check (round between 1 and 999),
   turn_token_id text,
+  -- dono da ficha do token da vez, gravado pelo mestre ao passar a vez.
+  -- A funcao request_turn_end confere este campo (e nao tokens.ficha_id,
+  -- que participantes podem conseguir alterar).
+  turn_owner_id uuid,
   end_request_token_id text,
   end_request_at timestamptz,
   updated_at timestamptz not null default now()
 );
+
+alter table public.combat_states add column if not exists turn_owner_id uuid;
 
 alter table public.combat_states enable row level security;
 
@@ -54,8 +61,20 @@ set search_path = public
 as $$
 declare
   v_token text;
+  v_owner uuid;
 begin
-  select turn_token_id into v_token
+  if auth.uid() is null then
+    raise exception 'Entre na sua conta';
+  end if;
+
+  if not exists (
+    select 1 from public.sala_membros sm
+    where sm.sala_id = p_sala and sm.user_id = auth.uid()
+  ) then
+    raise exception 'Voce nao participa desta sala';
+  end if;
+
+  select turn_token_id, turn_owner_id into v_token, v_owner
   from public.combat_states
   where sala_id = p_sala and active;
 
@@ -63,14 +82,7 @@ begin
     raise exception 'Nenhum combate ativo nesta sala';
   end if;
 
-  if not exists (
-    select 1
-    from public.tokens t
-    join public.fichas f on f.id = t.ficha_id
-    where t.id::text = v_token
-      and t.sala::text = p_sala::text
-      and f.user_id = auth.uid()
-  ) then
+  if v_owner is distinct from auth.uid() then
     raise exception 'Nao e a vez do seu personagem';
   end if;
 

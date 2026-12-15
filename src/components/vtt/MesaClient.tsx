@@ -464,6 +464,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           active: stamped.active,
           round: stamped.round,
           turn_token_id: stamped.turnTokenId,
+          // dono da vez definido pelo mestre: e o que o banco confere no fim de vez
+          turn_owner_id: turnOrder.find((entry) => entry.token.id === stamped.turnTokenId)?.ficha?.user_id ?? null,
           updated_at: new Date(stamped.updatedAt).toISOString(),
         });
         if (error) {
@@ -474,7 +476,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         }
       })();
     },
-    [combatKey, salaAtiva?.id],
+    [combatKey, salaAtiva?.id, turnOrder],
   );
 
   // le o estado do combate do banco e acompanha as mudancas
