@@ -208,6 +208,16 @@ export default function PixiVTTCanvas({
   const [pixiReady, setPixiReady] = useState(false);
   const [mapFallback, setMapFallback] = useState(false); // mapa sem CORS: cai pro <img> DOM
   const hoverTokenRef = useRef<string | null>(null);
+  // token da vez no combate (vem da mesa por evento): ganha um aro dourado girando
+  const turnTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    const onTurn = (event: Event) => {
+      const id = (event as CustomEvent<{ tokenId?: string | null }>).detail?.tokenId;
+      turnTokenRef.current = typeof id === "string" ? id : null;
+    };
+    window.addEventListener("aq-turn-token", onTurn);
+    return () => window.removeEventListener("aq-turn-token", onTurn);
+  }, []);
   const dustRef = useRef<DustPuff[]>([]);
   const framedCenaRef = useRef<string | null>(null);
   const dragTokenPosRef = useRef<{ id: string; x: number; y: number } | null>(null);
@@ -942,6 +952,15 @@ export default function PixiVTTCanvas({
             }
             if (wrapper.__ring && wrapper.__selected) {
               wrapper.__ring.alpha = 0.75 + Math.sin(t * 3.2) * 0.25;
+            }
+            if (wrapper.__turnRing) {
+              const isTurn = turnTokenRef.current === token.id;
+              wrapper.__turnRing.visible = isTurn;
+              if (isTurn) {
+                wrapper.__turnRing.rotation = t * 0.9;
+                wrapper.__turnRing.alpha = 0.8 + Math.sin(t * 4) * 0.2;
+                wrapper.__turnRing.scale.set(1 + Math.sin(t * 2.2) * 0.035);
+              }
             }
           }
           const div = overlayDivRefs.current.get(token.id);
@@ -1950,6 +1969,18 @@ export default function PixiVTTCanvas({
       }
       wrapper.addChild(ring);
       (wrapper as any).__ring = ring;
+
+      // aro do turno: arcos dourados girando + brilho no chao (visivel so na vez do token)
+      const turnRing = new PIXI.Graphics();
+      turnRing.circle(0, 0, baseR * 1.5).fill({ color: 0xe0b15a, alpha: 0.1 });
+      for (let i = 0; i < 4; i += 1) {
+        const a0 = (i / 4) * Math.PI * 2;
+        turnRing.arc(0, 0, baseR * 1.42, a0, a0 + Math.PI * 0.34).stroke({ color: 0xf3d58a, alpha: 0.95, width: 3.5 });
+      }
+      turnRing.circle(0, 0, baseR * 1.24).stroke({ color: 0xe0b15a, alpha: 0.45, width: 1.5 });
+      turnRing.visible = false;
+      wrapper.addChild(turnRing);
+      (wrapper as any).__turnRing = turnRing;
       (wrapper as any).__selected = isSelected;
 
       // base fisica da miniatura: disco escuro com aro metalico da equipe

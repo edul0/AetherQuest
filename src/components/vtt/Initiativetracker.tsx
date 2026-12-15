@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
-import { ChevronRight, Dices, Minus, Plus, SkipForward, Swords, X } from "lucide-react";
+import { ChevronRight, Dices, Minus, Play, Plus, SkipForward, Square, Swords, X } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Token } from "@/src/lib/types";
+import { initiativeOrder, type CombatState } from "@/src/lib/turnOrder";
 
 interface InitiativeTrackerProps {
   tokens: Token[];
@@ -12,7 +13,12 @@ interface InitiativeTrackerProps {
   onSelectToken: (token: Token | null) => void;
   selectedTokenId: string | null;
   onClose: () => void;
-  onAnnounceTurn?: (name: string, tokenId?: string) => void;
+  combat: CombatState;
+  onRollAll: () => void;
+  onStart: () => void;
+  onNext: () => void;
+  onEnd: () => void;
+  rolling?: boolean;
 }
 
 type InitiativeEntry = {
@@ -44,22 +50,19 @@ export default function InitiativeTracker({
   onSelectToken,
   selectedTokenId,
   onClose,
-  onAnnounceTurn,
+  combat,
+  onRollAll,
+  onStart,
+  onNext,
+  onEnd,
+  rolling = false,
 }: InitiativeTrackerProps) {
-  const [currentTurnIndex, setCurrentTurnIndex] = useState(0);
   const [saving, setSaving] = useState<Record<string, boolean>>({});
 
-  const sorted = useMemo<InitiativeEntry[]>(() => {
-    return tokens
-      .map((token) => ({
-        token,
-        ficha: token.ficha_id ? fichasMap[token.ficha_id] ?? null : null,
-        initiative: token.initiative ?? 0,
-      }))
-      .sort((a, b) => b.initiative - a.initiative);
-  }, [tokens, fichasMap]);
+  const sorted = useMemo<InitiativeEntry[]>(() => initiativeOrder(tokens, fichasMap), [tokens, fichasMap]);
 
-  const currentEntry = sorted[currentTurnIndex % Math.max(1, sorted.length)];
+  const currentIndex = combat.active ? sorted.findIndex((entry) => entry.token.id === combat.turnTokenId) : -1;
+  const currentEntry = currentIndex >= 0 ? sorted[currentIndex] : null;
 
   const setInitiative = useCallback(
     async (tokenId: string, value: number) => {
@@ -70,21 +73,6 @@ export default function InitiativeTracker({
     []
   );
 
-  const rollAll = useCallback(async () => {
-    for (const { token } of sorted) {
-      const roll = Math.floor(Math.random() * 20) + 1;
-      await supabase.from("tokens").update({ initiative: roll }).eq("id", token.id);
-    }
-    setCurrentTurnIndex(0);
-  }, [sorted]);
-
-  const nextTurn = () => {
-    const next = (currentTurnIndex + 1) % Math.max(1, sorted.length);
-    const entry = sorted[next];
-    // token oculto nao revela posicao: anuncia so o nome
-    if (entry) onAnnounceTurn?.(entry.ficha?.nome_personagem ?? entry.token.nome ?? "Entidade", entry.token.visible_to_players === false ? undefined : entry.token.id);
-    setCurrentTurnIndex(next);
-  };
 
   if (sorted.length === 0) {
     return (
@@ -112,19 +100,36 @@ export default function InitiativeTracker({
         </div>
         <div className="flex items-center gap-1.5">
           <button
-            onClick={rollAll}
+            onClick={onRollAll}
+            disabled={rolling}
             title="Rolar iniciativa para todos"
-            className="rounded-xl border border-[var(--aq-border)] bg-[rgba(224,177,90,0.08)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(224,177,90,0.16)]"
+            className="rounded-xl border border-[var(--aq-border)] bg-[rgba(224,177,90,0.08)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(224,177,90,0.16)] disabled:opacity-50"
           >
-            <Dices size={15} />
+            <Dices size={15} className={rolling ? "animate-spin" : ""} />
           </button>
-          <button
-            onClick={nextTurn}
-            title="Próximo turno"
-            className="rounded-xl border border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.12)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(224,177,90,0.22)]"
-          >
-            <SkipForward size={15} />
-          </button>
+          {combat.active ? (
+            <>
+              <button
+                onClick={onNext}
+                title="Próximo turno"
+                className="rounded-xl border border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.12)] p-2 text-[var(--aq-accent)] transition hover:bg-[rgba(224,177,90,0.22)]"
+              >
+                <SkipForward size={15} />
+              </button>
+              <button onClick={onEnd} title="Encerrar combate" className="rounded-xl border border-[var(--aq-border)] p-2 text-red-300 transition hover:bg-red-500/10">
+                <Square size={13} />
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={onStart}
+              disabled={rolling}
+              title="Iniciar combate"
+              className="flex items-center gap-1 rounded-xl border border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.16)] px-2.5 py-2 text-[10px] font-black uppercase tracking-wider text-[var(--aq-accent)] transition hover:bg-[rgba(224,177,90,0.26)] disabled:opacity-50"
+            >
+              <Play size={12} /> Iniciar
+            </button>
+          )}
           <button onClick={onClose} className="rounded-xl border border-[var(--aq-border)] p-2 text-[var(--aq-text-muted)]">
             <X size={15} />
           </button>
@@ -233,7 +238,7 @@ export default function InitiativeTracker({
         <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-[var(--aq-text-muted)]">
           <span className="flex items-center gap-1.5">
             <Swords size={10} className="text-[var(--aq-accent)]" />
-            Turno {(currentTurnIndex % Math.max(1, sorted.length)) + 1} / {sorted.length}
+            {combat.active ? `Rodada ${combat.round} · ${currentIndex + 1} / ${sorted.length}` : "Fora de combate"}
           </span>
           <span className="truncate max-w-[120px] text-[var(--aq-accent)]">
             {currentEntry?.ficha?.nome_personagem ?? currentEntry?.token.nome ?? "—"}
