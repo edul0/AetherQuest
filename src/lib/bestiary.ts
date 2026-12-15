@@ -15,6 +15,11 @@ export type BestiaryMonster = {
   ataques: Array<{ nome: string; pericia: "Luta" | "Pontaria"; dano: string; critico: string; alcance: string }>;
   habilidades: Array<{ nome: string; desc: string; dado?: string }>;
   art: { shape: "humanoid" | "hound" | "wraith" | "brute" | "swarm" | "crawler"; skin: string; glow: string; eyes: number };
+  // criaturas da Ordem: arte enviada pelo mestre (public/bestiario) e numeros provisorios
+  image?: string;
+  elemento?: string;
+  provisorio?: boolean;
+  credito?: string;
 };
 
 export const BESTIARY: BestiaryMonster[] = [
@@ -171,4 +176,134 @@ export function monsterArtSvg(art: BestiaryMonster["art"]): string {
 
 export function monsterArtUrl(art: BestiaryMonster["art"]): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(monsterArtSvg(art))}`;
+}
+
+
+// ── criaturas da Ordem Paranormal (arte enviada pelo mestre) ────────────────
+// Os numeros oficiais estao no livro; aqui eles sao PROVISORIOS, montados pelo
+// elemento e pelo nivel de ameaca, para a criatura ja entrar jogavel na mesa.
+// Ajuste pela ficha oficial.
+
+type Tier = BestiaryMonster["ameaca"];
+
+const TIER_STATS: Record<Tier, { pv: number; defesa: number; treino: number; dano: string; bonusAttr: number }> = {
+  Baixa: { pv: 15, defesa: 13, treino: 5, dano: "1d8", bonusAttr: 0 },
+  "Média": { pv: 30, defesa: 15, treino: 10, dano: "2d8", bonusAttr: 1 },
+  Alta: { pv: 55, defesa: 18, treino: 10, dano: "3d8", bonusAttr: 1 },
+  Chefe: { pv: 100, defesa: 21, treino: 15, dano: "4d10", bonusAttr: 2 },
+};
+
+const ELEMENT_KIT: Record<string, {
+  atributos: BestiaryMonster["atributos"];
+  pericias: string[];
+  ataque: { nome: string; pericia: "Luta" | "Pontaria"; tipo: string; alcance: string };
+  habilidade: { nome: string; desc: string; dado?: string };
+  glow: string;
+}> = {
+  Conhecimento: {
+    atributos: { forca: 1, agilidade: 2, vigor: 1, intelecto: 3, presenca: 3 },
+    pericias: ["Ocultismo", "Vontade", "Percepção"],
+    ataque: { nome: "Toque do saber", pericia: "Luta", tipo: "Conhecimento", alcance: "Adjacente" },
+    habilidade: { nome: "Presença perturbadora", desc: "Quem vê a criatura pela primeira vez faz Vontade (DT 15) ou perde 1d6 de Sanidade.", dado: "1d6" },
+    glow: "#e0b15a",
+  },
+  Energia: {
+    atributos: { forca: 2, agilidade: 3, vigor: 2, intelecto: 1, presenca: 2 },
+    pericias: ["Reflexos", "Acrobacia", "Iniciativa"],
+    ataque: { nome: "Descarga caótica", pericia: "Pontaria", tipo: "Energia", alcance: "Curto" },
+    habilidade: { nome: "Imprevisível", desc: "No início de cada rodada, role 1d6: com 6 a criatura age duas vezes nesta rodada.", dado: "1d6" },
+    glow: "#9a6bff",
+  },
+  Morte: {
+    atributos: { forca: 2, agilidade: 1, vigor: 3, intelecto: 1, presenca: 2 },
+    pericias: ["Fortitude", "Vontade", "Luta"],
+    ataque: { nome: "Toque da ruína", pericia: "Luta", tipo: "Morte", alcance: "Adjacente" },
+    habilidade: { nome: "Tempo distorcido", desc: "Uma vez por rodada, um alvo adjacente faz Fortitude (DT 15) ou fica lento até o fim do próximo turno." },
+    glow: "#9aa0a6",
+  },
+  Degolificada: {
+    atributos: { forca: 3, agilidade: 2, vigor: 2, intelecto: 1, presenca: 2 },
+    pericias: ["Luta", "Atletismo", "Furtividade"],
+    ataque: { nome: "Garras e cabelos", pericia: "Luta", tipo: "corte", alcance: "Adjacente" },
+    habilidade: { nome: "Agarrar", desc: "Ao acertar, o alvo faz Atletismo (DT 15) ou fica agarrado." },
+    glow: "#c0392b",
+  },
+};
+
+const ORDEM_CREATURES: Array<[id: string, nome: string, grupo: string, tier: Tier, credito?: string]> = [
+  ["existido", "Existido", "Conhecimento", "Baixa"],
+  ["lembrado", "Lembrado", "Conhecimento", "Média"],
+  ["parasita-de-culpa", "Parasita de Culpa", "Conhecimento", "Baixa"],
+  ["vulto", "Vulto", "Conhecimento", "Baixa"],
+  ["mascara-do-desespero", "Máscara do Desespero", "Conhecimento", "Média"],
+  ["estrangeiro", "Estrangeiro", "Conhecimento", "Alta"],
+  ["espreitador", "Espreitador", "Conhecimento", "Média"],
+  ["ocioso", "Ocioso", "Conhecimento", "Média"],
+  ["bicho-papao", "Bicho-Papão", "Conhecimento", "Alta"],
+  ["silhueta", "Silhueta", "Conhecimento", "Baixa"],
+  ["degolificada", "Degolificada", "Degolificada", "Média"],
+  ["degolificada-devorada", "Degolificada Devorada", "Degolificada", "Alta"],
+  ["degolificada-conturbada", "Degolificada Conturbada", "Degolificada", "Alta"],
+  ["degolificada-gnostica", "Degolificada Gnóstica", "Degolificada", "Média"],
+  ["degolificada-decrepta", "Degolificada Decrépita", "Degolificada", "Média"],
+  ["perturbado-de-energia", "Perturbado de Energia", "Energia", "Baixa"],
+  ["anarquico", "Anárquico", "Energia", "Média"],
+  ["anarquico-descontrolado", "Anárquico Descontrolado", "Energia", "Alta"],
+  ["ciborgue", "Ciborgue", "Energia", "Alta", "Arte por Andrew"],
+  ["telopsita", "Telopsita", "Energia", "Média"],
+  ["infecticidio", "Infecticídio", "Energia", "Média"],
+  ["anomiatico", "Anomiático", "Energia", "Alta"],
+  ["sukkalgir", "Sukkalgir", "Energia", "Alta"],
+  ["anfitriao", "Anfitrião", "Energia", "Alta"],
+  ["viajante", "Viajante", "Energia", "Média"],
+  ["marionete", "Marionete", "Morte", "Média"],
+  ["aracnasita", "Aracnasita", "Morte", "Média"],
+  ["carnical-preto-da-morte", "Carniçal Preto da Morte", "Morte", "Média"],
+  ["enraizado", "Enraizado", "Morte", "Média"],
+  ["ceifador-espiral", "Ceifador Espiral", "Morte", "Alta"],
+  ["deus-da-morte", "Deus da Morte", "Morte", "Chefe"],
+  ["sempiternal", "Sempiternal", "Morte", "Chefe"],
+  ["esqueleto-de-lodo", "Esqueleto de Lodo", "Morte", "Baixa"],
+  ["nidere", "Nidere", "Morte", "Alta"],
+  ["escutado", "Escutado", "Morte", "Média"],
+  ["mumia-xipofaga", "Múmia Xipófaga", "Morte", "Alta"],
+  ["succ", "Succ", "Morte", "Média"],
+];
+
+export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_CREATURES.map(([id, nome, grupo, tier, credito]) => {
+  const kit = ELEMENT_KIT[grupo];
+  const t = TIER_STATS[tier];
+  const atributos = Object.fromEntries(
+    Object.entries(kit.atributos).map(([k, v]) => [k, Math.min(5, v + (v >= 2 ? t.bonusAttr : 0))]),
+  ) as BestiaryMonster["atributos"];
+  const pericias = Object.fromEntries(kit.pericias.map((nomePericia, i) => [nomePericia, i === 0 ? t.treino + (tier === "Chefe" ? 5 : 0) : t.treino]));
+  pericias[kit.ataque.pericia] = Math.max(pericias[kit.ataque.pericia] ?? 0, t.treino);
+  const elemento = grupo === "Degolificada" ? "Degolificada" : grupo;
+  return {
+    id: `op-${id}`,
+    nome,
+    tipo: grupo === "Degolificada" ? "Degolificada" : `Criatura de ${grupo}`,
+    ameaca: tier,
+    resumo: `Criatura de ${elemento}, ameaça ${tier.toLowerCase()}. Números provisórios: ajuste pela ficha oficial.`,
+    pv: t.pv,
+    defesa: t.defesa,
+    atributos,
+    pericias,
+    ataques: [{ nome: kit.ataque.nome, pericia: kit.ataque.pericia, dano: `${t.dano} (${kit.ataque.tipo})`, critico: tier === "Baixa" ? "x2" : "19/x2", alcance: kit.ataque.alcance }],
+    habilidades: [kit.habilidade, ...(tier === "Chefe" ? [{ nome: "Ameaça máxima", desc: "Age duas vezes por rodada, em pontos diferentes da iniciativa." }] : [])],
+    art: { shape: "wraith", skin: "#120c14", glow: kit.glow, eyes: 0 },
+    image: `/bestiario/${id}.webp`,
+    elemento,
+    provisorio: true,
+    credito,
+  };
+});
+
+export const BESTIARY_ALL: BestiaryMonster[] = [...ORDEM_BESTIARY, ...BESTIARY];
+
+export const ELEMENT_GLOW: Record<string, string> = Object.fromEntries(Object.entries(ELEMENT_KIT).map(([k, v]) => [k, v.glow]));
+
+/** imagem da criatura: arte enviada (Ordem) ou a arte gerada em SVG */
+export function monsterImage(monster: BestiaryMonster): string {
+  return monster.image ?? monsterArtUrl(monster.art);
 }

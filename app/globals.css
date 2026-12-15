@@ -4844,3 +4844,8 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
 .aq-bestiary-del { position: absolute; right: 0.2rem; top: 0.2rem; display: grid; height: 1.2rem; width: 1.2rem; place-items: center; border-radius: 999px; background: rgba(9, 6, 10, 0.85); color: rgba(243, 223, 178, 0.6); opacity: 0; transition: opacity 160ms ease; }
 .relative:hover > .aq-bestiary-del, .aq-bestiary-del:focus-visible { opacity: 1; }
 @media (hover: none) { .aq-bestiary-del { opacity: 0.8; } }
+
+.aq-bestiary-filter { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.45rem; }
+.aq-bestiary-filter button { border: 1px solid rgba(224, 177, 90, 0.2); border-radius: 999px; padding: 0.22rem 0.6rem; color: rgba(243, 223, 178, 0.7); font-size: 0.55rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; transition: background 160ms ease, color 160ms ease; }
+.aq-bestiary-filter button[data-active="true"] { border-color: #e0b15a; background: rgba(224, 177, 90, 0.16); color: #f3d58a; }
+.aq-bestiary-grid-scroll { max-height: 19rem; overflow-y: auto; padding-right: 0.2rem; overscroll-behavior: contain; }
