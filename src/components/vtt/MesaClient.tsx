@@ -256,6 +256,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [combat, setCombat] = useState<CombatState>(IDLE_COMBAT);
   const [rollingInit, setRollingInit] = useState(false);
   const combatRef = useRef<CombatState>(IDLE_COMBAT);
+  // null = ainda nao sabemos; false = banco sem a tabela combat_states (migracao pendente)
+  const combatDbOkRef = useRef<boolean | null>(null);
+  const handledEndRequestRef = useRef<string | null>(null);
   combatRef.current = combat;
   const roleRef = useRef<MesaRole>(role);
   roleRef.current = role;
@@ -398,28 +401,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         if (safe) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: safe }));
       })
       .on("broadcast", { event: "combat_state" }, ({ payload }) => {
+        // reserva para bancos sem a tabela combat_states: o broadcast nao
+        // identifica quem envia, entao so vale enquanto o banco nao responde,
+        // e o mestre nunca aceita estado vindo de outro aparelho
+        if (roleRef.current === "mestre" || combatDbOkRef.current !== false) return;
         const safe = sanitizeCombatState(payload);
-        if (safe) setCombat((current) => (safe.updatedAt >= current.updatedAt ? safe : current));
+        if (!safe || safe.updatedAt > Date.now() + 60_000) return;
+        setCombat((current) => (safe.updatedAt >= current.updatedAt ? safe : current));
       })
-      .on("broadcast", { event: "combat_state_request" }, () => {
-        // quem acabou de entrar pede o estado; so o mestre responde
-        if (roleRef.current === "mestre" && combatRef.current.updatedAt) {
-          void combatChannelRef.current?.send({ type: "broadcast", event: "combat_state", payload: combatRef.current });
-        }
-      })
-      .on("broadcast", { event: "turn_end_request" }, ({ payload }) => {
-        // jogador encerra a propria vez: o mestre so avanca se for mesmo a vez daquele personagem
-        if (roleRef.current !== "mestre") return;
-        const tokenId = typeof (payload as { tokenId?: unknown } | null)?.tokenId === "string" ? (payload as { tokenId: string }).tokenId : null;
-        if (tokenId && combatRef.current.active && combatRef.current.turnTokenId === tokenId) {
-          window.dispatchEvent(new CustomEvent("aq:combat-advance", { detail: { tokenId } }));
-        }
-      })
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED" && roleRef.current !== "mestre") {
-          void combatChannelRef.current?.send({ type: "broadcast", event: "combat_state_request", payload: {} });
-        }
-      });
+      .subscribe();
 
     combatChannelRef.current = channel;
 
@@ -465,10 +455,79 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       } catch {
         /* ignora: o estado segue valendo nesta aba */
       }
-      void combatChannelRef.current?.send({ type: "broadcast", event: "combat_state", payload: stamped });
+      const salaId = salaAtiva?.id;
+      if (!salaId) return;
+      void (async () => {
+        // fonte da verdade: tabela combat_states (so o mestre escreve, pela RLS)
+        const { error } = await supabase.from("combat_states").upsert({
+          sala_id: salaId,
+          active: stamped.active,
+          round: stamped.round,
+          turn_token_id: stamped.turnTokenId,
+          updated_at: new Date(stamped.updatedAt).toISOString(),
+        });
+        if (error) {
+          combatDbOkRef.current = false;
+          void combatChannelRef.current?.send({ type: "broadcast", event: "combat_state", payload: stamped });
+        } else {
+          combatDbOkRef.current = true;
+        }
+      })();
     },
-    [combatKey],
+    [combatKey, salaAtiva?.id],
   );
+
+  // le o estado do combate do banco e acompanha as mudancas
+  useEffect(() => {
+    const salaId = salaAtiva?.id;
+    if (!salaId || !activeMesa) return;
+    let alive = true;
+    const toState = (row: any): CombatState | null =>
+      row && typeof row.active === "boolean"
+        ? sanitizeCombatState({ active: row.active, round: row.round, turnTokenId: row.turn_token_id ?? null, updatedAt: Date.parse(row.updated_at) || 0 })
+        : null;
+    const onRow = (row: any) => {
+      if (!row) return;
+      if (roleRef.current === "mestre") {
+        // pedido de fim de vez validado pelo banco (request_turn_end)
+        const reqToken = typeof row.end_request_token_id === "string" ? row.end_request_token_id : null;
+        const key = reqToken && row.end_request_at ? `${reqToken}@${row.end_request_at}` : null;
+        if (key && key !== handledEndRequestRef.current) {
+          handledEndRequestRef.current = key;
+          if (combatRef.current.active && combatRef.current.turnTokenId === reqToken) {
+            window.dispatchEvent(new CustomEvent("aq:combat-advance"));
+          }
+        }
+        return;
+      }
+      const state = toState(row);
+      if (state) setCombat((current) => (state.updatedAt >= current.updatedAt ? state : current));
+    };
+
+    void (async () => {
+      const { data, error } = await supabase.from("combat_states").select("*").eq("sala_id", salaId).maybeSingle();
+      if (!alive) return;
+      combatDbOkRef.current = !error;
+      if (!error && data) {
+        if (roleRef.current === "mestre") {
+          // pedido antigo nao conta como novo
+          if (data.end_request_token_id && data.end_request_at) handledEndRequestRef.current = `${data.end_request_token_id}@${data.end_request_at}`;
+        } else {
+          onRow(data);
+        }
+      }
+    })();
+
+    const channel = supabase
+      .channel(`combat-state:${salaId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "combat_states", filter: `sala_id=eq.${salaId}` }, (payload) => onRow((payload as any).new))
+      .subscribe();
+
+    return () => {
+      alive = false;
+      supabase.removeChannel(channel);
+    };
+  }, [activeMesa, salaAtiva?.id]);
 
   // token oculto nao revela nome nem posicao no anuncio
   const announceEntry = useCallback(
@@ -569,11 +628,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     [currentUserId, fichaEscolhidaId],
   );
 
+  // o banco confere se o token da vez e de uma ficha deste jogador antes de aceitar
   const endMyTurn = useCallback(() => {
-    const tokenId = combatRef.current.turnTokenId;
-    if (!tokenId) return;
-    void combatChannelRef.current?.send({ type: "broadcast", event: "turn_end_request", payload: { tokenId } });
-  }, []);
+    const salaId = salaAtiva?.id;
+    if (!salaId || !combatRef.current.turnTokenId) return;
+    void (async () => {
+      const { error } = await supabase.rpc("request_turn_end", { p_sala: salaId });
+      if (error) window.alert(`Não foi possível encerrar a vez: ${error.message}`);
+    })();
+  }, [salaAtiva?.id]);
 
   // mestre oculta token: avisa os jogadores para tirarem da mesa na hora
   useEffect(() => {
