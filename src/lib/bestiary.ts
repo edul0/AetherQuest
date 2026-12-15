@@ -270,6 +270,40 @@ const ORDEM_CREATURES: Array<[id: string, nome: string, grupo: string, tier: Tie
   ["succ", "Succ", "Morte", "Média"],
 ];
 
+// elementos de cada criatura conforme a wiki da comunidade (ordemparanormal.fandom.com)
+const WIKI_ELEMENTS: Record<string, string> = {
+  existido: "Conhecimento",
+  lembrado: "Conhecimento",
+  "parasita-de-culpa": "Conhecimento, Morte, Sangue e Medo",
+  vulto: "Conhecimento",
+  "mascara-do-desespero": "Conhecimento e Medo",
+  estrangeiro: "Transmissão",
+  espreitador: "Conhecimento e Medo",
+  ocioso: "Conhecimento",
+  "bicho-papao": "Conhecimento",
+  silhueta: "Conhecimento",
+  degolificada: "Medo, Sangue, Conhecimento, Energia e Morte",
+  anarquico: "Energia",
+  "anarquico-descontrolado": "Energia",
+  infecticidio: "Energia e Sangue",
+  anomiatico: "Energia",
+  sukkalgir: "Energia e Conhecimento",
+  anfitriao: "Energia, Conhecimento e Medo",
+  viajante: "Energia, Conhecimento e Medo",
+  ciborgue: "Energia, Sangue e Medo",
+  marionete: "Morte",
+  aracnasita: "Morte e Medo",
+  "carnical-preto-da-morte": "Morte e Conhecimento",
+  enraizado: "Morte",
+  "ceifador-espiral": "Morte e Medo",
+  "deus-da-morte": "Morte, Conhecimento e Medo",
+  sempiternal: "Morte",
+  "esqueleto-de-lodo": "Morte",
+  nidere: "Morte, Sangue e Medo",
+  escutado: "Morte, Energia e Medo",
+  succ: "Morte e Energia",
+};
+
 export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_CREATURES.map(([id, nome, grupo, tier, credito]) => {
   const kit = ELEMENT_KIT[grupo];
   const t = TIER_STATS[tier];
@@ -279,12 +313,13 @@ export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_CREATURES.map(([id, nome,
   const pericias = Object.fromEntries(kit.pericias.map((nomePericia, i) => [nomePericia, i === 0 ? t.treino + (tier === "Chefe" ? 5 : 0) : t.treino]));
   pericias[kit.ataque.pericia] = Math.max(pericias[kit.ataque.pericia] ?? 0, t.treino);
   const elemento = grupo === "Degolificada" ? "Degolificada" : grupo;
+  const elementos = WIKI_ELEMENTS[id] ?? (id.startsWith("degolificada") ? WIKI_ELEMENTS.degolificada : grupo);
   return {
     id: `op-${id}`,
     nome,
-    tipo: grupo === "Degolificada" ? "Degolificada" : `Criatura de ${grupo}`,
+    tipo: `Criatura de ${elementos}`,
     ameaca: tier,
-    resumo: `Criatura de ${elemento}, ameaça ${tier.toLowerCase()}. Números provisórios: ajuste pela ficha oficial.`,
+    resumo: `Elementos: ${elementos}. Ameaça ${tier.toLowerCase()}. Números provisórios: ajuste pela ficha oficial.`,
     pv: t.pv,
     defesa: t.defesa,
     atributos,
