@@ -2,6 +2,8 @@
 
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
+import TurnStrip from "@/src/components/vtt/TurnStrip";
+import { IDLE_COMBAT, entryName, initiativeOrder, rollInitiative, sanitizeCombatState, type CombatState, type OrderEntry } from "@/src/lib/turnOrder";
 import { sanitizeCombatPayload, sanitizePing } from "@/src/lib/realtimeGuards";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -250,6 +252,16 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [turnBanner, setTurnBanner] = useState<string | null>(null);
   const [sceneIntro, setSceneIntro] = useState<string | null>(null);
   const [initiativeOpen, setInitiativeOpen] = useState(false);
+  // combate compartilhado: rodada e vez de quem (mestre comanda, todos veem)
+  const [combat, setCombat] = useState<CombatState>(IDLE_COMBAT);
+  const [rollingInit, setRollingInit] = useState(false);
+  const combatRef = useRef<CombatState>(IDLE_COMBAT);
+  // null = ainda nao sabemos; false = banco sem a tabela combat_states (migracao pendente)
+  const combatDbOkRef = useRef<boolean | null>(null);
+  const handledEndRequestRef = useRef<string | null>(null);
+  combatRef.current = combat;
+  const roleRef = useRef<MesaRole>(role);
+  roleRef.current = role;
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   useEffect(() => {
@@ -388,6 +400,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         const safe = sanitizePing(payload);
         if (safe) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: safe }));
       })
+      .on("broadcast", { event: "combat_state" }, ({ payload }) => {
+        // reserva para bancos sem a tabela combat_states: o broadcast nao
+        // identifica quem envia, entao so vale enquanto o banco nao responde,
+        // e o mestre nunca aceita estado vindo de outro aparelho
+        if (roleRef.current === "mestre" || combatDbOkRef.current !== false) return;
+        const safe = sanitizeCombatState(payload);
+        if (!safe || safe.updatedAt > Date.now() + 60_000) return;
+        setCombat((current) => (safe.updatedAt >= current.updatedAt ? safe : current));
+      })
       .subscribe();
 
     combatChannelRef.current = channel;
@@ -409,6 +430,215 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     },
     [playTurnBanner],
   );
+
+  // ── combate: ordem, rodadas e vez ────────────────────────────────────────
+  const turnOrder = useMemo(() => initiativeOrder(tokens, fichasMap), [tokens, fichasMap]);
+  const combatKey = salaAtiva?.id ? `aq:combat:${salaAtiva.id}` : null;
+
+  // o mestre retoma o combate se recarregar a pagina
+  useEffect(() => {
+    if (role !== "mestre" || !combatKey) return;
+    try {
+      const saved = sanitizeCombatState(JSON.parse(window.localStorage.getItem(combatKey) || "null"));
+      if (saved) setCombat(saved);
+    } catch {
+      /* sem armazenamento local: comeca fora de combate */
+    }
+  }, [combatKey, role]);
+
+  const commitCombat = useCallback(
+    (next: Omit<CombatState, "updatedAt">) => {
+      const stamped: CombatState = { ...next, updatedAt: Date.now() };
+      setCombat(stamped);
+      try {
+        if (combatKey) window.localStorage.setItem(combatKey, JSON.stringify(stamped));
+      } catch {
+        /* ignora: o estado segue valendo nesta aba */
+      }
+      const salaId = salaAtiva?.id;
+      if (!salaId) return;
+      void (async () => {
+        // fonte da verdade: tabela combat_states (so o mestre escreve, pela RLS)
+        const { error } = await supabase.from("combat_states").upsert({
+          sala_id: salaId,
+          active: stamped.active,
+          round: stamped.round,
+          turn_token_id: stamped.turnTokenId,
+          // dono da vez definido pelo mestre: e o que o banco confere no fim de vez
+          turn_owner_id: turnOrder.find((entry) => entry.token.id === stamped.turnTokenId)?.ficha?.user_id ?? null,
+          updated_at: new Date(stamped.updatedAt).toISOString(),
+        });
+        if (error) {
+          combatDbOkRef.current = false;
+          void combatChannelRef.current?.send({ type: "broadcast", event: "combat_state", payload: stamped });
+        } else {
+          combatDbOkRef.current = true;
+        }
+      })();
+    },
+    [combatKey, salaAtiva?.id, turnOrder],
+  );
+
+  // le o estado do combate do banco e acompanha as mudancas
+  useEffect(() => {
+    const salaId = salaAtiva?.id;
+    if (!salaId || !activeMesa) return;
+    let alive = true;
+    const toState = (row: any): CombatState | null =>
+      row && typeof row.active === "boolean"
+        ? sanitizeCombatState({ active: row.active, round: row.round, turnTokenId: row.turn_token_id ?? null, updatedAt: Date.parse(row.updated_at) || 0 })
+        : null;
+    const onRow = (row: any) => {
+      if (!row) return;
+      if (roleRef.current === "mestre") {
+        // pedido de fim de vez validado pelo banco (request_turn_end)
+        const reqToken = typeof row.end_request_token_id === "string" ? row.end_request_token_id : null;
+        const key = reqToken && row.end_request_at ? `${reqToken}@${row.end_request_at}` : null;
+        if (key && key !== handledEndRequestRef.current) {
+          handledEndRequestRef.current = key;
+          if (combatRef.current.active && combatRef.current.turnTokenId === reqToken) {
+            window.dispatchEvent(new CustomEvent("aq:combat-advance"));
+          }
+        }
+        return;
+      }
+      const state = toState(row);
+      if (state) setCombat((current) => (state.updatedAt >= current.updatedAt ? state : current));
+    };
+
+    void (async () => {
+      const { data, error } = await supabase.from("combat_states").select("*").eq("sala_id", salaId).maybeSingle();
+      if (!alive) return;
+      combatDbOkRef.current = !error;
+      if (!error && data) {
+        if (roleRef.current === "mestre") {
+          // pedido antigo nao conta como novo
+          if (data.end_request_token_id && data.end_request_at) handledEndRequestRef.current = `${data.end_request_token_id}@${data.end_request_at}`;
+        } else {
+          onRow(data);
+        }
+      }
+    })();
+
+    const channel = supabase
+      .channel(`combat-state:${salaId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "combat_states", filter: `sala_id=eq.${salaId}` }, (payload) => onRow((payload as any).new))
+      .subscribe();
+
+    return () => {
+      alive = false;
+      supabase.removeChannel(channel);
+    };
+  }, [activeMesa, salaAtiva?.id]);
+
+  // token oculto nao revela nome nem posicao no anuncio
+  const announceEntry = useCallback(
+    (entry: OrderEntry) => {
+      const hidden = entry.token.visible_to_players === false;
+      publishTurnAnnounce(hidden ? "Ameaça oculta" : entryName(entry), hidden ? undefined : entry.token.id);
+    },
+    [publishTurnAnnounce],
+  );
+
+  const isDeadEntry = (entry: OrderEntry) =>
+    (Array.isArray(entry.token.conditions) ? entry.token.conditions : []).some((c) => /^(morto|dead)$/i.test(c));
+
+  const advanceTurn = useCallback(
+    (dir: 1 | -1) => {
+      const cur = combatRef.current;
+      if (!cur.active || !turnOrder.length) return;
+      let idx = turnOrder.findIndex((entry) => entry.token.id === cur.turnTokenId);
+      let round = cur.round;
+      // pula quem esta morto (no maximo uma volta)
+      for (let step = 0; step < turnOrder.length; step += 1) {
+        idx += dir;
+        if (idx >= turnOrder.length) { idx = 0; round += 1; }
+        if (idx < 0) { idx = turnOrder.length - 1; round = Math.max(1, round - 1); }
+        if (!isDeadEntry(turnOrder[idx])) break;
+      }
+      const entry = turnOrder[idx];
+      commitCombat({ active: true, round, turnTokenId: entry.token.id });
+      if (dir === 1) announceEntry(entry);
+    },
+    [announceEntry, commitCombat, turnOrder],
+  );
+
+  const postSystemMessage = useCallback(
+    async (content: string) => {
+      if (!salaAtiva?.id) return;
+      const payload: Record<string, unknown> = { content, sala_id: salaAtiva.id, type: "roll", author_name: "Iniciativa" };
+      if (currentUserId) payload.user_id = currentUserId;
+      const { error } = await supabase.from("messages").insert([payload]);
+      if (error) await supabase.from("messages").insert([{ content, sala_id: salaAtiva.id }]);
+    },
+    [currentUserId, salaAtiva?.id],
+  );
+
+  // rola para todos pelas regras do sistema de cada ficha; grava e avisa no chat
+  const rollAllInitiative = useCallback(async () => {
+    if (!turnOrder.length) return [] as Array<{ entry: OrderEntry; total: number }>;
+    setRollingInit(true);
+    playSfx("diceThrow");
+    try {
+      const results = turnOrder.map((entry) => ({ entry, ...rollInitiative(entry.token, entry.ficha) }));
+      await Promise.all(results.map(({ entry, total }) => supabase.from("tokens").update({ initiative: total }).eq("id", entry.token.id)));
+      setTokens((current) => current.map((token) => {
+        const hit = results.find((r) => r.entry.token.id === token.id);
+        return hit ? { ...token, initiative: hit.total } : token;
+      }));
+      const shown = results
+        .filter(({ entry }) => entry.token.visible_to_players !== false)
+        .sort((a, b) => b.total - a.total)
+        .map(({ entry, total, detail }) => `${entryName(entry)} ${total} (${detail})`);
+      if (shown.length) void postSystemMessage(`Iniciativa: ${shown.join(" · ")}`);
+      return results.map(({ entry, total }) => ({ entry, total }));
+    } finally {
+      setRollingInit(false);
+    }
+  }, [postSystemMessage, turnOrder]);
+
+  const startCombat = useCallback(async () => {
+    if (!turnOrder.length) return;
+    let first = turnOrder[0];
+    if (turnOrder.every((entry) => !entry.initiative)) {
+      const results = await rollAllInitiative();
+      const best = [...results].sort((a, b) => b.total - a.total || entryName(a.entry).localeCompare(entryName(b.entry)))[0];
+      if (best) first = best.entry;
+    }
+    commitCombat({ active: true, round: 1, turnTokenId: first.token.id });
+    announceEntry(first);
+  }, [announceEntry, commitCombat, rollAllInitiative, turnOrder]);
+
+  const endCombat = useCallback(() => {
+    commitCombat({ active: false, round: 1, turnTokenId: null });
+  }, [commitCombat]);
+
+  useEffect(() => {
+    if (role !== "mestre") return;
+    const onAdvance = () => advanceTurn(1);
+    window.addEventListener("aq:combat-advance", onAdvance);
+    return () => window.removeEventListener("aq:combat-advance", onAdvance);
+  }, [advanceTurn, role]);
+
+  // aro dourado no token da vez
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("aq-turn-token", { detail: { tokenId: combat.active ? combat.turnTokenId : null } }));
+  }, [combat.active, combat.turnTokenId]);
+
+  const isMyEntry = useCallback(
+    (entry: OrderEntry) => Boolean(entry.token.ficha_id && (entry.token.ficha_id === fichaEscolhidaId || (currentUserId && entry.ficha?.user_id === currentUserId))),
+    [currentUserId, fichaEscolhidaId],
+  );
+
+  // o banco confere se o token da vez e de uma ficha deste jogador antes de aceitar
+  const endMyTurn = useCallback(() => {
+    const salaId = salaAtiva?.id;
+    if (!salaId || !combatRef.current.turnTokenId) return;
+    void (async () => {
+      const { error } = await supabase.rpc("request_turn_end", { p_sala: salaId });
+      if (error) window.alert(`Não foi possível encerrar a vez: ${error.message}`);
+    })();
+  }, [salaAtiva?.id]);
 
   // mestre oculta token: avisa os jogadores para tirarem da mesa na hora
   useEffect(() => {
@@ -1168,7 +1398,19 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} />
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
           <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} />
-          {initiativeOpen ? (
+          <TurnStrip
+            combat={combat}
+            order={turnOrder}
+            isMaster={role === "mestre"}
+            isMine={isMyEntry}
+            onNext={() => advanceTurn(1)}
+            onPrev={() => advanceTurn(-1)}
+            onEnd={endCombat}
+            onOpenEditor={() => setInitiativeOpen(true)}
+            onEndMyTurn={endMyTurn}
+            onFocus={(tokenId) => window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [tokenId], reason: "turn", force: true } }))}
+          />
+          {initiativeOpen && role === "mestre" ? (
             <InitiativeTracker
               tokens={tokens}
               fichasMap={fichasMap}
@@ -1176,7 +1418,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               onSelectToken={setSelectedToken}
               selectedTokenId={selectedToken?.id ?? null}
               onClose={() => setInitiativeOpen(false)}
-              onAnnounceTurn={publishTurnAnnounce}
+              combat={combat}
+              rolling={rollingInit}
+              onRollAll={() => void rollAllInitiative()}
+              onStart={() => void startCombat()}
+              onNext={() => advanceTurn(1)}
+              onEnd={endCombat}
             />
           ) : null}
           {combatFx ? (
@@ -1234,7 +1481,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{role === "mestre" ? "Dominio do Mestre" : "Mesa do Jogador"}</div>
           </div>
           <button onClick={() => setSoundOn((current) => !current)} className="aq-hud-icon" aria-label="Som da mesa" aria-pressed={soundOn} title={soundOn ? "Silenciar som da mesa" : "Ligar som da mesa"}>{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
-          <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button>
+          {role === "mestre" ? <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button> : null}
           <button onClick={toggleFullscreen} className="aq-hud-icon" aria-label={isFullscreen ? "Sair de tela cheia" : "Tela cheia"} title={isFullscreen ? "Sair de tela cheia" : "Tela cheia"}>{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-menu">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Menu"}</button>
         </div>

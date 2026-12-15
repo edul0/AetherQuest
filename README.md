@@ -18,6 +18,8 @@ Funciona no navegador do PC e do Android e pode ser instalada como app (PWA).
 - "Revelar ao andar": personagens de jogador abrem a névoa em volta de si ao se mover.
 - Paredes e portas desenhadas pelo mestre bloqueiam luz e linha de visão: cada jogador só vê o que os personagens enxergam. Precisa da migração `20261210_scene_walls.sql`.
 - Tokens ocultos não chegam aos jogadores: o banco só entrega a linha ao mestre (migração `20261214_tokens_hidden_from_players.sql`), e o app descarta o que vier oculto.
+- Imagens (retratos, arte da ficha, mapas) ficam nos buckets `avatares` e `mapas`, criados pela migração `20261215_storage_buckets.sql`.
+- Combate com rodadas e vez de cada um, visível a todos na faixa de turnos. O estado fica na tabela `combat_states` (só o mestre escreve) e o jogador encerra a própria vez por uma função que confere a posse da ficha: migração `20261216_combat_states.sql`.
 - Som ambiente gerado no navegador, sem arquivos de áudio.
 
 **Combate no tabuleiro**
