@@ -1628,13 +1628,21 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     if (role === "mestre") return;
     const onDecision = (event: Event) => {
       const d = (event as CustomEvent<{ fichaId: string; accepted: boolean }>).detail;
-      if (!d || d.fichaId !== fichaEscolhidaId) return;
-      setFichaRequestState(d.accepted ? "accepted" : "refused");
-      if (d.accepted) setShellOpen(false);
+      if (!d || d.fichaId !== fichaEscolhidaId || !salaAtiva?.id) return;
+      // o aviso e so uma dica: confere no banco se o personagem esta mesmo na sala
+      const salaId = salaAtiva.id;
+      void (async () => {
+        const { data } = await supabase.from("tokens").select("id").eq("ficha_id", d.fichaId).eq("sala", salaId).limit(1);
+        const placed = Array.isArray(data) && data.length > 0;
+        if (d.accepted && !placed) return;
+        if (!d.accepted && placed) return;
+        setFichaRequestState(placed ? "accepted" : "refused");
+        if (placed) setShellOpen(false);
+      })();
     };
     window.addEventListener("aq:ficha-decision", onDecision);
     return () => window.removeEventListener("aq:ficha-decision", onDecision);
-  }, [fichaEscolhidaId, role]);
+  }, [fichaEscolhidaId, role, salaAtiva?.id]);
 
   // mestre aceita: coloca o personagem na cena ativa e avisa o jogador
   const decideFichaRequest = async (request: { id: string; fichaId: string; nome: string }, accept: boolean) => {
