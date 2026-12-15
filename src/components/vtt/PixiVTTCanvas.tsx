@@ -1230,10 +1230,20 @@ export default function PixiVTTCanvas({
       if (typeof id === "string") setTokens((current) => current.filter((token) => token.id !== id));
     };
     window.addEventListener("aq-token-hidden", onHidden as EventListener);
+    // movimento vindo de outro aparelho pelo canal da mesa: so move tokens que ja conhecemos
+    const onRemoteMove = (event: Event) => {
+      const d = (event as CustomEvent<{ cenaId?: unknown; tokenId?: unknown; x?: unknown; y?: unknown }>).detail;
+      if (!d || d.cenaId !== cenaId || typeof d.tokenId !== "string" || typeof d.x !== "number" || typeof d.y !== "number") return;
+      if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) return;
+      const { tokenId, x, y } = d as { tokenId: string; x: number; y: number };
+      setTokens((current) => (current.some((token) => token.id === tokenId) ? current.map((token) => (token.id === tokenId ? { ...token, x, y } : token)) : current));
+    };
+    window.addEventListener("aq:remote-token-move", onRemoteMove);
     return () => {
       active = false;
       supabase.removeChannel(channel);
       window.removeEventListener("aq-token-hidden", onHidden as EventListener);
+      window.removeEventListener("aq:remote-token-move", onRemoteMove);
     };
   }, [canEditScene, cenaId, visibleForMe]);
 
@@ -1266,9 +1276,15 @@ export default function PixiVTTCanvas({
   };
 
   const persistToken = useCallback(async (tokenId: string, point: Point) => {
+    // aviso imediato pelo canal da mesa (nao depende do realtime do banco);
+    // token oculto nao e transmitido para nao revelar a posicao
+    const moved = latestTokensRef.current.find((entry) => entry.id === tokenId);
+    if (moved && moved.visible_to_players !== false) {
+      window.dispatchEvent(new CustomEvent("aq:token-moved", { detail: { cenaId, tokenId, x: point.x, y: point.y } }));
+    }
     const { error } = await withFreshSession(() => supabase.from("tokens").update({ x: point.x, y: point.y }).eq("id", tokenId));
     if (error) console.error("[PixiVTTCanvas] erro ao mover token:", error);
-  }, []);
+  }, [cenaId]);
 
   useEffect(() => {
     return () => {

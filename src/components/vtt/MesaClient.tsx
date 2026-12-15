@@ -525,6 +525,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         const safe = sanitizePing(payload);
         if (safe) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: safe }));
       })
+      .on("broadcast", { event: "token_move" }, ({ payload }) => {
+        window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: payload }));
+      })
       .on("broadcast", { event: "damage_request" }, ({ payload }) => {
         // so o mestre recebe; nada e aplicado sem o clique dele
         if (roleRef.current !== "mestre") return;
@@ -769,6 +772,16 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   );
 
   // o banco confere se o token da vez e de uma ficha deste jogador antes de aceitar
+  // repassa o movimento local de token para os outros aparelhos
+  useEffect(() => {
+    const onMoved = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      void combatChannelRef.current?.send({ type: "broadcast", event: "token_move", payload: detail });
+    };
+    window.addEventListener("aq:token-moved", onMoved);
+    return () => window.removeEventListener("aq:token-moved", onMoved);
+  }, []);
+
   const sendDamageRequest = useCallback((request: SafeDamageRequest) => {
     void combatChannelRef.current?.send({ type: "broadcast", event: "damage_request", payload: request });
   }, []);
