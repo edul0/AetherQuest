@@ -3,7 +3,7 @@
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
-import { BESTIARY, BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
+import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
 import { IDLE_COMBAT, entryName, initiativeOrder, rollInitiative, sanitizeCombatState, type CombatState, type OrderEntry } from "@/src/lib/turnOrder";
 import { sanitizeCombatPayload, sanitizePing } from "@/src/lib/realtimeGuards";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -2181,7 +2181,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                     )}
                     <div className="aq-bestiary-import"><span>Ordem Paranormal</span></div>
                     <div className="aq-bestiary-filter" role="tablist" aria-label="Filtrar por elemento">
-                      {["Todos", "Sangue", "Morte", "Conhecimento", "Energia", "Medo", "Pessoas", "Animais"].map((el) => (
+                      {["Todos", "Sangue", "Morte", "Conhecimento", "Energia", "Medo"].map((el) => (
                         <button key={el} type="button" role="tab" aria-selected={bestiaryFilter === el} data-active={bestiaryFilter === el} onClick={() => setBestiaryFilter(el)}>{el}</button>
                       ))}
                     </div>
@@ -2202,26 +2202,6 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                           <span className="aq-bestiary-pick-name">{monster.nome}</span>
                           <span className="aq-bestiary-pick-meta">VD {monster.vd}{monster.tokenSize && monster.tokenSize > 1 ? ` · ${monster.tamanho}` : ""}</span>
                           {monster.provisorio === false ? <span className="aq-bestiary-pick-badge">Livro</span> : null}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="aq-bestiary-import"><span>Criaturas AetherQuest</span></div>
-                    <div className="aq-bestiary-grid" role="listbox" aria-label="Criaturas prontas">
-                      {BESTIARY.map((monster) => (
-                        <button
-                          key={monster.id}
-                          type="button"
-                          role="option"
-                          aria-selected={monsterPresetId === monster.id}
-                          className="aq-bestiary-pick"
-                          data-active={monsterPresetId === monster.id}
-                          data-threat={monster.ameaca}
-                          onClick={() => setMonsterPresetId((current) => (current === monster.id ? "" : monster.id))}
-                          title={`${monster.resumo} PV ${monster.pv} · DEF ${monster.defesa}`}
-                        >
-                          <img src={monsterImage(monster)} alt="" />
-                          <span className="aq-bestiary-pick-name">{monster.nome}</span>
-                          <span className="aq-bestiary-pick-meta">{monster.ameaca} · PV {monster.pv}</span>
                         </button>
                       ))}
                     </div>

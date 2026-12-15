@@ -27,130 +27,6 @@ export type BestiaryMonster = {
   fonte?: string;
 };
 
-export const BESTIARY: BestiaryMonster[] = [
-  {
-    id: "cultista",
-    nome: "Cultista Encapuzado",
-    tipo: "Humano",
-    ameaca: "Baixa",
-    resumo: "Fanático armado com uma lâmina ritual. Anda em grupo.",
-    pv: 12,
-    defesa: 12,
-    atributos: { forca: 1, agilidade: 2, vigor: 1, intelecto: 1, presenca: 2 },
-    pericias: { Luta: 5, Furtividade: 5, Ocultismo: 5 },
-    ataques: [{ nome: "Lâmina ritual", pericia: "Luta", dano: "1d6", critico: "19", alcance: "Adjacente" }],
-    habilidades: [{ nome: "Fervor", desc: "Com dois ou mais cultistas adjacentes ao mesmo alvo, cada um recebe +2 no ataque." }],
-    art: { shape: "humanoid", skin: "#2a1a24", glow: "#e0b15a", eyes: 0 },
-  },
-  {
-    id: "rastejante",
-    nome: "Rastejante de Esgoto",
-    tipo: "Criatura",
-    ameaca: "Baixa",
-    resumo: "Coisa pálida de membros longos que ataca de baixo.",
-    pv: 16,
-    defesa: 13,
-    atributos: { forca: 1, agilidade: 3, vigor: 2, intelecto: 0, presenca: 1 },
-    pericias: { Luta: 5, Furtividade: 10 },
-    ataques: [{ nome: "Garras", pericia: "Luta", dano: "1d8", critico: "x2", alcance: "Adjacente" }],
-    habilidades: [{ nome: "Emboscada", desc: "Se atacar alguém que não o viu, causa +1d8 de dano." }],
-    art: { shape: "crawler", skin: "#cfc6b4", glow: "#7fd1a0", eyes: 2 },
-  },
-  {
-    id: "cao-de-ossos",
-    nome: "Cão de Ossos",
-    tipo: "Criatura",
-    ameaca: "Média",
-    resumo: "Caçador veloz feito de ossos expostos. Sempre em matilha.",
-    pv: 20,
-    defesa: 15,
-    atributos: { forca: 2, agilidade: 3, vigor: 2, intelecto: 0, presenca: 1 },
-    pericias: { Luta: 10, Percepção: 10, Iniciativa: 5 },
-    ataques: [{ nome: "Mordida", pericia: "Luta", dano: "2d6", critico: "x2", alcance: "Adjacente" }],
-    habilidades: [{ nome: "Derrubar", desc: "Ao acertar a mordida, o alvo faz Atletismo (DT 15) ou cai." }],
-    art: { shape: "hound", skin: "#e6dccb", glow: "#ff4d4d", eyes: 2 },
-  },
-  {
-    id: "possuido",
-    nome: "Possuído",
-    tipo: "Humano tomado",
-    ameaca: "Média",
-    resumo: "Uma pessoa comum, mas algo olha de dentro dela.",
-    pv: 28,
-    defesa: 14,
-    atributos: { forca: 3, agilidade: 2, vigor: 3, intelecto: 1, presenca: 2 },
-    pericias: { Luta: 10, Vontade: 5 },
-    ataques: [{ nome: "Agarrão brutal", pericia: "Luta", dano: "1d10+3", critico: "x2", alcance: "Adjacente" }],
-    habilidades: [{ nome: "Voz que não é sua", desc: "Uma vez por cena: quem ouvir faz Vontade (DT 15) ou perde 1d6 de Sanidade.", dado: "1d6" }],
-    art: { shape: "humanoid", skin: "#3a2030", glow: "#ff3b6b", eyes: 2 },
-  },
-  {
-    id: "vulto",
-    nome: "Vulto Sem Rosto",
-    tipo: "Entidade",
-    ameaca: "Média",
-    resumo: "Silhueta que some na luz e reaparece onde ninguém olha.",
-    pv: 30,
-    defesa: 16,
-    atributos: { forca: 1, agilidade: 3, vigor: 2, intelecto: 2, presenca: 3 },
-    pericias: { Luta: 10, Furtividade: 15 },
-    ataques: [{ nome: "Toque gelado", pericia: "Luta", dano: "2d6", critico: "x2", alcance: "Adjacente" }],
-    habilidades: [
-      { nome: "Medo da luz", desc: "Sob luz forte, sofre −5 em todos os testes." },
-      { nome: "Olhar vazio", desc: "Quem vê o vulto pela primeira vez perde 1d4 de Sanidade.", dado: "1d4" },
-    ],
-    art: { shape: "wraith", skin: "#0e0a14", glow: "#9a6bff", eyes: 0 },
-  },
-  {
-    id: "enxame",
-    nome: "Enxame de Olhos",
-    tipo: "Entidade",
-    ameaca: "Média",
-    resumo: "Nuvem de olhos pequenos que encara tudo ao mesmo tempo.",
-    pv: 22,
-    defesa: 14,
-    atributos: { forca: 0, agilidade: 3, vigor: 1, intelecto: 1, presenca: 3 },
-    pericias: { Percepção: 15 },
-    ataques: [{ nome: "Encarar", pericia: "Pontaria", dano: "1d6 (Sanidade)", critico: "x2", alcance: "Curto" }],
-    habilidades: [{ nome: "Sem ponto cego", desc: "Não pode ser surpreendido. Ataques em área causam dano dobrado nele." }],
-    art: { shape: "swarm", skin: "#1b1016", glow: "#f3d58a", eyes: 9 },
-  },
-  {
-    id: "carnical",
-    nome: "Carniçal",
-    tipo: "Criatura",
-    ameaca: "Alta",
-    resumo: "Devorador encurvado, forte e paciente. Arrasta presas para longe.",
-    pv: 45,
-    defesa: 16,
-    atributos: { forca: 4, agilidade: 2, vigor: 3, intelecto: 1, presenca: 1 },
-    pericias: { Luta: 10, Atletismo: 10, Fortitude: 10 },
-    ataques: [
-      { nome: "Mordida", pericia: "Luta", dano: "2d8", critico: "x3", alcance: "Adjacente" },
-      { nome: "Garras", pericia: "Luta", dano: "1d10", critico: "x2", alcance: "Adjacente" },
-    ],
-    habilidades: [{ nome: "Arrastar", desc: "Ao acertar duas vezes no mesmo turno, agarra o alvo e se move com ele." }],
-    art: { shape: "brute", skin: "#4a3a30", glow: "#ffb347", eyes: 2 },
-  },
-  {
-    id: "colosso",
-    nome: "Colosso de Carne",
-    tipo: "Abominação",
-    ameaca: "Chefe",
-    resumo: "Massa de corpos costurados. Ocupa o corredor inteiro.",
-    pv: 90,
-    defesa: 18,
-    atributos: { forca: 5, agilidade: 1, vigor: 5, intelecto: 0, presenca: 3 },
-    pericias: { Luta: 15, Fortitude: 15 },
-    ataques: [{ nome: "Pancada", pericia: "Luta", dano: "3d8+5", critico: "x3", alcance: "Adjacente" }],
-    habilidades: [
-      { nome: "Imponente", desc: "Ao entrar em cena, todos fazem Vontade (DT 20) ou perdem 2d6 de Sanidade.", dado: "2d6" },
-      { nome: "Varredura", desc: "Uma vez por rodada, ataca todos os adjacentes com um único teste." },
-    ],
-    art: { shape: "brute", skin: "#5a2228", glow: "#ff2d4a", eyes: 6 },
-  },
-];
-
 // ── arte gerada (SVG): silhueta + brilho + olhos ─────────────────────────────
 
 const SHAPES: Record<BestiaryMonster["art"]["shape"], string> = {
@@ -457,7 +333,8 @@ const OFFICIAL_BETA: Record<string, OfficialStats> = {
   },
 };
 
-export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_THREATS.map(([id, nome, kitName, vd, tipo, tamanho, hasImage, credito]) => {
+// So entram ameacas com arte enviada pelo mestre ou com ficha do livro.
+export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_THREATS.filter(([id, , , , , , hasImage]) => hasImage || Boolean(OFFICIAL_BETA[id])).map(([id, nome, kitName, vd, tipo, tamanho, hasImage, credito]) => {
   const kit = KITS[kitName];
   const t = statsFromVd(vd);
   const tier = tierFromVd(vd);
@@ -509,7 +386,7 @@ export const ORDEM_BESTIARY: BestiaryMonster[] = ORDEM_THREATS.map(([id, nome, k
   };
 });
 
-export const BESTIARY_ALL: BestiaryMonster[] = [...ORDEM_BESTIARY, ...BESTIARY];
+export const BESTIARY_ALL: BestiaryMonster[] = ORDEM_BESTIARY;
 
 export const ELEMENT_GLOW: Record<string, string> = Object.fromEntries(Object.entries(KITS).map(([k, v]) => [k, v.glow]));
 
