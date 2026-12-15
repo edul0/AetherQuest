@@ -3,6 +3,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
+import { ORDEM1_PRESET_KEY, rollOrdem1Skill } from "@/src/lib/ordem1";
 import { Token, FichaVTTSnapshot } from "@/src/lib/types";
 import {
   X,
@@ -207,6 +208,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   const [cinematicTargetId, setCinematicTargetId] = useState("");
   const [attackFormula, setAttackFormula] = useState("1d20");
   const [attackBonus, setAttackBonus] = useState(0);
+  // Ordem 1: ataque e teste de Luta (Forca) ou Pontaria (Agilidade)
+  const [attackSkill, setAttackSkill] = useState<"Luta" | "Pontaria">("Luta");
   const [damageFormula, setDamageFormula] = useState("");
   const [showAttackBuilder, setShowAttackBuilder] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -408,8 +411,13 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     setActionError("");
     setLastCombatResult("");
 
-    const attackRoll = rollDiceExpression(attackFormula);
-    const attackTotal = attackRoll.total + attackBonus;
+    // cada sistema rola o acerto pela propria regra
+    const op1 = fichaEfetiva.sistema_preset === ORDEM1_PRESET_KEY;
+    const op1Roll = op1 ? rollOrdem1Skill(fichaEfetiva, attackSkill, attackSkill === "Luta" ? "forca" : "agilidade", attackBonus) : null;
+    const attackRoll = op1Roll
+      ? { formula: `${attackSkill} (${attackSkill === "Luta" ? "FOR" : "AGI"})`, total: op1Roll.total, summary: op1Roll.summary, parts: [] }
+      : rollDiceExpression(attackFormula);
+    const attackTotal = op1Roll ? op1Roll.total : attackRoll.total + attackBonus;
     const defense = getFichaDefense(target.ficha);
     const hit = attackTotal >= defense;
     const damageRoll = hit ? rollDiceExpression(cleanDamageFormula) : { formula: cleanDamageFormula, total: 0, summary: "erro", parts: [] };
@@ -443,9 +451,10 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       targetTokenId: target.token.id,
       attackerName: fichaEfetiva.nome_personagem || token.nome,
       targetName: target.ficha.nome_personagem || target.token.nome,
-      attackFormula,
+      attackFormula: attackRoll.formula,
       attackTotal,
-      attackSummary: attackBonus ? `${attackRoll.summary} ${attackBonus >= 0 ? "+" : ""}${attackBonus}` : attackRoll.summary,
+      // no Ordem 1 o bonus ja vem somado no resumo do teste
+      attackSummary: !op1Roll && attackBonus ? `${attackRoll.summary} ${attackBonus >= 0 ? "+" : ""}${attackBonus}` : attackRoll.summary,
       defense,
       hit,
       damageFormula: cleanDamageFormula,
@@ -602,7 +611,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     <span className="text-[10px] font-black uppercase tracking-[0.12em] text-amber-100">{showAttackBuilder ? "Fechar" : "Abrir"}</span>
                   </button>
 
-                  {showAttackBuilder ? (
+                  {showAttackBuilder && fichaEfetiva?.sistema_preset === "ordem_paranormal_2" ? (
+                    <p className="mt-2.5 rounded-lg border border-[#35223c] bg-[#110c13] px-3 py-2.5 text-[11px] leading-relaxed text-[#d8c6a6]">
+                      O playtest do Ordem Paranormal 2 não tem regra de ataque. Role o teste na ficha (atributo + perícia contra a DT) e aplique o dano pelos botões de vida.
+                    </p>
+                  ) : showAttackBuilder ? (
                   <div className="mt-2.5 grid gap-2">
                     <label className="grid gap-1">
                       <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Alvo</span>
@@ -621,16 +634,32 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     </label>
 
                     <div className="grid grid-cols-[1fr_64px_1fr] gap-2">
-                      <label className="grid gap-1">
-                        <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Acerto</span>
-                        <input
-                          value={attackFormula}
-                          onChange={(event) => setAttackFormula(event.target.value)}
-                          className="rounded-lg border border-[#35223c] bg-[#110c13] px-2 py-2 text-center text-xs font-black text-white outline-none"
-                          placeholder="1d20"
-                          aria-label="Dado de acerto"
-                        />
-                      </label>
+                      {fichaEfetiva?.sistema_preset === ORDEM1_PRESET_KEY ? (
+                        <label className="grid gap-1">
+                          <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Teste</span>
+                          <select
+                            value={attackSkill}
+                            onChange={(event) => setAttackSkill(event.target.value === "Pontaria" ? "Pontaria" : "Luta")}
+                            className="rounded-lg border border-[#35223c] bg-[#110c13] px-2 py-2 text-center text-xs font-black text-white outline-none"
+                            aria-label="Perícia de ataque"
+                            title="d20 igual ao atributo, fica com o maior, mais o treino da perícia"
+                          >
+                            <option value="Luta">Luta (FOR)</option>
+                            <option value="Pontaria">Pontaria (AGI)</option>
+                          </select>
+                        </label>
+                      ) : (
+                        <label className="grid gap-1">
+                          <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Acerto</span>
+                          <input
+                            value={attackFormula}
+                            onChange={(event) => setAttackFormula(event.target.value)}
+                            className="rounded-lg border border-[#35223c] bg-[#110c13] px-2 py-2 text-center text-xs font-black text-white outline-none"
+                            placeholder="1d20"
+                            aria-label="Dado de acerto"
+                          />
+                        </label>
+                      )}
                       <label className="grid gap-1">
                         <span className="text-center text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Bonus</span>
                         <input

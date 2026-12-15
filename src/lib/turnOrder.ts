@@ -1,4 +1,5 @@
 import type { FichaVTTSnapshot, Token } from "@/src/lib/types";
+import { ORDEM1_PRESET_KEY, rollOrdem1Skill } from "@/src/lib/ordem1";
 
 // Estado do combate na mesa. O mestre e a fonte da verdade: ele grava no
 // aparelho dele e transmite pelo canal da sala; jogadores so recebem.
@@ -35,25 +36,19 @@ export function entryName(entry: { token: Token; ficha: FichaVTTSnapshot | null 
   return entry.ficha?.nome_personagem || entry.token.nome || "Entidade";
 }
 
-const d20 = () => Math.floor(Math.random() * 20) + 1;
-
 /**
- * Rola a iniciativa de um token.
- * Ordem Paranormal 1: d20 igual a Agilidade, fica com o maior (Agilidade 0: 2d20, o pior),
- * somando treino e outros bonus da pericia Iniciativa.
- * Demais sistemas e tokens sem ficha: 1d20.
+ * Rola a iniciativa de um token pela regra do sistema da ficha.
+ * Ordem Paranormal 1: teste de Iniciativa (Agilidade).
+ * Ordem Paranormal 2: o playtest nao tem regra de iniciativa, entao nada e
+ * rolado (retorna null) e o mestre define o valor.
+ * Tokens sem ficha e outros sistemas: 1d20.
  */
-export function rollInitiative(token: Token, ficha: FichaVTTSnapshot | null): { total: number; detail: string } {
-  if (ficha?.sistema_preset === "ordem_paranormal") {
-    const agi = Number(ficha.dados?.atributos?.agilidade ?? 1);
-    const n = Number.isFinite(agi) ? Math.max(0, Math.min(10, Math.floor(agi))) : 1;
-    const count = n === 0 ? 2 : n;
-    const rolls = Array.from({ length: count }, d20);
-    const chosen = n === 0 ? Math.min(...rolls) : Math.max(...rolls);
-    const pericia = ficha.dados?.pericias?.Iniciativa ?? {};
-    const bonus = (Number(pericia.treino) || 0) + (Number(pericia.outros) || 0);
-    return { total: chosen + bonus, detail: `${count}d20${n === 0 ? " pior" : ""}${bonus ? ` +${bonus}` : ""} [${rolls.join(", ")}]` };
+export function rollInitiative(token: Token, ficha: FichaVTTSnapshot | null): { total: number; detail: string } | null {
+  if (ficha?.sistema_preset === ORDEM1_PRESET_KEY) {
+    const r = rollOrdem1Skill(ficha, "Iniciativa", "agilidade");
+    return { total: r.total, detail: r.summary };
   }
-  const roll = d20();
+  if (ficha?.sistema_preset === "ordem_paranormal_2") return null;
+  const roll = Math.floor(Math.random() * 20) + 1;
   return { total: roll, detail: `1d20 [${roll}]` };
 }
