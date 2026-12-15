@@ -25,6 +25,9 @@ export type BestiaryMonster = {
   tokenSize?: number;
   deslocamento?: string;
   fonte?: string;
+  // lidas pelo ataque: reducao fixa por tipo e dano em dobro
+  resistencias?: Record<string, number>;
+  vulnerabilidades?: string[];
 };
 
 // ── arte gerada (SVG): silhueta + brilho + olhos ─────────────────────────────
@@ -261,7 +264,9 @@ function statsFromVd(vd: number) {
 // ameacas que aparecem nele; o VD exibido segue o indice do livro final e a
 // ficha avisa que os numeros sao da versao beta. Habilidades so com nome e um
 // resumo proprio da mecanica.
-type OfficialStats = Pick<BestiaryMonster, "pv" | "defesa" | "atributos" | "pericias" | "ataques" | "habilidades" | "deslocamento"> & { vdBeta: number };
+type OfficialStats = Pick<BestiaryMonster, "pv" | "defesa" | "atributos" | "pericias" | "ataques" | "habilidades" | "deslocamento" | "resistencias" | "vulnerabilidades"> & { vdBeta: number };
+
+const SANGUE_RD = { balistico: 5, corte: 5, impacto: 5, perfuracao: 5, sangue: 5 };
 
 const RESIST_SANGUE = { nome: "Resistências", desc: "Resistência 5 a balístico, corte, impacto, perfuração e Sangue. Vulnerável a Morte (dano dobrado)." };
 
@@ -279,6 +284,8 @@ const OFFICIAL_BETA: Record<string, OfficialStats> = {
       { nome: "Percepção Sensorial", desc: "Cego, sente o ambiente pelo movimento do ar; imune a condições de sentidos." },
     ],
     deslocamento: "9m",
+    resistencias: SANGUE_RD,
+    vulnerabilidades: ["morte"],
   },
   "aberracao-de-carne": {
     vdBeta: 40,
@@ -294,6 +301,8 @@ const OFFICIAL_BETA: Record<string, OfficialStats> = {
       { nome: "Abocanhar (Movimento)", desc: "Morde quem estiver agarrado: 3d6 de dano de Sangue (Fortitude DT 15 reduz à metade).", dado: "3d6" },
     ],
     deslocamento: "9m",
+    resistencias: SANGUE_RD,
+    vulnerabilidades: ["morte"],
   },
   "zumbi-de-sangue-bestial": {
     vdBeta: 80,
@@ -313,6 +322,8 @@ const OFFICIAL_BETA: Record<string, OfficialStats> = {
       { nome: "Percepção Sensorial", desc: "Cego, sente o ambiente pelo movimento do ar; imune a condições de sentidos." },
     ],
     deslocamento: "9m",
+    resistencias: SANGUE_RD,
+    vulnerabilidades: ["morte"],
   },
   "enpap-x": {
     vdBeta: 80,
@@ -330,6 +341,8 @@ const OFFICIAL_BETA: Record<string, OfficialStats> = {
       { nome: "Marcas do Terror (Movimento)", desc: "Marcas brilham: 2d6 de dano mental (Vontade DT 15 reduz à metade).", dado: "2d6" },
     ],
     deslocamento: "12m",
+    resistencias: SANGUE_RD,
+    vulnerabilidades: ["morte"],
   },
 };
 

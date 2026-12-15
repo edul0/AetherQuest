@@ -4851,3 +4851,14 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
 .aq-bestiary-grid-scroll { max-height: 19rem; overflow-y: auto; padding-right: 0.2rem; overscroll-behavior: contain; }
 .aq-bestiary-pick { position: relative; }
 .aq-bestiary-pick-badge { position: absolute; left: 0.3rem; top: 0.3rem; border-radius: 6px; background: #e0b15a; padding: 0.05rem 0.3rem; color: #1a0f06; font-size: 0.48rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* combate: armas da ficha e destaque de critico */
+.aq-weapon-chip { display: grid; gap: 0.05rem; border: 1px solid rgba(224, 177, 90, 0.22); border-radius: 10px; background: rgba(9, 6, 10, 0.7); padding: 0.3rem 0.55rem; text-align: left; transition: border-color 160ms ease, background 160ms ease, transform 120ms ease; }
+.aq-weapon-chip span { color: #f3dfb2; font-size: 0.62rem; font-weight: 900; letter-spacing: 0.04em; }
+.aq-weapon-chip em { color: rgba(243, 223, 178, 0.6); font-size: 0.56rem; font-style: normal; font-weight: 800; }
+.aq-weapon-chip:hover { border-color: rgba(224, 177, 90, 0.5); }
+.aq-weapon-chip:active { transform: scale(0.96); }
+.aq-weapon-chip[data-active="true"] { border-color: #f3d58a; background: rgba(224, 177, 90, 0.14); }
+.aq-combat-toast-crit { margin-top: 0.15rem; color: #f3d58a; font-family: var(--font-cinzel, serif); font-size: 1.1rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; text-shadow: 0 0 18px rgba(224, 177, 90, 0.8); animation: aq-round-pop 520ms var(--aq-ease-out, ease) both; }
+.aq-combat-toast-note { color: rgba(243, 223, 178, 0.75); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.aq-combat-toast[data-crit="true"] { box-shadow: 0 0 0 1px rgba(243, 213, 138, 0.5), 0 0 40px rgba(224, 177, 90, 0.45); }
