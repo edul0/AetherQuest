@@ -4809,3 +4809,24 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
 
 .aq-dice-hint { margin: 0.1rem 0 0.2rem; color: rgba(243, 223, 178, 0.7); font-size: 0.64rem; line-height: 1.35; }
 .aq-dice-hint[data-warn="true"] { color: #f0a08a; }
+
+/* bestiario: criaturas prontas com arte */
+.aq-bestiary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 0.4rem; margin: 0.6rem 0; }
+.aq-bestiary-pick {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  border: 1px solid rgba(224, 177, 90, 0.16);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(154, 107, 255, 0.12), transparent 70%), rgba(9, 6, 10, 0.7);
+  padding: 0.4rem 0.3rem 0.45rem;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+.aq-bestiary-pick img { height: 3.6rem; width: auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); transition: transform 220ms ease; }
+.aq-bestiary-pick:hover { border-color: rgba(224, 177, 90, 0.45); transform: translateY(-2px); }
+.aq-bestiary-pick:hover img { transform: scale(1.06); }
+.aq-bestiary-pick[data-active="true"] { border-color: #f3d58a; box-shadow: 0 0 0 2px rgba(224, 177, 90, 0.2), 0 0 18px rgba(224, 177, 90, 0.25); }
+.aq-bestiary-pick-name { color: #f3dfb2; font-size: 0.58rem; font-weight: 900; letter-spacing: 0.06em; line-height: 1.15; text-align: center; text-transform: uppercase; }
+.aq-bestiary-pick-meta { color: rgba(243, 223, 178, 0.55); font-size: 0.52rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.aq-bestiary-pick[data-threat="Alta"] .aq-bestiary-pick-meta { color: #ffb347; }
+.aq-bestiary-pick[data-threat="Chefe"] .aq-bestiary-pick-meta { color: #ff5b6b; }

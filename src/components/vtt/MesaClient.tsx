@@ -3,6 +3,7 @@
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
+import { BESTIARY, monsterArtUrl, type BestiaryMonster } from "@/src/lib/bestiary";
 import { IDLE_COMBAT, entryName, initiativeOrder, rollInitiative, sanitizeCombatState, type CombatState, type OrderEntry } from "@/src/lib/turnOrder";
 import { sanitizeCombatPayload, sanitizePing } from "@/src/lib/realtimeGuards";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -147,7 +148,7 @@ function scenePatch(preferences: SceneViewPreferences) {
   };
 }
 
-function buildCreatureFichaPayload(userId: string, salaId: string | null, nome: string) {
+function buildCreatureFichaPayload(userId: string, salaId: string | null, nome: string, monster?: BestiaryMonster | null) {
   const preset = PRESETS.ordem_paranormal;
   const firstClass = preset.classes?.[0];
   const firstRace = preset.racas?.[0];
@@ -208,7 +209,51 @@ function buildCreatureFichaPayload(userId: string, salaId: string | null, nome: 
       armas: [],
       pericias: {},
       defesa: { passiva: 12, bloqueio: 0, esquiva: 2 },
+      ...(monster ? monsterFichaDados(monster) : {}),
     },
+    ...(monster ? { avatar_url: monsterArtUrl(monster.art) } : {}),
+  };
+}
+
+// numeros e arte de uma criatura do bestiario no formato da ficha do Ordem 1
+function monsterFichaDados(monster: BestiaryMonster) {
+  const art = monsterArtUrl(monster.art);
+  return {
+    classe_custom: monster.tipo,
+    trilha_custom: `Ameaça ${monster.ameaca}`,
+    gostos: monster.resumo,
+    avatar_url: art,
+    token_images: { portrait: art, top: "", side: art },
+    atributos: { forca: 1, agilidade: 1, destreza: 1, vigor: 1, intelecto: 1, presenca: 1, sabedoria: 1, carisma: 1, ...monster.atributos },
+    status: {
+      vida: { atual: monster.pv, max: monster.pv },
+      sanidade: { atual: 0, max: 0 },
+      pe: { atual: 0, max: 0 },
+    },
+    pericias: Object.fromEntries(Object.entries(monster.pericias).map(([nome, treino]) => [nome, { treino, outros: 0 }])),
+    defesa: { passiva: monster.defesa, bloqueio: 0, esquiva: 0 },
+    armas: monster.ataques.map((ataque, i) => ({
+      id: Date.now() + i,
+      nome: ataque.nome,
+      tipo: "Natural",
+      habilidade: ataque.pericia,
+      dano: ataque.dano,
+      critico: ataque.critico,
+      alcance: ataque.alcance,
+      categoria: 0,
+      desc: "",
+      melhorias: "",
+      maldicoes: "",
+      notas: "",
+    })),
+    habilidades: monster.habilidades.map((hab, i) => ({
+      id: Date.now() + 100 + i,
+      nome: hab.nome,
+      desc: hab.desc,
+      dado: hab.dado ?? "-",
+      subcat: "Monstro",
+      fonte: "Bestiário AetherQuest",
+    })),
   };
 }
 
@@ -236,6 +281,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [fichaEscolhidaId, setFichaEscolhidaId] = useState("");
   const [tokenLabel, setTokenLabel] = useState("");
   const [monsterName, setMonsterName] = useState("");
+  const [monsterPresetId, setMonsterPresetId] = useState("");
   const [creatingMonster, setCreatingMonster] = useState(false);
   const [newRoomNameDraft, setNewRoomNameDraft] = useState("");
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
@@ -1242,8 +1288,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     setCreatingMonster(true);
     try {
       const session = await ensureSession();
-      const nome = monsterName.trim() || `Criatura ${tokens.length + 1}`;
-      const fichaPayload = buildCreatureFichaPayload(session.user.id, salaAtiva.id, nome);
+      const monster = BESTIARY.find((entry) => entry.id === monsterPresetId) ?? null;
+      const nome = monsterName.trim() || monster?.nome || `Criatura ${tokens.length + 1}`;
+      const fichaPayload = buildCreatureFichaPayload(session.user.id, salaAtiva.id, nome, monster);
 
       const { data: fichaCriada, error: fichaError } = await runFresh<FichaListItem>(() =>
         supabase.from("fichas").insert([fichaPayload]).select("id, user_id, nome_personagem, sistema_preset").single(),
@@ -1263,7 +1310,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             nome,
             x: 180 + offset,
             y: 180 + offset,
-            cor: "#d7b46a",
+            cor: monster ? monster.art.glow : "#d7b46a",
           },
         ]),
       );
@@ -1924,9 +1971,33 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                         </p>
                       </div>
                     </div>
+                    <div className="aq-bestiary-grid" role="listbox" aria-label="Criaturas prontas">
+                      {BESTIARY.map((monster) => (
+                        <button
+                          key={monster.id}
+                          type="button"
+                          role="option"
+                          aria-selected={monsterPresetId === monster.id}
+                          className="aq-bestiary-pick"
+                          data-active={monsterPresetId === monster.id}
+                          data-threat={monster.ameaca}
+                          onClick={() => setMonsterPresetId((current) => (current === monster.id ? "" : monster.id))}
+                          title={`${monster.resumo} PV ${monster.pv} · DEF ${monster.defesa}`}
+                        >
+                          <img src={monsterArtUrl(monster.art)} alt="" />
+                          <span className="aq-bestiary-pick-name">{monster.nome}</span>
+                          <span className="aq-bestiary-pick-meta">{monster.ameaca} · PV {monster.pv}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {monsterPresetId ? (
+                      <p className="text-[11px] leading-relaxed text-[var(--aq-text-muted)]">
+                        {BESTIARY.find((m) => m.id === monsterPresetId)?.resumo} Ficha completa: atributos, ataques e habilidades.
+                      </p>
+                    ) : null}
                     <Input
                       label="Nome da criatura"
-                      placeholder="Ex: Infectado, Cultista, Anomalia"
+                      placeholder={BESTIARY.find((m) => m.id === monsterPresetId)?.nome ?? "Ex: Infectado, Cultista, Anomalia"}
                       value={monsterName}
                       onChange={(e) => setMonsterName(e.target.value)}
                     />
@@ -1937,7 +2008,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                       className="w-full"
                     >
                       <Skull size={14} className="mr-1" />
-                      {creatingMonster ? "Invocando..." : "Criar Monstro na Cena"}
+                      {creatingMonster ? "Invocando..." : monsterPresetId ? "Colocar na Cena" : "Criar Monstro na Cena"}
                     </Button>
                   </div>
                 </CardContent>

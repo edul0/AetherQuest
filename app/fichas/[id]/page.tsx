@@ -1096,6 +1096,8 @@ export default function FichaPersonagemPage() {
       if (saveError) {
         throw saveError;
       }
+      // tokens desta ficha passam a usar a mesma foto na mesa (falha aqui nao desfaz o envio)
+      await supabase.from("tokens").update({ avatar_url: publicUrl }).eq("ficha_id", id);
     } catch (error: any) {
       alert(`Falha ao enviar a imagem: ${error?.message ?? "erro desconhecido"}`);
     } finally {
@@ -1162,7 +1164,8 @@ export default function FichaPersonagemPage() {
         <div className="aq-shell mt-6 px-2 md:mt-8 md:px-4 xl:px-6">
           <Op2Sheet
             nome={ficha.nome_personagem ?? ""}
-            art={ficha.dados?.sheet_art || ficha.dados?.token_images?.side || ficha.dados?.token_images?.portrait || ficha.dados?.avatar_url || ""}
+            // retrato da ficha primeiro; a miniatura (standee) so se nao houver retrato
+            art={ficha.dados?.sheet_art || ficha.dados?.avatar_url || ficha.avatar_url || ficha.dados?.token_images?.portrait || ficha.dados?.token_images?.side || ""}
             onPickArt={() => fileInputRef.current?.click()}
             onDice={embedded ? (event) => void sendDice(event) : undefined}
             uploadingArt={uploading}
