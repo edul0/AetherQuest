@@ -107,3 +107,31 @@ begin
 exception when undefined_object then
   raise warning 'Publicacao supabase_realtime nao existe; ative o realtime para combat_states no painel.';
 end $$;
+
+-- O dono da vez (turn_owner_id) sai da ficha ligada ao token. Para que um
+-- jogador nao "adote" o token de outro (ou de um monstro) trocando o
+-- ficha_id, so o dono da sala pode mudar o vinculo token/ficha ou a sala de
+-- um token ja existente.
+create or replace function public.tokens_guard_ficha_link()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if (new.ficha_id is distinct from old.ficha_id or new.sala::text is distinct from old.sala::text)
+     and not exists (
+       select 1 from public.salas s
+       where s.id::text = old.sala::text and s.user_id = auth.uid()
+     )
+  then
+    raise exception 'So o mestre da sala pode trocar a ficha ou a sala de um token';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists tokens_guard_ficha_link on public.tokens;
+create trigger tokens_guard_ficha_link
+before update on public.tokens
+for each row execute function public.tokens_guard_ficha_link();
