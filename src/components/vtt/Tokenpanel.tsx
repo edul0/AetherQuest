@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
 import { ORDEM1_PRESET_KEY, rollOrdem1Skill } from "@/src/lib/ordem1";
+import { applyDamageType, multiplyDice, parseCritical, splitDamage } from "@/src/lib/attack";
 import { Token, FichaVTTSnapshot } from "@/src/lib/types";
 import {
   X,
@@ -50,6 +51,8 @@ export type CinematicCombatPayload = {
   attackerHp?: number;
   attackerMaxHp?: number;
   targetMaxHp?: number;
+  crit?: boolean;
+  damageNote?: string;
   at: string;
 };
 
@@ -210,8 +213,23 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   const [attackBonus, setAttackBonus] = useState(0);
   // Ordem 1: ataque e teste de Luta (Forca) ou Pontaria (Agilidade)
   const [attackSkill, setAttackSkill] = useState<"Luta" | "Pontaria">("Luta");
+  // margem e multiplicador de critico da arma escolhida (ex.: "19/x2")
+  const [attackCrit, setAttackCrit] = useState("20/x2");
+  const [selectedWeapon, setSelectedWeapon] = useState<string | null>(null);
   const [damageFormula, setDamageFormula] = useState("");
   const [showAttackBuilder, setShowAttackBuilder] = useState(false);
+
+  // alvo escolhido pelo menu circular de outro token no mapa
+  useEffect(() => {
+    const onTarget = (event: Event) => {
+      const tokenId = (event as CustomEvent<{ tokenId?: string }>).detail?.tokenId;
+      if (typeof tokenId !== "string" || tokenId === token?.id) return;
+      setCinematicTargetId(tokenId);
+      setShowAttackBuilder(true);
+    };
+    window.addEventListener("aq:combat-target", onTarget);
+    return () => window.removeEventListener("aq:combat-target", onTarget);
+  }, [token?.id]);
   const [loading, setLoading] = useState(false);
   const [fallbackFicha, setFallbackFicha] = useState<FichaVTTSnapshot | null>(null);
   const [fichaLoadError, setFichaLoadError] = useState("");
@@ -420,7 +438,16 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     const attackTotal = op1Roll ? op1Roll.total : attackRoll.total + attackBonus;
     const defense = getFichaDefense(target.ficha);
     const hit = attackTotal >= defense;
-    const damageRoll = hit ? rollDiceExpression(cleanDamageFormula) : { formula: cleanDamageFormula, total: 0, summary: "erro", parts: [] };
+    // dado natural do acerto: o d20 escolhido no Ordem 1, ou o d20 unico da formula livre
+    const firstPart = attackRoll.parts?.[0];
+    const natural = op1Roll ? op1Roll.chosen : attackRoll.parts?.length === 1 && firstPart?.dice === "1d20" ? firstPart.rolls[0] : null;
+    const crit = parseCritical(attackCrit);
+    const isCrit = hit && natural !== null && natural >= crit.threshold;
+    // "2d10+4 (Sangue)": formula + tipo; no critico so os dados multiplicam
+    const { formula: damageBase, tipo: damageType } = splitDamage(cleanDamageFormula);
+    const rolledFormula = isCrit ? multiplyDice(damageBase, crit.mult) : damageBase;
+    const damageRoll = hit ? rollDiceExpression(rolledFormula) : { formula: rolledFormula, total: 0, summary: "erro", parts: [] };
+    const typed = hit ? applyDamageType(damageRoll.total, damageType, target.ficha.dados) : { amount: 0, note: "" };
     let appliedDamage = 0;
     let beforeHp: number | undefined;
     let afterHp: number | undefined;
@@ -429,7 +456,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       const result = applyCombatResourceChange(target.ficha.dados, {
         target: "vida",
         operation: "damage",
-        amount: damageRoll.total,
+        amount: typed.amount,
         mitigation: damageReduction,
       });
       appliedDamage = result.entry.applied;
@@ -457,7 +484,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       attackSummary: !op1Roll && attackBonus ? `${attackRoll.summary} ${attackBonus >= 0 ? "+" : ""}${attackBonus}` : attackRoll.summary,
       defense,
       hit,
-      damageFormula: cleanDamageFormula,
+      damageFormula: rolledFormula + (damageType ? ` (${damageType})` : ""),
       damageTotal: damageRoll.total,
       damageSummary: damageRoll.summary,
       appliedDamage,
@@ -468,17 +495,20 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       attackerHp: fichaEfetiva.dados?.status?.vida?.atual,
       attackerMaxHp: fichaEfetiva.dados?.status?.vida?.max,
       targetMaxHp: target.ficha.dados?.status?.vida?.max,
+      crit: isCrit,
+      damageNote: typed.note || undefined,
       at: new Date().toISOString(),
     };
 
-    setLastCombatResult(hit ? `Acertou ${target.ficha.nome_personagem}: ${appliedDamage} dano` : `Errou ${target.ficha.nome_personagem}: ${attackTotal} vs ${defense}`);
+    const extra = [isCrit ? "CRÍTICO" : "", typed.note].filter(Boolean).join(", ");
+    setLastCombatResult(hit ? `Acertou ${target.ficha.nome_personagem}: ${appliedDamage} dano${extra ? ` (${extra})` : ""}` : `Errou ${target.ficha.nome_personagem}: ${attackTotal} vs ${defense}`);
     onCinematicCombat?.(payload);
     await withFreshSession(() =>
       supabase.from("messages").insert([
         {
           sala_id: salaId,
           content: hit
-            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}. Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}.`
+            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${typed.note ? ` (${typed.note})` : ""}.`
             : `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}. Errou.`,
         },
       ]),
@@ -633,6 +663,33 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                       </select>
                     </label>
 
+                    {Array.isArray(fichaEfetiva?.dados?.armas) && fichaEfetiva.dados.armas.length ? (
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Armas da ficha">
+                        {(fichaEfetiva.dados.armas as Array<Record<string, any>>).slice(0, 8).map((arma, i) => {
+                          const key = String(arma.id ?? i);
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              className="aq-weapon-chip"
+                              data-active={selectedWeapon === key}
+                              title={`${arma.nome}: ${arma.dano ?? "?"} · crítico ${arma.critico ?? "20"}`}
+                              onClick={() => {
+                                setSelectedWeapon(key);
+                                const skill = String(arma.habilidade ?? "");
+                                // pericia da arma; sem ela, o alcance decide (adjacente = Luta)
+                                setAttackSkill(/luta|for/i.test(skill) ? "Luta" : /pontaria|agi/i.test(skill) ? "Pontaria" : /adjacente/i.test(String(arma.alcance ?? "")) ? "Luta" : "Pontaria");
+                                if (arma.dano) setDamageFormula(String(arma.dano));
+                                setAttackCrit(String(arma.critico ?? "20/x2"));
+                              }}
+                            >
+                              <span>{arma.nome}</span>
+                              <em>{arma.dano}</em>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                     <div className="grid grid-cols-[1fr_64px_1fr] gap-2">
                       {fichaEfetiva?.sistema_preset === ORDEM1_PRESET_KEY ? (
                         <label className="grid gap-1">
@@ -683,6 +740,16 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                       </label>
                     </div>
 
+                    <label className="flex items-center justify-between gap-2 text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">
+                      <span>Crítico (margem/multiplicador)</span>
+                      <input
+                        value={attackCrit}
+                        onChange={(event) => setAttackCrit(event.target.value)}
+                        className="w-20 rounded-lg border border-[#35223c] bg-[#110c13] px-2 py-1.5 text-center text-xs font-black text-amber-100 outline-none"
+                        aria-label="Margem de crítico"
+                        placeholder="19/x2"
+                      />
+                    </label>
                     <button
                       onClick={executarAtaqueCinematico}
                       disabled={loading || !cinematicTargetId || combatTargets.length === 0}

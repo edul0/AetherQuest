@@ -3,7 +3,7 @@
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
-import { BESTIARY, BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
+import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
 import { IDLE_COMBAT, entryName, initiativeOrder, rollInitiative, sanitizeCombatState, type CombatState, type OrderEntry } from "@/src/lib/turnOrder";
 import { sanitizeCombatPayload, sanitizePing } from "@/src/lib/realtimeGuards";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -290,6 +290,8 @@ function monsterFichaDados(monster: BestiaryMonster) {
     trilha_custom: monster.vd ? `VD ${monster.vd} · ${monster.tamanho}` : `Ameaça ${monster.ameaca}`,
     gostos: `${monster.resumo}${monster.credito ? ` ${monster.credito}.` : ""}`,
     ...(monster.deslocamento ? { deslocamento: monster.deslocamento } : {}),
+    ...(monster.resistencias ? { resistencias: monster.resistencias } : {}),
+    ...(monster.vulnerabilidades ? { vulnerabilidades: monster.vulnerabilidades } : {}),
     avatar_url: art,
     token_images: { portrait: art, top: "", side: art },
     atributos: { forca: 1, agilidade: 1, destreza: 1, vigor: 1, intelecto: 1, presenca: 1, sabedoria: 1, carisma: 1, ...monster.atributos },
@@ -444,6 +446,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     // camera enquadra atacante e alvo; som do golpe no momento do impacto
     window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [event.attackerTokenId, event.targetTokenId], reason: "combat" } }));
     playSfx(event.hit ? "hit" : "miss", { delayMs: event.hit ? 260 : 180 });
+    if (event.crit) playSfx("crit", { delayMs: 420 });
     // combate acontece DENTRO do tabuleiro: avanço do atacante + impacto + dano
     window.dispatchEvent(
       new CustomEvent("aq-combat-lunge", {
@@ -1644,11 +1647,13 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           ) : null}
           {combatFx ? (
             <div className="pointer-events-none fixed inset-x-0 bottom-[12vh] z-[70] flex justify-center px-4">
-              <div className="aq-combat-toast" data-hit={combatFx.hit}>
+              <div className="aq-combat-toast" data-hit={combatFx.hit} data-crit={Boolean(combatFx.crit)}>
                 <span className="aq-combat-toast-names">{combatFx.attackerName} <span className="opacity-60">→</span> {combatFx.targetName}</span>
                 <span className="aq-combat-toast-result">
                   {combatFx.hit ? `${combatFx.attackTotal} vs DEF ${combatFx.defense} · ${combatFx.appliedDamage} de dano` : `${combatFx.attackTotal} vs DEF ${combatFx.defense} · errou`}
                 </span>
+                {combatFx.crit ? <span className="aq-combat-toast-crit">Crítico!</span> : null}
+                {combatFx.damageNote ? <span className="aq-combat-toast-note">{combatFx.damageNote}</span> : null}
               </div>
             </div>
           ) : null}
@@ -2181,7 +2186,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                     )}
                     <div className="aq-bestiary-import"><span>Ordem Paranormal</span></div>
                     <div className="aq-bestiary-filter" role="tablist" aria-label="Filtrar por elemento">
-                      {["Todos", "Sangue", "Morte", "Conhecimento", "Energia", "Medo", "Pessoas", "Animais"].map((el) => (
+                      {["Todos", "Sangue", "Morte", "Conhecimento", "Energia", "Medo"].map((el) => (
                         <button key={el} type="button" role="tab" aria-selected={bestiaryFilter === el} data-active={bestiaryFilter === el} onClick={() => setBestiaryFilter(el)}>{el}</button>
                       ))}
                     </div>
@@ -2202,26 +2207,6 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                           <span className="aq-bestiary-pick-name">{monster.nome}</span>
                           <span className="aq-bestiary-pick-meta">VD {monster.vd}{monster.tokenSize && monster.tokenSize > 1 ? ` · ${monster.tamanho}` : ""}</span>
                           {monster.provisorio === false ? <span className="aq-bestiary-pick-badge">Livro</span> : null}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="aq-bestiary-import"><span>Criaturas AetherQuest</span></div>
-                    <div className="aq-bestiary-grid" role="listbox" aria-label="Criaturas prontas">
-                      {BESTIARY.map((monster) => (
-                        <button
-                          key={monster.id}
-                          type="button"
-                          role="option"
-                          aria-selected={monsterPresetId === monster.id}
-                          className="aq-bestiary-pick"
-                          data-active={monsterPresetId === monster.id}
-                          data-threat={monster.ameaca}
-                          onClick={() => setMonsterPresetId((current) => (current === monster.id ? "" : monster.id))}
-                          title={`${monster.resumo} PV ${monster.pv} · DEF ${monster.defesa}`}
-                        >
-                          <img src={monsterImage(monster)} alt="" />
-                          <span className="aq-bestiary-pick-name">{monster.nome}</span>
-                          <span className="aq-bestiary-pick-meta">{monster.ameaca} · PV {monster.pv}</span>
                         </button>
                       ))}
                     </div>

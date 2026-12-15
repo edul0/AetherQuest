@@ -2219,6 +2219,10 @@ export default function PixiVTTCanvas({
               { key: "info", label: "Detalhes", icon: <Info size={17} />, run: () => onSelectToken(token) },
               { key: "focus", label: "Focar", icon: <Crosshair size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [token.id], reason: "turn", force: true } })) },
               { key: "ping", label: "Ping", icon: <MapPin size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq-map-ping-request", { detail: { x: token.x, y: token.y } })) },
+              // com outro token selecionado (painel aberto), este vira o alvo do ataque
+              ...(selectedTokenId && selectedTokenId !== token.id && token.ficha_id
+                ? [{ key: "target", label: "Alvo", icon: <Crosshair size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq:combat-target", { detail: { tokenId: token.id } })) }]
+                : []),
               ...(token.ficha_id && canOpenFicha?.(token.ficha_id)
                 ? [{ key: "sheet", label: "Ficha", icon: <ScrollText size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq:open-ficha", { detail: { fichaId: token.ficha_id } })) }]
                 : []),

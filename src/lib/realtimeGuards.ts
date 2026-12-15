@@ -50,6 +50,8 @@ export function sanitizeCombatPayload(raw: unknown): CinematicCombatPayload | nu
     attackerHp: optNum(e.attackerHp, -99999, 99999),
     attackerMaxHp: optNum(e.attackerMaxHp, 0, 99999),
     targetMaxHp: optNum(e.targetMaxHp, 0, 99999),
+    crit: e.crit === true,
+    damageNote: str(e.damageNote, 80) ?? undefined,
     at: str(e.at, 40) ?? new Date().toISOString(),
   };
 }
