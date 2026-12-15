@@ -347,7 +347,18 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
               { id: "min", label: "Menor" },
               { id: "op2", label: "Ordem 2" },
             ] as const).map((m) => (
-              <button key={m.id} onClick={() => setDieMode(m.id)} className="aq-dice-mode" data-active={dieMode === m.id}>
+              <button
+                key={m.id}
+                onClick={() => {
+                  setDieMode(m.id);
+                  // Ordem 2 so usa d4 a d12: tira d20/d100 do monte ao trocar
+                  if (m.id === "op2") {
+                    setPool((current) => Object.fromEntries(Object.entries(current).filter(([sides]) => [4, 6, 8, 10, 12].includes(Number(sides)))));
+                  }
+                }}
+                className="aq-dice-mode"
+                data-active={dieMode === m.id}
+              >
                 {m.label}
               </button>
             ))}
