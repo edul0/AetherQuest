@@ -4830,3 +4830,17 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
 .aq-bestiary-pick-meta { color: rgba(243, 223, 178, 0.55); font-size: 0.52rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
 .aq-bestiary-pick[data-threat="Alta"] .aq-bestiary-pick-meta { color: #ffb347; }
 .aq-bestiary-pick[data-threat="Chefe"] .aq-bestiary-pick-meta { color: #ff5b6b; }
+
+/* bestiario: importar imagens do mestre */
+.aq-bestiary-import { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.7rem; }
+.aq-bestiary-import > span { color: #e0b15a; font-size: 0.6rem; font-weight: 900; letter-spacing: 0.18em; text-transform: uppercase; }
+.aq-bestiary-import button { border: 1px solid rgba(224, 177, 90, 0.3); border-radius: 999px; padding: 0.3rem 0.65rem; color: #f3dfb2; font-size: 0.56rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; transition: background 160ms ease; }
+.aq-bestiary-import button:hover { background: rgba(224, 177, 90, 0.12); }
+.aq-bestiary-import button:disabled { opacity: 0.5; }
+.aq-bestiary-progress { position: relative; margin-top: 0.5rem; height: 1.3rem; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.06); }
+.aq-bestiary-progress i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #a8742b, #e0b15a); transition: width 240ms ease; }
+.aq-bestiary-progress span { position: relative; display: grid; height: 100%; place-items: center; color: #1a0f06; font-size: 0.56rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; mix-blend-mode: luminosity; }
+.aq-bestiary-pick img { max-width: 100%; object-fit: contain; }
+.aq-bestiary-del { position: absolute; right: 0.2rem; top: 0.2rem; display: grid; height: 1.2rem; width: 1.2rem; place-items: center; border-radius: 999px; background: rgba(9, 6, 10, 0.85); color: rgba(243, 223, 178, 0.6); opacity: 0; transition: opacity 160ms ease; }
+.relative:hover > .aq-bestiary-del, .aq-bestiary-del:focus-visible { opacity: 1; }
+@media (hover: none) { .aq-bestiary-del { opacity: 0.8; } }

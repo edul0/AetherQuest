@@ -215,6 +215,73 @@ function buildCreatureFichaPayload(userId: string, salaId: string | null, nome: 
   };
 }
 
+type MonsterTemplate = {
+  id: string;
+  nome: string;
+  categoria: string;
+  avatar_url: string | null;
+  token_side_url: string | null;
+  hp: number;
+  defesa: number;
+  notas: string | null;
+};
+
+const ELEMENT_COLORS: Record<string, string> = {
+  conhecimento: "#e0b15a",
+  energia: "#9a6bff",
+  morte: "#9aa0a6",
+  sangue: "#c0392b",
+  medo: "#f0ebd8",
+};
+
+// "bicho pap#U00e3o" -> "Bicho Papão" (nomes que vieram de zip com acentos codificados)
+function monsterNameFromFile(fileName: string) {
+  const base = fileName.replace(/\.[a-z0-9]+$/i, "").replace(/#U([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return base
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .map((word) => (word.length > 2 || /^[a-z]/i.test(word) ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .join(" ")
+    .slice(0, 60);
+}
+
+// elemento pela pasta (Conhecimento/Energia/Morte/Sangue/Medo); senao, a pasta do grupo
+function monsterCategoryFromPath(relativePath: string) {
+  const parts = relativePath.split("/").slice(0, -1).map((part) => part.replace(/#U([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))));
+  const element = parts.find((part) => ELEMENT_COLORS[part.toLowerCase()]);
+  return element ?? parts[0] ?? "Criatura";
+}
+
+// ficha de criatura a partir de um monstro importado (numeros provisorios, ajustaveis)
+function templateFichaDados(tpl: MonsterTemplate) {
+  const art = tpl.token_side_url || tpl.avatar_url || "";
+  return {
+    classe_custom: tpl.categoria,
+    trilha_custom: "Bestiário do mestre",
+    gostos: tpl.notas || "",
+    avatar_url: art,
+    token_images: { portrait: tpl.avatar_url || art, top: "", side: art },
+    status: {
+      vida: { atual: tpl.hp, max: tpl.hp },
+      sanidade: { atual: 0, max: 0 },
+      pe: { atual: 0, max: 0 },
+    },
+    defesa: { passiva: tpl.defesa, bloqueio: 0, esquiva: 0 },
+    habilidades: [
+      {
+        id: Date.now(),
+        nome: "Números da criatura",
+        desc: "Preencha atributos, ataques e habilidades com os números da ficha oficial (PV e Defesa são provisórios até lá).",
+        dado: "-",
+        subcat: "Monstro",
+        fonte: "Bestiário do mestre",
+      },
+    ],
+  };
+}
+
 // numeros e arte de uma criatura do bestiario no formato da ficha do Ordem 1
 function monsterFichaDados(monster: BestiaryMonster) {
   const art = monsterArtUrl(monster.art);
@@ -282,6 +349,11 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [tokenLabel, setTokenLabel] = useState("");
   const [monsterName, setMonsterName] = useState("");
   const [monsterPresetId, setMonsterPresetId] = useState("");
+  // monstros importados pelo mestre (imagens dele, salvas em monster_templates)
+  const [myMonsters, setMyMonsters] = useState<MonsterTemplate[]>([]);
+  const [importingMonsters, setImportingMonsters] = useState<{ done: number; total: number } | null>(null);
+  const monsterFilesRef = useRef<HTMLInputElement>(null);
+  const monsterFolderRef = useRef<HTMLInputElement>(null);
   const [creatingMonster, setCreatingMonster] = useState(false);
   const [newRoomNameDraft, setNewRoomNameDraft] = useState("");
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
@@ -1282,6 +1354,87 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     setTokenLabel("");
   };
 
+  // carrega os monstros importados pelo mestre
+  useEffect(() => {
+    if (role !== "mestre" || !currentUserId) return;
+    let alive = true;
+    void (async () => {
+      const { data, error } = await supabase
+        .from("monster_templates")
+        .select("id, nome, categoria, avatar_url, token_side_url, hp, defesa, notas")
+        .eq("owner_id", currentUserId)
+        .order("categoria")
+        .order("nome");
+      if (alive && !error && Array.isArray(data)) setMyMonsters(data as MonsterTemplate[]);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [currentUserId, role]);
+
+  // importa imagens do aparelho do mestre: cada imagem vira um monstro dele
+  const importMonsterImages = async (fileList: FileList | null) => {
+    if (!fileList || !currentUserId) return;
+    // .jfif e outras extensoes nem sempre chegam com o tipo certo: aceita pela extensao tambem
+    const mimeOf = (file: File) => {
+      if (/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) return file.type;
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      return ({ jfif: "image/jpeg", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" } as Record<string, string>)[ext] ?? "";
+    };
+    const files = Array.from(fileList).filter((file) => mimeOf(file) && file.size <= 8 * 1024 * 1024);
+    if (!files.length) {
+      alert("Nenhuma imagem válida (PNG, JPG, WEBP ou GIF de até 8 MB).");
+      return;
+    }
+    setImportingMonsters({ done: 0, total: files.length });
+    const created: MonsterTemplate[] = [];
+    let failed = 0;
+    for (const [index, file] of files.entries()) {
+      try {
+        const mime = mimeOf(file);
+        const ext = mime === "image/jpeg" ? "jpg" : mime.split("/")[1];
+        const path = `bestiario/${currentUserId}/${Date.now()}-${index}.${ext}`;
+        const { error: upError } = await supabase.storage.from("avatares").upload(path, file, { contentType: mime });
+        if (upError) throw upError;
+        const url = supabase.storage.from("avatares").getPublicUrl(path).data.publicUrl;
+        const row = {
+          owner_id: currentUserId,
+          nome: monsterNameFromFile(file.name),
+          sistema: "ordem_paranormal",
+          categoria: monsterCategoryFromPath((file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name),
+          avatar_url: url,
+          token_side_url: url,
+          hp: 20,
+          max_hp: 20,
+          defesa: 14,
+          notas: "Importado pelo mestre. PV e Defesa provisórios: ajuste pela ficha oficial.",
+        };
+        const { data, error } = await supabase.from("monster_templates").insert([row]).select("id, nome, categoria, avatar_url, token_side_url, hp, defesa, notas").single();
+        if (error || !data) throw error ?? new Error("sem retorno");
+        created.push(data as MonsterTemplate);
+      } catch (error) {
+        failed += 1;
+        console.warn("[bestiario] falha ao importar", file.name, error);
+      }
+      setImportingMonsters({ done: index + 1, total: files.length });
+    }
+    setMyMonsters((current) => [...current, ...created].sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome)));
+    setImportingMonsters(null);
+    if (monsterFilesRef.current) monsterFilesRef.current.value = "";
+    if (monsterFolderRef.current) monsterFolderRef.current.value = "";
+    if (failed) alert(`${created.length} monstros importados, ${failed} falharam. Confira se a migração dos buckets de imagem foi aplicada.`);
+  };
+
+  const removeMyMonster = async (id: string) => {
+    const { error } = await supabase.from("monster_templates").delete().eq("id", id);
+    if (error) {
+      alert(`Não foi possível remover: ${error.message}`);
+      return;
+    }
+    setMyMonsters((current) => current.filter((entry) => entry.id !== id));
+    setMonsterPresetId((current) => (current === `tpl:${id}` ? "" : current));
+  };
+
   const criarMonstroNaCena = async () => {
     if (!salaAtiva?.id || !cenaAtiva?.id || creatingMonster) return;
 
@@ -1289,8 +1442,13 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     try {
       const session = await ensureSession();
       const monster = BESTIARY.find((entry) => entry.id === monsterPresetId) ?? null;
-      const nome = monsterName.trim() || monster?.nome || `Criatura ${tokens.length + 1}`;
+      const template = monsterPresetId.startsWith("tpl:") ? myMonsters.find((entry) => `tpl:${entry.id}` === monsterPresetId) ?? null : null;
+      const nome = monsterName.trim() || monster?.nome || template?.nome || `Criatura ${tokens.length + 1}`;
       const fichaPayload = buildCreatureFichaPayload(session.user.id, salaAtiva.id, nome, monster);
+      if (template) {
+        fichaPayload.dados = { ...fichaPayload.dados, ...templateFichaDados(template) };
+        (fichaPayload as any).avatar_url = template.avatar_url || template.token_side_url || null;
+      }
 
       const { data: fichaCriada, error: fichaError } = await runFresh<FichaListItem>(() =>
         supabase.from("fichas").insert([fichaPayload]).select("id, user_id, nome_personagem, sistema_preset").single(),
@@ -1310,7 +1468,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             nome,
             x: 180 + offset,
             y: 180 + offset,
-            cor: monster ? monster.art.glow : "#d7b46a",
+            cor: monster ? monster.art.glow : template ? ELEMENT_COLORS[template.categoria.toLowerCase()] ?? "#d7b46a" : "#d7b46a",
           },
         ]),
       );
@@ -1971,6 +2129,53 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                         </p>
                       </div>
                     </div>
+                    <div className="aq-bestiary-import">
+                      <span>Meus monstros{myMonsters.length ? ` (${myMonsters.length})` : ""}</span>
+                      <div className="flex gap-1.5">
+                        <button type="button" onClick={() => monsterFolderRef.current?.click()} disabled={Boolean(importingMonsters)}>Importar pasta</button>
+                        <button type="button" onClick={() => monsterFilesRef.current?.click()} disabled={Boolean(importingMonsters)}>Imagens</button>
+                      </div>
+                      <input ref={monsterFilesRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => void importMonsterImages(e.target.files)} />
+                      <input
+                        ref={(node) => {
+                          monsterFolderRef.current = node;
+                          // selecao de pasta inteira (Chrome, Edge, Firefox, Safari)
+                          if (node) node.setAttribute("webkitdirectory", "");
+                        }}
+                        type="file"
+                        multiple
+                        hidden
+                        onChange={(e) => void importMonsterImages(e.target.files)}
+                      />
+                    </div>
+                    {importingMonsters ? (
+                      <div className="aq-bestiary-progress"><i style={{ width: `${(importingMonsters.done / importingMonsters.total) * 100}%` }} /><span>Importando {importingMonsters.done} / {importingMonsters.total}</span></div>
+                    ) : null}
+                    {myMonsters.length ? (
+                      <div className="aq-bestiary-grid" role="listbox" aria-label="Meus monstros">
+                        {myMonsters.map((tpl) => (
+                          <div key={tpl.id} className="relative">
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={monsterPresetId === `tpl:${tpl.id}`}
+                              className="aq-bestiary-pick w-full"
+                              data-active={monsterPresetId === `tpl:${tpl.id}`}
+                              onClick={() => setMonsterPresetId((current) => (current === `tpl:${tpl.id}` ? "" : `tpl:${tpl.id}`))}
+                              title={`${tpl.nome} · ${tpl.categoria}`}
+                            >
+                              {tpl.avatar_url ? <img src={tpl.avatar_url} alt="" loading="lazy" /> : <Skull size={28} />}
+                              <span className="aq-bestiary-pick-name">{tpl.nome}</span>
+                              <span className="aq-bestiary-pick-meta" style={{ color: ELEMENT_COLORS[tpl.categoria.toLowerCase()] }}>{tpl.categoria}</span>
+                            </button>
+                            <button type="button" className="aq-bestiary-del" onClick={() => void removeMyMonster(tpl.id)} aria-label={`Remover ${tpl.nome}`} title="Remover"><X size={11} /></button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] leading-relaxed text-[var(--aq-text-muted)]">Importe as imagens das suas criaturas: cada imagem vira um monstro, com o nome do arquivo e o elemento da pasta.</p>
+                    )}
+                    <div className="aq-bestiary-import"><span>Criaturas AetherQuest</span></div>
                     <div className="aq-bestiary-grid" role="listbox" aria-label="Criaturas prontas">
                       {BESTIARY.map((monster) => (
                         <button
@@ -1992,12 +2197,14 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                     </div>
                     {monsterPresetId ? (
                       <p className="text-[11px] leading-relaxed text-[var(--aq-text-muted)]">
-                        {BESTIARY.find((m) => m.id === monsterPresetId)?.resumo} Ficha completa: atributos, ataques e habilidades.
+                        {monsterPresetId.startsWith("tpl:")
+                          ? "Entra com a sua imagem. PV e Defesa provisórios: complete pela ficha oficial."
+                          : `${BESTIARY.find((m) => m.id === monsterPresetId)?.resumo ?? ""} Ficha completa: atributos, ataques e habilidades.`}
                       </p>
                     ) : null}
                     <Input
                       label="Nome da criatura"
-                      placeholder={BESTIARY.find((m) => m.id === monsterPresetId)?.nome ?? "Ex: Infectado, Cultista, Anomalia"}
+                      placeholder={BESTIARY.find((m) => m.id === monsterPresetId)?.nome ?? myMonsters.find((m) => `tpl:${m.id}` === monsterPresetId)?.nome ?? "Ex: Infectado, Cultista, Anomalia"}
                       value={monsterName}
                       onChange={(e) => setMonsterName(e.target.value)}
                     />
