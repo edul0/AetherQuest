@@ -787,22 +787,37 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   }, []);
 
   // mestre aprova o dano pedido por um jogador: le a ficha atual e aplica
+  // o alvo vem dos tokens da cena do mestre, nunca do que o jogador mandou
+  const resolveDamageTarget = useCallback(
+    (request: SafeDamageRequest) => {
+      const token = tokens.find((entry) => entry.id === request.targetTokenId);
+      if (!token?.ficha_id) return null;
+      return { token, fichaId: token.ficha_id, name: fichasMap[token.ficha_id]?.nome_personagem || token.nome || "Alvo" };
+    },
+    [fichasMap, tokens],
+  );
+
   const resolveDamageRequest = useCallback(async (request: SafeDamageRequest, apply: boolean) => {
     setDamageRequests((current) => current.filter((r) => r.id !== request.id));
     if (!apply) return;
-    const { data, error } = await supabase.from("fichas").select("dados").eq("id", request.targetFichaId).maybeSingle();
+    const target = resolveDamageTarget(request);
+    if (!target) {
+      alert("O alvo deste pedido não está na cena atual; nada foi aplicado.");
+      return;
+    }
+    const { data, error } = await supabase.from("fichas").select("dados").eq("id", target.fichaId).maybeSingle();
     if (error || !data) {
       alert(`Não foi possível aplicar o dano: ${error?.message ?? "ficha não encontrada"}`);
       return;
     }
     const result = applyCombatResourceChange((data as { dados: Record<string, any> }).dados, { target: "vida", operation: "damage", amount: request.amount, mitigation: request.mitigation });
-    const { error: upError } = await supabase.from("fichas").update({ dados: result.nextDados }).eq("id", request.targetFichaId);
+    const { error: upError } = await supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.fichaId);
     if (upError) {
       alert(`Não foi possível aplicar o dano: ${upError.message}`);
       return;
     }
-    window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: request.targetTokenId, text: `-${result.entry.applied}`, tone: "damage" } }));
-  }, []);
+    window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: target.token.id, text: `-${result.entry.applied}`, tone: "damage" } }));
+  }, [resolveDamageTarget]);
 
   const endMyTurn = useCallback(() => {
     const salaId = salaAtiva?.id;
@@ -1690,17 +1705,21 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           ) : null}
           {role === "mestre" && damageRequests.length ? (
             <div className="aq-damage-requests" role="region" aria-label="Danos aguardando o mestre">
-              {damageRequests.map((request) => (
+              {damageRequests.map((request) => {
+                const target = resolveDamageTarget(request);
+                return (
                 <div key={request.id} className="aq-damage-request">
                   <span>
-                    <b>{request.attackerName}</b> acertou <b>{request.targetName}</b>: <strong>{request.amount}</strong> de dano{request.note ? ` (${request.note})` : ""}
+                    {/* nome do atacante e so o que o jogador declarou; o alvo vem da cena */}
+                    <b>{request.attackerName}</b> (jogador) acertou <b>{target ? target.name : "token fora da cena"}</b>: <strong>{request.amount}</strong> de dano{request.note ? ` (${request.note})` : ""}
                   </span>
                   <div>
-                    <button type="button" className="aq-damage-apply" onClick={() => void resolveDamageRequest(request, true)}>Aplicar</button>
+                    <button type="button" className="aq-damage-apply" disabled={!target} onClick={() => void resolveDamageRequest(request, true)}>Aplicar</button>
                     <button type="button" onClick={() => void resolveDamageRequest(request, false)}>Ignorar</button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           ) : null}
           {combatFx ? (
