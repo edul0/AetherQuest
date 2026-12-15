@@ -5,6 +5,7 @@ import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
 import { ORDEM1_PRESET_KEY, rollOrdem1Skill } from "@/src/lib/ordem1";
 import { applyDamageType, multiplyDice, parseCritical, splitDamage } from "@/src/lib/attack";
+import { OP2_PRESET_KEY, normalizeOp2, rollOp2Test, type Die } from "@/src/lib/op2";
 import { Token, FichaVTTSnapshot } from "@/src/lib/types";
 import {
   X,
@@ -216,6 +217,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   // margem e multiplicador de critico da arma escolhida (ex.: "19/x2")
   const [attackCrit, setAttackCrit] = useState("20/x2");
   const [selectedWeapon, setSelectedWeapon] = useState<string | null>(null);
+  const [op2Dt, setOp2Dt] = useState(7);
   const [damageFormula, setDamageFormula] = useState("");
   const [showAttackBuilder, setShowAttackBuilder] = useState(false);
 
@@ -431,18 +433,24 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
     // cada sistema rola o acerto pela propria regra
     const op1 = fichaEfetiva.sistema_preset === ORDEM1_PRESET_KEY;
+    // Ordem 2 (regra da casa: o playtest nao tem combate): dado de Fisico + dado da pericia contra a DT do mestre
+    const op2 = fichaEfetiva.sistema_preset === OP2_PRESET_KEY;
+    const op2Data = op2 ? normalizeOp2(fichaEfetiva.dados?.op2) : null;
+    const op2Roll = op2Data ? rollOp2Test({ dice: [{ sides: op2Data.atributos.fisico, source: "Físico" }, { sides: (op2Data.pericias[attackSkill] ?? 4) as Die, source: attackSkill }], dt: op2Dt }) : null;
     const op1Roll = op1 ? rollOrdem1Skill(fichaEfetiva, attackSkill, attackSkill === "Luta" ? "forca" : "agilidade", attackBonus) : null;
-    const attackRoll = op1Roll
+    const attackRoll = op2Roll
+      ? { formula: `${attackSkill} (Ordem 2, DT ${op2Dt})`, total: op2Roll.total, summary: op2Roll.dice.map((d) => `d${d.sides}:${d.value}${d.counted ? "" : "×"}`).join(" "), parts: [] }
+      : op1Roll
       ? { formula: `${attackSkill} (${attackSkill === "Luta" ? "FOR" : "AGI"})`, total: op1Roll.total, summary: op1Roll.summary, parts: [] }
       : rollDiceExpression(attackFormula);
-    const attackTotal = op1Roll ? op1Roll.total : attackRoll.total + attackBonus;
-    const defense = getFichaDefense(target.ficha);
-    const hit = attackTotal >= defense;
+    const attackTotal = op2Roll ? op2Roll.total : op1Roll ? op1Roll.total : attackRoll.total + attackBonus;
+    const defense = op2Roll ? op2Dt : getFichaDefense(target.ficha);
+    const hit = op2Roll ? op2Roll.success : attackTotal >= defense;
     // dado natural do acerto: o d20 escolhido no Ordem 1, ou o d20 unico da formula livre
     const firstPart = attackRoll.parts?.[0];
     const natural = op1Roll ? op1Roll.chosen : attackRoll.parts?.length === 1 && firstPart?.dice === "1d20" ? firstPart.rolls[0] : null;
     const crit = parseCritical(attackCrit);
-    const isCrit = hit && natural !== null && natural >= crit.threshold;
+    const isCrit = op2Roll ? op2Roll.crit : hit && natural !== null && natural >= crit.threshold;
     // "2d10+4 (Sangue)": formula + tipo; no critico so os dados multiplicam
     const { formula: damageBase, tipo: damageType } = splitDamage(cleanDamageFormula);
     const rolledFormula = isCrit ? multiplyDice(damageBase, crit.mult) : damageBase;
@@ -508,8 +516,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         {
           sala_id: salaId,
           content: hit
-            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${typed.note ? ` (${typed.note})` : ""}.`
-            : `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs DEF ${defense}. Errou.`,
+            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${typed.note ? ` (${typed.note})` : ""}.`
+            : `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}. Errou.`,
         },
       ]),
     );
@@ -641,11 +649,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     <span className="text-[10px] font-black uppercase tracking-[0.12em] text-amber-100">{showAttackBuilder ? "Fechar" : "Abrir"}</span>
                   </button>
 
-                  {showAttackBuilder && fichaEfetiva?.sistema_preset === "ordem_paranormal_2" ? (
-                    <p className="mt-2.5 rounded-lg border border-[#35223c] bg-[#110c13] px-3 py-2.5 text-[11px] leading-relaxed text-[#d8c6a6]">
-                      O playtest do Ordem Paranormal 2 não tem regra de ataque. Role o teste na ficha (atributo + perícia contra a DT) e aplique o dano pelos botões de vida.
-                    </p>
-                  ) : showAttackBuilder ? (
+                  {showAttackBuilder ? (
                   <div className="mt-2.5 grid gap-2">
                     <label className="grid gap-1">
                       <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Alvo</span>
@@ -691,7 +695,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                       </div>
                     ) : null}
                     <div className="grid grid-cols-[1fr_64px_1fr] gap-2">
-                      {fichaEfetiva?.sistema_preset === ORDEM1_PRESET_KEY ? (
+                      {fichaEfetiva?.sistema_preset === ORDEM1_PRESET_KEY || fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? (
                         <label className="grid gap-1">
                           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Teste</span>
                           <select
@@ -701,8 +705,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                             aria-label="Perícia de ataque"
                             title="d20 igual ao atributo, fica com o maior, mais o treino da perícia"
                           >
-                            <option value="Luta">Luta (FOR)</option>
-                            <option value="Pontaria">Pontaria (AGI)</option>
+                            <option value="Luta">{fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? "Luta (Físico)" : "Luta (FOR)"}</option>
+                            <option value="Pontaria">{fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? "Pontaria (Físico)" : "Pontaria (AGI)"}</option>
                           </select>
                         </label>
                       ) : (
@@ -718,11 +722,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                         </label>
                       )}
                       <label className="grid gap-1">
-                        <span className="text-center text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Bonus</span>
+                        <span className="text-center text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">{fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? "DT" : "Bonus"}</span>
                         <input
                           type="number"
-                          value={attackBonus}
-                          onChange={(event) => setAttackBonus(parseInt(event.target.value, 10) || 0)}
+                          value={fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? op2Dt : attackBonus}
+                          onChange={(event) => (fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? setOp2Dt(Math.max(1, parseInt(event.target.value, 10) || 7)) : setAttackBonus(parseInt(event.target.value, 10) || 0))}
                           className="rounded-lg border border-[#35223c] bg-[#110c13] px-2 py-2 text-center text-xs font-black text-amber-100 outline-none"
                           aria-label="Bonus de ataque"
                           title="Bonus de ataque"

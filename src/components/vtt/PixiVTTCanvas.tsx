@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X, ScrollText } from "lucide-react";
+import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X, ScrollText, Swords } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
 import { distanceToSegment, pointInPolygon, sanitizeWalls, visibilityPolygon, type Wall } from "@/src/lib/visibility";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
@@ -2221,7 +2221,7 @@ export default function PixiVTTCanvas({
               { key: "ping", label: "Ping", icon: <MapPin size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq-map-ping-request", { detail: { x: token.x, y: token.y } })) },
               // com outro token selecionado (painel aberto), este vira o alvo do ataque
               ...(selectedTokenId && selectedTokenId !== token.id && token.ficha_id
-                ? [{ key: "target", label: "Alvo", icon: <Crosshair size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq:combat-target", { detail: { tokenId: token.id } })) }]
+                ? [{ key: "target", label: "Atacar", icon: <Swords size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq:combat-target", { detail: { tokenId: token.id } })) }]
                 : []),
               ...(token.ficha_id && canOpenFicha?.(token.ficha_id)
                 ? [{ key: "sheet", label: "Ficha", icon: <ScrollText size={17} />, run: () => window.dispatchEvent(new CustomEvent("aq:open-ficha", { detail: { fichaId: token.ficha_id } })) }]
