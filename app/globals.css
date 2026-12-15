@@ -4849,3 +4849,5 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
 .aq-bestiary-filter button { border: 1px solid rgba(224, 177, 90, 0.2); border-radius: 999px; padding: 0.22rem 0.6rem; color: rgba(243, 223, 178, 0.7); font-size: 0.55rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; transition: background 160ms ease, color 160ms ease; }
 .aq-bestiary-filter button[data-active="true"] { border-color: #e0b15a; background: rgba(224, 177, 90, 0.16); color: #f3d58a; }
 .aq-bestiary-grid-scroll { max-height: 19rem; overflow-y: auto; padding-right: 0.2rem; overscroll-behavior: contain; }
+.aq-bestiary-pick { position: relative; }
+.aq-bestiary-pick-badge { position: absolute; left: 0.3rem; top: 0.3rem; border-radius: 6px; background: #e0b15a; padding: 0.05rem 0.3rem; color: #1a0f06; font-size: 0.48rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; }

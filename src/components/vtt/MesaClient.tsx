@@ -289,6 +289,7 @@ function monsterFichaDados(monster: BestiaryMonster) {
     classe_custom: monster.tipo,
     trilha_custom: monster.vd ? `VD ${monster.vd} · ${monster.tamanho}` : `Ameaça ${monster.ameaca}`,
     gostos: `${monster.resumo}${monster.credito ? ` ${monster.credito}.` : ""}`,
+    ...(monster.deslocamento ? { deslocamento: monster.deslocamento } : {}),
     avatar_url: art,
     token_images: { portrait: art, top: "", side: art },
     atributos: { forca: 1, agilidade: 1, destreza: 1, vigor: 1, intelecto: 1, presenca: 1, sabedoria: 1, carisma: 1, ...monster.atributos },
@@ -2195,11 +2196,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                           data-active={monsterPresetId === monster.id}
                           data-threat={monster.ameaca}
                           onClick={() => setMonsterPresetId((current) => (current === monster.id ? "" : monster.id))}
-                          title={`${monster.nome} · VD ${monster.vd} · ${monster.tamanho} · PV ${monster.pv} · DEF ${monster.defesa} (estimados pelo VD)`}
+                          title={`${monster.nome} · VD ${monster.vd} · ${monster.tamanho} · PV ${monster.pv} · DEF ${monster.defesa} ${monster.provisorio === false ? "(livro beta 0.2)" : "(estimados pelo VD)"}`}
                         >
                           <img src={monsterImage(monster)} alt="" loading="lazy" />
                           <span className="aq-bestiary-pick-name">{monster.nome}</span>
                           <span className="aq-bestiary-pick-meta">VD {monster.vd}{monster.tokenSize && monster.tokenSize > 1 ? ` · ${monster.tamanho}` : ""}</span>
+                          {monster.provisorio === false ? <span className="aq-bestiary-pick-badge">Livro</span> : null}
                         </button>
                       ))}
                     </div>
