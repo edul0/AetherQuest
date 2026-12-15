@@ -379,6 +379,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   const [combat, setCombat] = useState<CombatState>(IDLE_COMBAT);
   const [rollingInit, setRollingInit] = useState(false);
   const [damageRequests, setDamageRequests] = useState<SafeDamageRequest[]>([]);
+  // entrada do jogador: ele pede, o mestre aceita e coloca o personagem na cena
+  const [fichaRequests, setFichaRequests] = useState<Array<{ id: string; fichaId: string; nome: string; sistema: string }>>([]);
+  const [fichaRequestState, setFichaRequestState] = useState<null | "pending" | "accepted" | "refused">(null);
   const combatRef = useRef<CombatState>(IDLE_COMBAT);
   // null = ainda nao sabemos; false = banco sem a tabela combat_states (migracao pendente)
   const combatDbOkRef = useRef<boolean | null>(null);
@@ -527,6 +530,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       })
       .on("broadcast", { event: "token_move" }, ({ payload }) => {
         window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: payload }));
+      })
+      .on("broadcast", { event: "ficha_request" }, ({ payload }) => {
+        if (roleRef.current !== "mestre") return;
+        const fichaId = typeof (payload as { fichaId?: unknown } | null)?.fichaId === "string" ? (payload as { fichaId: string }).fichaId.slice(0, 80) : null;
+        if (fichaId) window.dispatchEvent(new CustomEvent("aq:ficha-request", { detail: { fichaId } }));
+      })
+      .on("broadcast", { event: "ficha_decision" }, ({ payload }) => {
+        const d = (payload ?? {}) as { fichaId?: unknown; accepted?: unknown };
+        if (typeof d.fichaId === "string" && typeof d.accepted === "boolean") window.dispatchEvent(new CustomEvent("aq:ficha-decision", { detail: { fichaId: d.fichaId, accepted: d.accepted } }));
       })
       .on("broadcast", { event: "damage_request" }, ({ payload }) => {
         // so o mestre recebe; nada e aplicado sem o clique dele
@@ -1572,16 +1584,72 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     void ensureMembership(matched.id, "jogador");
   };
 
-  const vincularFichaComoJogador = async () => {
-    if (!salaAtiva?.id || !fichaEscolhidaId) return;
+  // jogador: liga a ficha a sala (so o dono consegue) e pede ao mestre para entrar com ela
+  const requestFichaEntry = async (fichaId: string) => {
+    if (!salaAtiva?.id || !fichaId) return;
     void ensureMembership(salaAtiva.id, "jogador");
-    const { error } = await runFresh(() => supabase.from("fichas").update({ sala_id: salaAtiva.id }).eq("id", fichaEscolhidaId));
+    const { error } = await runFresh(() => supabase.from("fichas").update({ sala_id: salaAtiva.id }).eq("id", fichaId));
     if (error) console.warn("Nao foi possivel vincular ficha a sala:", error.message);
-    const token = tokens.find((entry) => entry.ficha_id === fichaEscolhidaId);
+    const token = tokens.find((entry) => entry.ficha_id === fichaId);
     if (token) {
+      // ja esta na cena: so seleciona
       setSelectedToken(token);
       setShellOpen(false);
+      return;
     }
+    setFichaRequestState("pending");
+    void combatChannelRef.current?.send({ type: "broadcast", event: "ficha_request", payload: { fichaId } });
+  };
+
+  const vincularFichaComoJogador = async () => {
+    await requestFichaEntry(fichaEscolhidaId);
+  };
+
+  // mestre: o pedido traz so o id; a ficha e lida no banco e precisa estar ligada a esta sala
+  useEffect(() => {
+    if (role !== "mestre" || !salaAtiva?.id) return;
+    const salaId = salaAtiva.id;
+    const onRequest = (event: Event) => {
+      const fichaId = (event as CustomEvent<{ fichaId?: string }>).detail?.fichaId;
+      if (!fichaId) return;
+      void (async () => {
+        const { data } = await supabase.from("fichas").select("id, nome_personagem, sistema_preset, sala_id").eq("id", fichaId).maybeSingle();
+        const row = data as { id: string; nome_personagem: string; sistema_preset: string; sala_id: string | null } | null;
+        if (!row || row.sala_id !== salaId) return;
+        setFichaRequests((current) => (current.some((r) => r.fichaId === row.id) ? current : [...current, { id: `${row.id}-${Date.now()}`, fichaId: row.id, nome: row.nome_personagem || "Personagem", sistema: row.sistema_preset }].slice(-6)));
+      })();
+    };
+    window.addEventListener("aq:ficha-request", onRequest);
+    return () => window.removeEventListener("aq:ficha-request", onRequest);
+  }, [role, salaAtiva?.id]);
+
+  // jogador: resposta do mestre ao pedido da propria ficha
+  useEffect(() => {
+    if (role === "mestre") return;
+    const onDecision = (event: Event) => {
+      const d = (event as CustomEvent<{ fichaId: string; accepted: boolean }>).detail;
+      if (!d || d.fichaId !== fichaEscolhidaId) return;
+      setFichaRequestState(d.accepted ? "accepted" : "refused");
+      if (d.accepted) setShellOpen(false);
+    };
+    window.addEventListener("aq:ficha-decision", onDecision);
+    return () => window.removeEventListener("aq:ficha-decision", onDecision);
+  }, [fichaEscolhidaId, role]);
+
+  // mestre aceita: coloca o personagem na cena ativa e avisa o jogador
+  const decideFichaRequest = async (request: { id: string; fichaId: string; nome: string }, accept: boolean) => {
+    setFichaRequests((current) => current.filter((r) => r.id !== request.id));
+    if (accept && salaAtiva?.id && cenaAtiva?.id && !tokens.some((t) => t.ficha_id === request.fichaId)) {
+      const offset = tokens.length * 42;
+      const { error } = await runFresh(() =>
+        supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: request.fichaId, nome: request.nome, x: 160 + offset, y: 160 + offset, cor: "#e0b15a" }]),
+      );
+      if (error) {
+        alert(`Não foi possível colocar ${request.nome} na cena: ${error.message}`);
+        return;
+      }
+    }
+    void combatChannelRef.current?.send({ type: "broadcast", event: "ficha_decision", payload: { fichaId: request.fichaId, accepted: accept } });
   };
 
   const criarFichaJogadorRapida = async () => {
@@ -1633,6 +1701,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       if (error || !data) throw error ?? new Error("Falha ao criar ficha.");
       setFichas((current) => [data as FichaListItem, ...current]);
       setFichaEscolhidaId((data as FichaListItem).id);
+      // ficha nova ja vai como pedido para o mestre
+      if (role !== "mestre") await requestFichaEntry((data as FichaListItem).id);
     } catch (error: any) {
       alert(`Falha ao criar ficha: ${error?.message ?? "erro desconhecido"}`);
       if (isJwtExpired(error)) redirectLogin();
@@ -1702,6 +1772,21 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               onNext={() => advanceTurn(1)}
               onEnd={endCombat}
             />
+          ) : null}
+          {role === "mestre" && fichaRequests.length ? (
+            <div className="aq-damage-requests aq-ficha-requests" role="region" aria-label="Jogadores pedindo para entrar">
+              {fichaRequests.map((request) => (
+                <div key={request.id} className="aq-damage-request">
+                  <span>
+                    Jogador quer entrar com <b>{request.nome}</b> <em className="opacity-60">({request.sistema === "ordem_paranormal_2" ? "Ordem 2" : "Ordem 1"})</em>
+                  </span>
+                  <div>
+                    <button type="button" className="aq-damage-apply" onClick={() => void decideFichaRequest(request, true)}>Aceitar</button>
+                    <button type="button" onClick={() => void decideFichaRequest(request, false)}>Recusar</button>
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : null}
           {role === "mestre" && damageRequests.length ? (
             <div className="aq-damage-requests" role="region" aria-label="Danos aguardando o mestre">
@@ -2360,7 +2445,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 <Card>
                   <CardHeader>
                     <h3 className="text-sm font-semibold uppercase tracking-wider">Sua Ficha</h3>
-                    <p className="text-xs text-aq-text-muted mt-1">Escolha o personagem que vai jogar</p>
+                    <p className="text-xs text-aq-text-muted mt-1">Escolha ou crie o personagem; o mestre aprova a entrada</p>
+                    {fichaRequestState ? (
+                      <p className="aq-ficha-request-status" data-state={fichaRequestState}>
+                        {fichaRequestState === "pending" ? "Aguardando o mestre aceitar sua ficha…" : fichaRequestState === "accepted" ? "O mestre aceitou: seu personagem está na cena." : "O mestre recusou esta ficha. Fale com ele ou escolha outra."}
+                      </p>
+                    ) : null}
                   </CardHeader>
                   <CardContent className="space-y-3 pt-4">
                     <Select
@@ -2380,7 +2470,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                         onClick={vincularFichaComoJogador} 
                         disabled={!fichaEscolhidaId}
                       >
-                        Entrar com Ficha
+                        Pedir para entrar
                       </Button>
                       
                       <Button 
