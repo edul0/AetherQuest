@@ -67,3 +67,35 @@ export function sanitizePing(raw: unknown): SafePing | null {
   if (!id || x === null || y === null) return null;
   return { id, x, y, author: str(e.author, 60) ?? undefined };
 }
+
+export type SafeDamageRequest = {
+  id: string;
+  targetFichaId: string;
+  targetTokenId: string;
+  amount: number;
+  mitigation: number;
+  attackerName: string;
+  targetName: string;
+  note: string;
+};
+
+// pedido de dano vindo de um jogador: so vira acao depois do clique do mestre
+export function sanitizeDamageRequest(raw: unknown): SafeDamageRequest | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as Record<string, unknown>;
+  const id = str(e.id, 80);
+  const targetFichaId = str(e.targetFichaId, 80);
+  const targetTokenId = str(e.targetTokenId, 80);
+  const amount = num(e.amount, 0, 9999);
+  if (!id || !targetFichaId || !targetTokenId || amount === null) return null;
+  return {
+    id,
+    targetFichaId,
+    targetTokenId,
+    amount: Math.floor(amount),
+    mitigation: Math.max(0, Math.floor(num(e.mitigation, 0, 999) ?? 0)),
+    attackerName: str(e.attackerName, 60) ?? "Jogador",
+    targetName: str(e.targetName, 60) ?? "Alvo",
+    note: str(e.note, 80) ?? "",
+  };
+}

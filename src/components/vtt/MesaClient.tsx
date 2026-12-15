@@ -3,9 +3,10 @@
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
+import { applyCombatResourceChange } from "@/src/lib/combat";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
 import { IDLE_COMBAT, entryName, initiativeOrder, rollInitiative, sanitizeCombatState, type CombatState, type OrderEntry } from "@/src/lib/turnOrder";
-import { sanitizeCombatPayload, sanitizePing } from "@/src/lib/realtimeGuards";
+import { sanitizeCombatPayload, sanitizeDamageRequest, sanitizePing, type SafeDamageRequest } from "@/src/lib/realtimeGuards";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -377,6 +378,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   // combate compartilhado: rodada e vez de quem (mestre comanda, todos veem)
   const [combat, setCombat] = useState<CombatState>(IDLE_COMBAT);
   const [rollingInit, setRollingInit] = useState(false);
+  const [damageRequests, setDamageRequests] = useState<SafeDamageRequest[]>([]);
   const combatRef = useRef<CombatState>(IDLE_COMBAT);
   // null = ainda nao sabemos; false = banco sem a tabela combat_states (migracao pendente)
   const combatDbOkRef = useRef<boolean | null>(null);
@@ -522,6 +524,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       .on("broadcast", { event: "map_ping" }, ({ payload }) => {
         const safe = sanitizePing(payload);
         if (safe) window.dispatchEvent(new CustomEvent("aq-map-ping", { detail: safe }));
+      })
+      .on("broadcast", { event: "damage_request" }, ({ payload }) => {
+        // so o mestre recebe; nada e aplicado sem o clique dele
+        if (roleRef.current !== "mestre") return;
+        const safe = sanitizeDamageRequest(payload);
+        if (safe) setDamageRequests((current) => (current.some((r) => r.id === safe.id) ? current : [...current, safe].slice(-6)));
       })
       .on("broadcast", { event: "combat_state" }, ({ payload }) => {
         // reserva para bancos sem a tabela combat_states: o broadcast nao
@@ -761,6 +769,28 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
   );
 
   // o banco confere se o token da vez e de uma ficha deste jogador antes de aceitar
+  const sendDamageRequest = useCallback((request: SafeDamageRequest) => {
+    void combatChannelRef.current?.send({ type: "broadcast", event: "damage_request", payload: request });
+  }, []);
+
+  // mestre aprova o dano pedido por um jogador: le a ficha atual e aplica
+  const resolveDamageRequest = useCallback(async (request: SafeDamageRequest, apply: boolean) => {
+    setDamageRequests((current) => current.filter((r) => r.id !== request.id));
+    if (!apply) return;
+    const { data, error } = await supabase.from("fichas").select("dados").eq("id", request.targetFichaId).maybeSingle();
+    if (error || !data) {
+      alert(`Não foi possível aplicar o dano: ${error?.message ?? "ficha não encontrada"}`);
+      return;
+    }
+    const result = applyCombatResourceChange((data as { dados: Record<string, any> }).dados, { target: "vida", operation: "damage", amount: request.amount, mitigation: request.mitigation });
+    const { error: upError } = await supabase.from("fichas").update({ dados: result.nextDados }).eq("id", request.targetFichaId);
+    if (upError) {
+      alert(`Não foi possível aplicar o dano: ${upError.message}`);
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: request.targetTokenId, text: `-${result.entry.applied}`, tone: "damage" } }));
+  }, []);
+
   const endMyTurn = useCallback(() => {
     const salaId = salaAtiva?.id;
     if (!salaId || !combatRef.current.turnTokenId) return;
@@ -1614,7 +1644,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           <VTTCanvas cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={setSelectedToken} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
           <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
-          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} />
+          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} />
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
           <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} />
           <TurnStrip
@@ -1644,6 +1674,21 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               onNext={() => advanceTurn(1)}
               onEnd={endCombat}
             />
+          ) : null}
+          {role === "mestre" && damageRequests.length ? (
+            <div className="aq-damage-requests" role="region" aria-label="Danos aguardando o mestre">
+              {damageRequests.map((request) => (
+                <div key={request.id} className="aq-damage-request">
+                  <span>
+                    <b>{request.attackerName}</b> acertou <b>{request.targetName}</b>: <strong>{request.amount}</strong> de dano{request.note ? ` (${request.note})` : ""}
+                  </span>
+                  <div>
+                    <button type="button" className="aq-damage-apply" onClick={() => void resolveDamageRequest(request, true)}>Aplicar</button>
+                    <button type="button" onClick={() => void resolveDamageRequest(request, false)}>Ignorar</button>
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : null}
           {combatFx ? (
             <div className="pointer-events-none fixed inset-x-0 bottom-[12vh] z-[70] flex justify-center px-4">
