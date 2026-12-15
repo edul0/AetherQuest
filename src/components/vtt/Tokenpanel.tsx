@@ -29,6 +29,18 @@ export type CombatTargetOption = {
   ficha: FichaVTTSnapshot;
 };
 
+// dano que o jogador causou numa ficha que nao e dele: o mestre aprova
+export type DamageRequest = {
+  id: string;
+  targetFichaId: string;
+  targetTokenId: string;
+  amount: number;
+  mitigation: number;
+  attackerName: string;
+  targetName: string;
+  note: string;
+};
+
 export type CinematicCombatPayload = {
   id: string;
   attackerTokenId: string;
@@ -193,6 +205,7 @@ interface TokenPanelProps {
   onClose: () => void;
   onTokenUpdate: (updated: Token) => void;
   onCinematicCombat?: (event: CinematicCombatPayload) => void;
+  onDamageRequest?: (request: DamageRequest) => void;
 }
 
 function getFichaDefense(ficha: FichaVTTSnapshot | null | undefined) {
@@ -201,7 +214,7 @@ function getFichaDefense(ficha: FichaVTTSnapshot | null | undefined) {
   return Math.max(1, Number(value) || 10);
 }
 
-export default function TokenPanel({ token, fichaData, salaId, combatTargets = [], onClose, onTokenUpdate, onCinematicCombat }: TokenPanelProps) {
+export default function TokenPanel({ token, fichaData, salaId, combatTargets = [], onClose, onTokenUpdate, onCinematicCombat, onDamageRequest }: TokenPanelProps) {
   const router = useRouter();
   const [fichasList, setFichasList] = useState<any[]>([]);
   const [showVincular, setShowVincular] = useState(false);
@@ -457,6 +470,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     const damageRoll = hit ? rollDiceExpression(rolledFormula) : { formula: rolledFormula, total: 0, summary: "erro", parts: [] };
     const typed = hit ? applyDamageType(damageRoll.total, damageType, target.ficha.dados) : { amount: 0, note: "" };
     let appliedDamage = 0;
+    let damageRequested = false;
     let beforeHp: number | undefined;
     let afterHp: number | undefined;
 
@@ -471,12 +485,27 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       beforeHp = result.entry.before;
       afterHp = result.entry.after;
 
-      const { error } = await withFreshSession(() => supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.token.ficha_id));
+      // .select() devolve as linhas alteradas: sem linha, a RLS barrou (ficha de outro dono)
+      const { data: changed, error } = await withFreshSession(() => supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.token.ficha_id).select("id"));
       if (error) {
         console.error("[TokenPanel] Erro no ataque cinematico:", error.message);
         setActionError(`Não foi possível aplicar dano no alvo: ${error.message}`);
         setLoading(false);
         return;
+      }
+      if (!Array.isArray(changed) || changed.length === 0) {
+        // jogador atacando ficha do mestre: o dano vira pedido para o mestre aprovar
+        damageRequested = true;
+        onDamageRequest?.({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          targetFichaId: target.token.ficha_id!,
+          targetTokenId: target.token.id,
+          amount: typed.amount,
+          mitigation: damageReduction,
+          attackerName: fichaEfetiva.nome_personagem || token.nome || "Atacante",
+          targetName: target.ficha.nome_personagem || target.token.nome || "Alvo",
+          note: [isCrit ? "crítico" : "", typed.note].filter(Boolean).join(", "),
+        });
       }
     }
 
@@ -509,7 +538,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     };
 
     const extra = [isCrit ? "CRÍTICO" : "", typed.note].filter(Boolean).join(", ");
-    setLastCombatResult(hit ? `Acertou ${target.ficha.nome_personagem}: ${appliedDamage} dano${extra ? ` (${extra})` : ""}` : `Errou ${target.ficha.nome_personagem}: ${attackTotal} vs ${defense}`);
+    setLastCombatResult(
+      hit
+        ? `Acertou ${target.ficha.nome_personagem}: ${appliedDamage} dano${extra ? ` (${extra})` : ""}${damageRequested ? " · aguardando o mestre aplicar" : ""}`
+        : `Errou ${target.ficha.nome_personagem}: ${attackTotal} vs ${defense}`,
+    );
     onCinematicCombat?.(payload);
     await withFreshSession(() =>
       supabase.from("messages").insert([

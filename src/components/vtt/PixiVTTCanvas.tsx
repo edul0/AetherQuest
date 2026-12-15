@@ -1230,10 +1230,29 @@ export default function PixiVTTCanvas({
       if (typeof id === "string") setTokens((current) => current.filter((token) => token.id !== id));
     };
     window.addEventListener("aq-token-hidden", onHidden as EventListener);
+    // aviso de movimento vindo de outro aparelho: relê o token no banco (RLS vale)
+    // e usa a posicao gravada, nunca a da mensagem
+    const onRemoteMove = (event: Event) => {
+      const d = (event as CustomEvent<{ cenaId?: unknown; tokenId?: unknown }>).detail;
+      if (!d || d.cenaId !== cenaId || typeof d.tokenId !== "string" || d.tokenId.length > 80) return;
+      const tokenId = d.tokenId;
+      if (!latestTokensRef.current.some((token) => token.id === tokenId)) return;
+      void (async () => {
+        const { data } = await supabase.from("tokens").select("*").eq("id", tokenId).eq("cena_id", cenaId).maybeSingle();
+        if (!active || !data) return;
+        const row = data as Token;
+        setTokens((current) => {
+          if (!visibleForMe(row)) return current.filter((token) => token.id !== row.id);
+          return current.map((token) => (token.id === row.id ? row : token));
+        });
+      })();
+    };
+    window.addEventListener("aq:remote-token-move", onRemoteMove);
     return () => {
       active = false;
       supabase.removeChannel(channel);
       window.removeEventListener("aq-token-hidden", onHidden as EventListener);
+      window.removeEventListener("aq:remote-token-move", onRemoteMove);
     };
   }, [canEditScene, cenaId, visibleForMe]);
 
@@ -1267,8 +1286,15 @@ export default function PixiVTTCanvas({
 
   const persistToken = useCallback(async (tokenId: string, point: Point) => {
     const { error } = await withFreshSession(() => supabase.from("tokens").update({ x: point.x, y: point.y }).eq("id", tokenId));
+    // depois de gravar, avisa os outros aparelhos pelo canal da mesa (nao depende
+    // do realtime do banco). O aviso so diz "releia este token"; quem recebe le a
+    // posicao no banco. Token oculto nao e avisado.
+    const moved = latestTokensRef.current.find((entry) => entry.id === tokenId);
+    if (!error && moved && moved.visible_to_players !== false) {
+      window.dispatchEvent(new CustomEvent("aq:token-moved", { detail: { cenaId, tokenId } }));
+    }
     if (error) console.error("[PixiVTTCanvas] erro ao mover token:", error);
-  }, []);
+  }, [cenaId]);
 
   useEffect(() => {
     return () => {
