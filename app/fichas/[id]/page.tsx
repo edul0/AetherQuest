@@ -336,6 +336,10 @@ export default function FichaPersonagemPage() {
   const [activeTab, setActiveTab] = useState<"pericias" | "habilidades" | "armas">("pericias");
   const [modalOpen, setModalOpen] = useState<ModalType>(null);
   const [selectionMenu, setSelectionMenu] = useState<SelectionMenuType>(null);
+  const modalOpenRef = useRef<ModalType>(null);
+  const selectionMenuRef = useRef<SelectionMenuType>(null);
+  modalOpenRef.current = modalOpen;
+  selectionMenuRef.current = selectionMenu;
   const [searchTerm, setSearchTerm] = useState("");
   const [compendiumFilter, setCompendiumFilter] = useState("all");
   const [mesaQueryId, setMesaQueryId] = useState<string | null>(null);
@@ -350,8 +354,21 @@ export default function FichaPersonagemPage() {
   useEffect(() => {
     const isEmbed = new URLSearchParams(window.location.search).get("embed") === "1" && window.parent !== window;
     setEmbedded(isEmbed);
-    if (isEmbed) document.documentElement.dataset.embed = "1";
-    return () => { delete document.documentElement.dataset.embed; };
+    if (!isEmbed) return;
+    document.documentElement.dataset.embed = "1";
+    // Esc com o foco dentro da ficha fecha a gaveta da mesa
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      // espera os outros ouvintes: se um modal consumiu o Esc, a gaveta fica
+      window.setTimeout(() => {
+        if (!event.defaultPrevented) window.parent.postMessage({ type: "aq:close-ficha" }, window.location.origin);
+      }, 0);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      delete document.documentElement.dataset.embed;
+    };
   }, []);
   const sendDice = useCallback(
     (event: DiceRollEvent) => {
@@ -393,7 +410,9 @@ export default function FichaPersonagemPage() {
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && (modalOpenRef.current || selectionMenuRef.current)) {
+        // fecha so o modal aberto; a gaveta da mesa fica
+        event.preventDefault();
         setModalOpen(null);
         setSelectionMenu(null);
       }
@@ -1127,6 +1146,7 @@ export default function FichaPersonagemPage() {
               onClick={deletarFicha}
               className="rounded-full border border-red-500/30 p-3 text-red-300 transition-colors hover:border-red-400 hover:text-red-200"
               title="Excluir ficha"
+              data-aq-ficha-delete
             >
               <Trash2 size={14} />
             </button>

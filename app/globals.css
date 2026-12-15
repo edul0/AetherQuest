@@ -4669,3 +4669,5 @@ html[data-embed] .op2-poster { min-height: 0; }
 }
 html[data-embed] .aq-backdrop { display: none !important; }
 html[data-embed] body { background: #070506; }
+html[data-embed] [data-aq-ficha-tokens],
+html[data-embed] [data-aq-ficha-delete] { display: none !important; }
