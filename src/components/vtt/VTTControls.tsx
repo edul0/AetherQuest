@@ -63,11 +63,8 @@ const TOOL_OPTIONS: Array<{ id: VTTToolMode; label: string; icon: typeof MousePo
   { id: "walls", label: "Paredes", icon: BrickWall },
 ];
 
-// mapas de batalha desenhados por codigo para a AetherQuest (public/mapas, 3200x1800)
-const PRESET_MAPS = [
-  { id: "floresta-nevada", nome: "Floresta nevada", url: "/mapas/floresta-nevada.webp" },
-  { id: "cripta", nome: "Cripta", url: "/mapas/cripta.webp" },
-];
+// mapas prontos (public/mapas): o mestre adiciona os arquivos e lista aqui
+const PRESET_MAPS: Array<{ id: string; nome: string; url: string }> = [];
 
 export default function VTTControls({ cenaId, salaId, preferences, onPreferencesChange, onMapUrlChange }: VTTControlsProps) {
   const [panelOpen, setPanelOpen] = useState(false);
@@ -300,6 +297,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
           </button>
         </div>
 
+        {PRESET_MAPS.length ? (
         <div className="mt-4">
           <div className="text-[9px] font-black uppercase tracking-[0.2em] text-[var(--aq-accent)]">Mapas prontos</div>
           <div className="aq-preset-maps">
@@ -311,6 +309,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
             ))}
           </div>
         </div>
+        ) : null}
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button onClick={addToken} className="flex items-center justify-center gap-2 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.72)] px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)] md:text-xs md:tracking-[0.18em]">
