@@ -11,7 +11,7 @@ export function classColor(classe?: string | null) {
   if (c.startsWith("combat")) return "#c0392b";
   if (c.startsWith("especial")) return "#2f80ed";
   if (c.startsWith("ocult")) return "#8e44ad";
-  return "#e8a33d";
+  return "#e0b15a";
 }
 
 /**

@@ -110,8 +110,8 @@ export const Select = forwardRef<HTMLDivElement, SelectProps>(
                       onClick={() => !option.disabled && handleSelect(option.value)}
                       disabled={option.disabled}
                       className={`flex w-full items-center gap-2 rounded-[12px] px-4 py-2.5 text-left transition-colors ${
-                        option.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-[rgba(232,163,61,0.12)]"
-                      } ${value === option.value ? "bg-[rgba(232,163,61,0.16)] font-medium text-aq-title" : "text-aq-text"}`}
+                        option.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-[rgba(224,177,90,0.12)]"
+                      } ${value === option.value ? "bg-[rgba(224,177,90,0.16)] font-medium text-aq-title" : "text-aq-text"}`}
                     >
                       {option.icon ? <div className="flex-shrink-0">{option.icon}</div> : null}
                       <span className="truncate">{option.label}</span>
