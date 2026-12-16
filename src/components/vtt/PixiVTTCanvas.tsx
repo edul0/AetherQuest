@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X, ScrollText, Swords } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
-import { distanceToSegment, pointInPolygon, sanitizeWalls, visibilityPolygon, type Wall } from "@/src/lib/visibility";
+import { distanceToSegment, pointInPolygon, visibilityPolygon, type Wall } from "@/src/lib/visibility";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
@@ -570,15 +570,15 @@ export default function PixiVTTCanvas({
     applyWalls([]);
     void (async () => {
       const { data, error } = await supabase.from("cenas").select("walls").eq("id", cenaId).maybeSingle();
-      if (!active || error || !data) return; // banco sem a coluna: segue sem paredes salvas
-      applyWalls(sanitizeWalls((data as { walls?: unknown }).walls));
+      // ferramenta de paredes removida: paredes antigas nao bloqueiam mais luz nem visao
+      void data; void error;
     })();
     const channel = supabase
       .channel(`walls_sync_${cenaId}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "cenas", filter: `id=eq.${cenaId}` }, (payload) => {
         if (canEditScene) return; // o mestre e a fonte da verdade
         const raw = (payload.new as { walls?: unknown })?.walls;
-        if (raw !== undefined) applyWalls(sanitizeWalls(raw));
+        void raw;
       })
       .subscribe();
     return () => {
@@ -721,12 +721,12 @@ export default function PixiVTTCanvas({
         autoDensity: true,
         // a mesa e inclinada em 3D por CSS: a perspectiva estica a parte de perto.
         // Renderiza acima da densidade da tela para o mapa continuar nitido ali
-        // (limite de 3x e de ~16 MP para nao pesar em celular).
+        // (limite de 2.5x e de ~10 MP para nao pesar em celular).
         resolution: (() => {
           const dpr = window.devicePixelRatio || 1;
           const host = hostRef.current!.getBoundingClientRect();
-          const want = Math.min(dpr * 1.6, 3);
-          const budget = Math.sqrt(16_000_000 / Math.max(1, host.width * host.height));
+          const want = Math.min(dpr * 1.5, 2.5);
+          const budget = Math.sqrt(10_000_000 / Math.max(1, host.width * host.height));
           return Math.max(dpr, Math.min(want, budget));
         })(),
         powerPreference: "high-performance",

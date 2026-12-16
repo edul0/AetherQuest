@@ -29,7 +29,8 @@ export function normalizeScenePreferences(input?: Partial<SceneViewPreferences>)
     mapScale: clamp(Number(input?.mapScale ?? DEFAULT_SCENE_VIEW_PREFERENCES.mapScale), 0.2, 4),
     mapOffsetX: Number(input?.mapOffsetX ?? DEFAULT_SCENE_VIEW_PREFERENCES.mapOffsetX),
     mapOffsetY: Number(input?.mapOffsetY ?? DEFAULT_SCENE_VIEW_PREFERENCES.mapOffsetY),
-    toolMode: input?.toolMode ?? DEFAULT_SCENE_VIEW_PREFERENCES.toolMode,
+    // "pan" e "walls" foram removidos: cenas salvas com eles voltam para selecionar
+    toolMode: input?.toolMode && !["pan", "walls"].includes(input.toolMode) ? input.toolMode : DEFAULT_SCENE_VIEW_PREFERENCES.toolMode,
     snapToGrid: input?.snapToGrid ?? DEFAULT_SCENE_VIEW_PREFERENCES.snapToGrid,
     ambiance: AMBIANCE_VALUES.includes(input?.ambiance as AmbiancePreset) ? (input!.ambiance as AmbiancePreset) : DEFAULT_SCENE_VIEW_PREFERENCES.ambiance,
     darkness: input?.darkness ?? DEFAULT_SCENE_VIEW_PREFERENCES.darkness,

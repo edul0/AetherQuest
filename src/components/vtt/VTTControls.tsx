@@ -3,17 +3,11 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
   Cloud,
   CloudRain,
   Crosshair,
-  Dice5,
   Flame,
   Grid2x2,
-  Hand,
   ImageMinus,
   Flashlight,
   Map as MapIcon,
@@ -30,7 +24,6 @@ import {
   Users,
   Wind,
   X,
-  BrickWall,
 } from "lucide-react";
 import type { AmbiancePreset } from "@/src/lib/types";
 
@@ -56,11 +49,9 @@ type VTTControlsProps = {
 
 const TOOL_OPTIONS: Array<{ id: VTTToolMode; label: string; icon: typeof MousePointer2 }> = [
   { id: "select", label: "Selecionar", icon: MousePointer2 },
-  { id: "pan", label: "Pan", icon: Hand },
   { id: "measure", label: "Medir", icon: Ruler },
   { id: "map", label: "Mover mapa", icon: Move },
   { id: "fog", label: "Névoa", icon: Cloud },
-  { id: "walls", label: "Paredes", icon: BrickWall },
 ];
 
 // mapas prontos (public/mapas): o mestre adiciona os arquivos e lista aqui
@@ -91,25 +82,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
     setToolMode(preferences.toolMode);
   }, [preferences.gridOpacity, preferences.gridSize, preferences.showGrid, preferences.snapToGrid, preferences.toolMode, setGrid, setToolMode]);
 
-  const rollQuickD20 = async () => {
-    const total = Math.floor(Math.random() * 20) + 1;
-    if (!salaId) {
-      alert(`D20: ${total}`);
-      return;
-    }
-    const { data } = await supabase.auth.getUser();
-    const payload: Record<string, unknown> = {
-      content: `Rolou 1d20: ${total}`,
-      sala_id: salaId,
-      type: "roll",
-      author_name: "Mestre",
-    };
-    if (data?.user?.id) payload.user_id = data.user.id;
-    const { error } = await supabase.from("messages").insert([payload]);
-    if (error) {
-      await supabase.from("messages").insert([{ content: `Rolou 1d20: ${total}`, sala_id: salaId }]);
-    }
-  };
+
 
   const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -189,12 +162,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
     setPanelOpen(false);
   };
 
-  const nudgeMap = (dx: number, dy: number) => {
-    onPreferencesChange({
-      mapOffsetX: mergedPreferences.mapOffsetX + dx,
-      mapOffsetY: mergedPreferences.mapOffsetY + dy,
-    });
-  };
+
 
   const bumpMapScale = (delta: number) => {
     onPreferencesChange({
@@ -223,13 +191,6 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
             <div className="mt-1 text-sm font-black uppercase tracking-[0.16em] text-[var(--aq-title)]">Ferramentas da Cena</div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => void rollQuickD20()}
-              className="rounded-xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.72)] p-3 text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:bg-[rgba(224,177,90,0.14)] hover:text-[var(--aq-accent)] active:scale-95"
-              title="Rolar D20 (publica no chat)"
-            >
-              <Dice5 size={20} />
-            </button>
             <button onClick={() => setPanelOpen(false)} className="rounded-xl border border-[var(--aq-border)] p-3 text-[var(--aq-text-muted)]">
               <X size={18} />
             </button>
@@ -406,17 +367,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
             </div>
           </label>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div />
-            <button onClick={() => nudgeMap(0, -10)} className="rounded-xl border border-[var(--aq-border)] p-2 text-[var(--aq-title)] hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)]"><ChevronUp size={15} className="mx-auto" /></button>
-            <div />
-            <button onClick={() => nudgeMap(-10, 0)} className="rounded-xl border border-[var(--aq-border)] p-2 text-[var(--aq-title)] hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)]"><ChevronLeft size={15} className="mx-auto" /></button>
-            <button onClick={() => onPreferencesChange({ mapOffsetX: 0, mapOffsetY: 0, mapScale: 1 })} className="rounded-xl border border-[var(--aq-border)] p-2 text-[var(--aq-title)] hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)]" title="Resetar alinhamento"><RefreshCcw size={15} className="mx-auto" /></button>
-            <button onClick={() => nudgeMap(10, 0)} className="rounded-xl border border-[var(--aq-border)] p-2 text-[var(--aq-title)] hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)]"><ChevronRight size={15} className="mx-auto" /></button>
-            <div />
-            <button onClick={() => nudgeMap(0, 10)} className="rounded-xl border border-[var(--aq-border)] p-2 text-[var(--aq-title)] hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)]"><ChevronDown size={15} className="mx-auto" /></button>
-            <div />
-          </div>
+          <button onClick={() => onPreferencesChange({ mapOffsetX: 0, mapOffsetY: 0, mapScale: 1 })} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--aq-border)] p-2 text-[10px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)]"><RefreshCcw size={14} /> Recentralizar mapa</button>
 
           <div className="mt-3 rounded-xl border border-[var(--aq-border)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">
             {mergedPreferences.toolMode === "map" ? "Modo mover mapa ativo: arraste a imagem no tabuleiro." : "Ative Mover mapa para arrastar a imagem no tabuleiro."}
