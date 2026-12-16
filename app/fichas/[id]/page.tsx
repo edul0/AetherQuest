@@ -3,7 +3,7 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
 import { displayFont as cinzel } from "@/src/lib/fonts";
 import {
   ArrowLeft,
@@ -27,7 +27,6 @@ import IdentityBriefing from "@/src/components/ficha/IdentityBriefing";
 import WeaponModsEditor from "@/src/components/ficha/WeaponModsEditor";
 import ChoiceLibrary from "@/src/components/ficha/ChoiceLibrary";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 const DEFAULT_ATTRIBUTE_LAYOUT: AttributeDefinition[] = [
   { id: "agilidade", label: "AGI", nome: "Agilidade" },

@@ -3,14 +3,13 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
 import { displayFont as cinzel } from "@/src/lib/fonts";
 import { Plus, Shield, Swords, Trash2 } from "lucide-react";
 import { isExpiredJwtError, recoverExpiredSession, supabase, withFreshSession } from "@/src/lib/supabase";
 import { OP2_PERFIS, OP2_PRESET_KEY, defaultOp2 } from "@/src/lib/op2";
 import { PRESETS } from "@/src/lib/constants";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
 export default function FichasHubPage() {
   const router = useRouter();

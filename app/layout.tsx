@@ -1,24 +1,10 @@
 import "./globals.css"
 import type { Metadata, Viewport } from "next"
-import { Lora, Share_Tech_Mono } from "next/font/google"
-import { displayFont as cinzel } from "@/src/lib/fonts"
+import { displayFont as cinzel, osdFont as osd, serifFont as lora } from "@/src/lib/fonts"
 import AuthSessionBanner from "@/src/components/auth/AuthSessionBanner"
 import { ArcaneBackdrop } from "@/src/components/ui/ArcaneBackdrop"
 
 // display de cinema (titulos) e mono de camera (timecode, numeros)
-const osd = Share_Tech_Mono({
-  weight: ["400"],
-  subsets: ["latin"],
-  variable: "--font-osd"
-})
-
-const lora = Lora({
-  weight: ["400", "500"],
-  subsets: ["latin"],
-  style: ["normal", "italic"],
-  variable: "--font-lora"
-})
-
 export const metadata: Metadata = {
   title: "AetherQuest",
   description: "Tabletop Virtual Multiplataforma",

@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
 import { Map, Plus } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
 export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = true }: any) {
   const [cenas, setCenas] = useState<any[]>([]);

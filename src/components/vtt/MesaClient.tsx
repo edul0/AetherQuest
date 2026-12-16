@@ -11,7 +11,7 @@ import { sanitizeCombatPayload, sanitizeDamageRequest, sanitizePing, type SafeDa
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
 import { displayFont as cinzel } from "@/src/lib/fonts";
 import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal } from "lucide-react";
 import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
@@ -35,7 +35,6 @@ const Chat = dynamic(() => import("@/src/components/vtt/Chat"), { ssr: false });
 const HandoutViewer = dynamic(() => import("@/src/components/vtt/HandoutViewer"), { ssr: false });
 const InitiativeTracker = dynamic(() => import("@/src/components/vtt/Initiativetracker"), { ssr: false });
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 type MesaRole = "mestre" | "jogador" | null;
 

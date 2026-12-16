@@ -4,11 +4,10 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Camera, Check, Loader2, Shield, Upload, Wand2 } from "lucide-react";
-import { Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
 import { displayFont as cinzel } from "@/src/lib/fonts";
 import { supabase } from "@/src/lib/supabase";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 type TokenImageKey = "portrait" | "top" | "side";
 

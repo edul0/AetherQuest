@@ -1,13 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
 import { displayFont as cinzel } from "@/src/lib/fonts";
 import { BookOpen, Play } from "lucide-react";
 import { getSessionWithTimeout } from "@/src/lib/supabase";
 import TapeIntro from "@/src/components/ui/TapeIntro";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
 
 // o que esta na fita: o que o app faz, na ordem em que aparece numa sessao
 const TAPE_INDEX = [

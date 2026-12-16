@@ -5389,3 +5389,18 @@ body.aq-glitch .aq-mini-pose { animation: aq-glitch 420ms steps(3) 1; }
 .aq-btn-primary, .aq-button-primary { background: var(--aq-amber, #e8a33d) !important; border-color: var(--aq-amber, #e8a33d) !important; color: #14110d !important; box-shadow: none !important; }
 .aq-btn-primary:hover:not(:disabled), .aq-button-primary:hover:not(:disabled) { background: #f2b456 !important; box-shadow: none !important; }
 .aq-btn-primary::after, .aq-button-primary::after { content: none !important; }
+
+/* login na fita: sem sigilo arcano, sem brilho, indicador de aba chapado */
+.aq-login-sigil { display: none !important; }
+.aq-login-title { text-shadow: none !important; filter: none !important; }
+.aq-login-title::before, .aq-login-title::after { content: none !important; }
+.aq-login-tabs-indicator { background: var(--aq-amber, #e8a33d) !important; box-shadow: none !important; }
+
+/* texto chapado (sem degrade) e desaceleracao exponencial no lugar da mola */
+:root { --aq-ease-spring: cubic-bezier(0.16, 1, 0.3, 1); }
+.aq-loader-label, .aq-dice3d-total, .aq-dice3d[data-tone="fumble"] .aq-dice3d-total { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; -webkit-text-fill-color: currentColor !important; }
+.aq-loader-label { color: var(--aq-osd, #efe9dc) !important; font-family: var(--font-osd), monospace; }
+.aq-dice3d-total { color: var(--aq-osd, #efe9dc) !important; }
+.aq-dice3d[data-tone="crit"] .aq-dice3d-total { color: var(--aq-amber, #e8a33d) !important; }
+.aq-dice3d[data-tone="fumble"] .aq-dice3d-total { color: var(--aq-rec, #e5312b) !important; }
+.aq-room-card::before { content: none !important; }
