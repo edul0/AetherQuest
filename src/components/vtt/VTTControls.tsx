@@ -64,7 +64,9 @@ const TOOL_OPTIONS: Array<{ id: VTTToolMode; label: string; icon: typeof MousePo
 ];
 
 // mapas prontos (public/mapas): o mestre adiciona os arquivos e lista aqui
-const PRESET_MAPS: Array<{ id: string; nome: string; url: string }> = [];
+const PRESET_MAPS: Array<{ id: string; nome: string; url: string }> = [
+  { id: "casa-na-floresta", nome: "Casa na floresta", url: "/mapas/casa-na-floresta.webp" },
+];
 
 export default function VTTControls({ cenaId, salaId, preferences, onPreferencesChange, onMapUrlChange }: VTTControlsProps) {
   const [panelOpen, setPanelOpen] = useState(false);
