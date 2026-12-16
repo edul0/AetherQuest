@@ -1,10 +1,9 @@
 import localFont from "next/font/local";
 
-// Big Shoulders (SIL Open Font License), hospedada no projeto: o Google
-// renomeou a familia e o next/font do Next 14 nao a encontra mais.
+// Cinzel (SIL Open Font License), hospedada no projeto como as demais.
 export const displayFont = localFont({
-  src: "../fonts/BigShoulders-latin.woff2",
-  weight: "600 900",
+  src: "../fonts/Cinzel-latin.woff2",
+  weight: "400 900",
   display: "swap",
   variable: "--font-cinzel",
 });
