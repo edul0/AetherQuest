@@ -271,7 +271,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
 
       {panelOpen ? <button className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.35)]" onClick={() => setPanelOpen(false)} aria-label="Fechar chat" /> : null}
 
-      <div className={`${panelOpen ? "block" : "hidden"} aq-vtt-surface fixed inset-x-3 bottom-[86px] z-50 p-3 shadow-[0_16px_48px_rgba(0,0,0,0.45)] backdrop-blur-md lg:inset-x-auto lg:bottom-20 lg:left-4 lg:w-[320px]`}>
+      <div className={`${panelOpen ? "block" : "hidden"} aq-vtt-surface aq-chat-panel fixed inset-x-3 bottom-[86px] z-50 p-3 shadow-[0_16px_48px_rgba(0,0,0,0.45)] backdrop-blur-md lg:inset-x-auto lg:bottom-20 lg:left-4 lg:w-[320px]`}>
         <div className="mb-3 flex items-center justify-between gap-2 text-[var(--aq-accent)]">
           <div className="flex items-center gap-2">
             <MessageSquareText size={16} />
