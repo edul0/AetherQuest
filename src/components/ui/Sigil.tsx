@@ -19,7 +19,7 @@ export function Sigil({ className = "", detail = "full" }: SigilProps) {
       <defs>
         <linearGradient id="aq-sigil-stroke" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#f6e6c5" />
-          <stop offset="55%" stopColor="#e0b15a" />
+          <stop offset="55%" stopColor="#e8a33d" />
           <stop offset="100%" stopColor="#a78bfa" />
         </linearGradient>
       </defs>
@@ -54,7 +54,7 @@ export function Sigil({ className = "", detail = "full" }: SigilProps) {
             const y = 200 + Math.sin(a) * 150;
             return (
               <g key={i}>
-                <circle cx={x} cy={y} r={i % 3 === 0 ? 7 : 4} strokeWidth="1" fill="#19101c" />
+                <circle cx={x} cy={y} r={i % 3 === 0 ? 7 : 4} strokeWidth="1" fill="#12100e" />
                 {i % 3 === 0 ? <circle cx={x} cy={y} r="2" fill="#f6e6c5" stroke="none" /> : null}
               </g>
             );

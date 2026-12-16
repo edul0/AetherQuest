@@ -350,7 +350,7 @@ export default function PixiVTTCanvas({
             willChange: "transform",
           } satisfies React.CSSProperties,
           imgStyle: {
-            border: mode === "standee" ? "none" : "2px solid rgba(224,177,90,0.55)",
+            border: mode === "standee" ? "none" : "2px solid rgba(232,163,61,0.55)",
             borderRadius: mode === "portrait" ? "9999px" : mode === "top" ? "30%" : "0px",
             objectFit: mode === "portrait" ? "cover" : "contain",
             objectPosition: mode === "standee" ? "center bottom" : "center center",
@@ -1015,7 +1015,7 @@ export default function PixiVTTCanvas({
                   const glow = a.flashTone === "heal" ? "80,230,140" : a.flashTone === "miss" ? "230,230,255" : "255,50,60";
                   parts.push(`drop-shadow(0 0 ${(4 + fq * 10).toFixed(0)}px rgba(${glow},${fq.toFixed(2)}))`);
                 }
-                if (meta.selected) parts.push("drop-shadow(0 0 1.5px #e0b15a) drop-shadow(0 0 1.5px #e0b15a) drop-shadow(0 0 10px rgba(224,177,90,0.55))");
+                if (meta.selected) parts.push("drop-shadow(0 0 1.5px #e8a33d) drop-shadow(0 0 1.5px #e8a33d) drop-shadow(0 0 10px rgba(232,163,61,0.55))");
                 pose.style.filter = parts.join(" ");
                 pose.style.opacity = meta.hidden && canEditScene ? "0.55" : "1";
               }
@@ -2033,7 +2033,7 @@ export default function PixiVTTCanvas({
       if (!imageUrl) {
         const body = new PIXI.Container();
         const disc = new PIXI.Graphics();
-        disc.circle(0, 0, baseR * 0.86).fill({ color: Number.parseInt((!token.cor || /^#(8ab8ff|4ad9d9)$/i.test(token.cor) ? "#9a6bff" : token.cor).replace("#", ""), 16) || 0x9a6bff, alpha: 0.95 });
+        disc.circle(0, 0, baseR * 0.86).fill({ color: Number.parseInt((!token.cor || /^#(8ab8ff|4ad9d9)$/i.test(token.cor) ? "#8f8a82" : token.cor).replace("#", ""), 16) || 0x9a6bff, alpha: 0.95 });
         disc.circle(0, 0, baseR * 0.86).stroke({ color: 0xffffff, alpha: 0.18, width: 2 });
         body.addChild(disc);
         const label = new PIXI.Text({ text: initials(token, ficha), style: { fill: 0xffffff, fontSize: Math.max(18, tokenPx * 0.24), fontWeight: "900", align: "center" } });
@@ -2151,7 +2151,7 @@ export default function PixiVTTCanvas({
       style={{
         cursor: scenePreferences.toolMode === "fog" ? "crosshair" : scenePreferences.toolMode === "measure" ? "crosshair" : "default",
         background:
-          "radial-gradient(ellipse 80% 60% at 50% 45%, #1a1220 0%, #0d0a10 55%, #050307 100%)",
+          "radial-gradient(ellipse 80% 60% at 50% 45%, #171512 0%, #0b0a09 55%, #050307 100%)",
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -2355,7 +2355,7 @@ export default function PixiVTTCanvas({
       {measureLine && measureDistanceLabel && (
         <div
           ref={measureElRef}
-          className="pointer-events-none absolute z-50 rounded-2xl border border-yellow-400/40 bg-[#100a12]/90 px-3 py-1.5 text-center backdrop-blur-sm"
+          className="pointer-events-none absolute z-50 rounded-2xl border border-yellow-400/40 bg-[#0f0d0c]/90 px-3 py-1.5 text-center backdrop-blur-sm"
           style={{ transform: "translateX(-50%)" }}
         >
           <div className="text-sm font-black text-yellow-300">{measureDistanceLabel.meters}m</div>
@@ -2365,14 +2365,14 @@ export default function PixiVTTCanvas({
 
       {/* walls mode: dicas e acoes */}
       {scenePreferences.toolMode === "walls" && canEditScene ? (
-        <div className="fixed left-1/2 top-[11rem] z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e0b15a]/20 md:top-[4.6rem] md:max-w-[min(40rem,calc(100vw-34rem))] bg-[#0e0910]/90 px-4 py-2 backdrop-blur-md">
+        <div className="fixed left-1/2 top-[11rem] z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e8a33d]/20 md:top-[4.6rem] md:max-w-[min(40rem,calc(100vw-34rem))] bg-[#0b0a09]/90 px-4 py-2 backdrop-blur-md">
           <div className="text-[10px] font-black uppercase tracking-widest text-white/60">
             {wallEraser ? "Toque numa parede para apagar" : "Arraste para erguer parede · toque nela: porta / abrir"}
           </div>
-          <button type="button" onClick={() => setWallEraser((v) => !v)} aria-pressed={wallEraser} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] transition active:scale-95 ${wallEraser ? "border-[#e0b15a]/60 bg-[#e0b15a]/18 text-[#f3d9a0]" : "border-white/12 text-white/60"}`}>
+          <button type="button" onClick={() => setWallEraser((v) => !v)} aria-pressed={wallEraser} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] transition active:scale-95 ${wallEraser ? "border-[#e8a33d]/60 bg-[#e8a33d]/18 text-[#efe9dc]" : "border-white/12 text-white/60"}`}>
             <Eraser size={12} /> Borracha
           </button>
-          <button type="button" onClick={() => setPlayerPreview((v) => !v)} aria-pressed={playerPreview} title="Ver a cena como os jogadores veem" className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] transition active:scale-95 ${playerPreview ? "border-[#e0b15a]/60 bg-[#e0b15a]/18 text-[#f3d9a0]" : "border-white/12 text-white/60"}`}>
+          <button type="button" onClick={() => setPlayerPreview((v) => !v)} aria-pressed={playerPreview} title="Ver a cena como os jogadores veem" className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] transition active:scale-95 ${playerPreview ? "border-[#e8a33d]/60 bg-[#e8a33d]/18 text-[#efe9dc]" : "border-white/12 text-white/60"}`}>
             <Eye size={12} /> Visão dos jogadores
           </button>
           <button type="button" onClick={() => { if (wallsRef.current.length && window.confirm("Apagar todas as paredes desta cena?")) updateWalls([]); }} className="flex items-center gap-1.5 rounded-full border border-red-400/25 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-red-200/80 transition active:scale-95">
@@ -2384,7 +2384,7 @@ export default function PixiVTTCanvas({
 
       {/* fog mode overlay hint */}
       {scenePreferences.toolMode === "fog" && (
-        <div className="fixed left-1/2 top-[11rem] z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl md:top-[4.6rem] border border-[#e0b15a]/16 bg-[#100a12]/88 px-4 py-2 backdrop-blur-md">
+        <div className="fixed left-1/2 top-[11rem] z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl md:top-[4.6rem] border border-[#e8a33d]/16 bg-[#0f0d0c]/88 px-4 py-2 backdrop-blur-md">
           <div className="text-[10px] font-black uppercase tracking-widest text-white/60">
             Arraste para cobrir · toque em célula coberta para revelar
           </div>
@@ -2394,7 +2394,7 @@ export default function PixiVTTCanvas({
               onClick={toggleAutoReveal}
               aria-pressed={autoReveal}
               title="Personagens de jogador revelam a névoa ao andar"
-              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] transition active:scale-95 ${autoReveal ? "border-[#e0b15a]/55 bg-[#e0b15a]/18 text-[#f8edd6]" : "border-white/12 text-white/50 hover:text-white/80"}`}
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] transition active:scale-95 ${autoReveal ? "border-[#e8a33d]/55 bg-[#e8a33d]/18 text-[#f8edd6]" : "border-white/12 text-white/50 hover:text-white/80"}`}
             >
               {autoReveal ? <Eye size={12} /> : <EyeOff size={12} />}
               Revelar ao andar
@@ -2404,18 +2404,18 @@ export default function PixiVTTCanvas({
       )}
 
       <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_60%,rgba(6,4,6,0.42)_100%)]" />
-      <div className="aq-hud-fade aq-zoom-dock-v2 fixed right-2 top-[128px] z-40 flex items-center gap-1 rounded-full border border-[#e0b15a]/16 bg-[#100a12]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
-        <button className="rounded-full border border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e0b15a]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
+      <div className="aq-hud-fade aq-zoom-dock-v2 fixed right-2 top-[128px] z-40 flex items-center gap-1 rounded-full border border-[#e8a33d]/16 bg-[#0f0d0c]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
+        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
           <Plus size={14} />
         </button>
-        <button className="rounded-full border border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e0b15a]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
+        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
           <Minus size={14} />
         </button>
-        <button className="rounded-full border border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e0b15a]/45 active:scale-90 md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget(computeFraming() ?? { ...DEFAULT_CAMERA }); }} aria-label="Enquadrar a cena">
+        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget(computeFraming() ?? { ...DEFAULT_CAMERA }); }} aria-label="Enquadrar a cena">
           <RotateCcw size={14} />
         </button>
         <button
-          className={`rounded-full border p-2 transition md:p-2.5 ${followCam ? "border-[#e0b15a]/60 bg-[#e0b15a]/20 text-[#f3d9a0]" : "border-[#e0b15a]/18 text-white hover:border-[#e0b15a]/45 active:scale-90"}`}
+          className={`rounded-full border p-2 transition md:p-2.5 ${followCam ? "border-[#e8a33d]/60 bg-[#e8a33d]/20 text-[#efe9dc]" : "border-[#e8a33d]/18 text-white hover:border-[#e8a33d]/45 active:scale-90"}`}
           onClick={() => setFollowCam((v) => !v)}
           aria-label="Câmera segue a ação"
           aria-pressed={followCam}
@@ -2424,7 +2424,7 @@ export default function PixiVTTCanvas({
           {followCam ? <Video size={14} /> : <VideoOff size={14} />}
         </button>
         <button
-          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#e0b15a]/60 bg-[#e0b15a]/20 text-[#f8edd6]" : "border-[#e0b15a]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] hover:border-[#e0b15a]/45 active:scale-90"}`}
+          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#e8a33d]/60 bg-[#e8a33d]/20 text-[#f8edd6]" : "border-[#e8a33d]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] hover:border-[#e8a33d]/45 active:scale-90"}`}
           onClick={() => setPerspective((v) => !v)}
           aria-label="Alternar mesa 3D"
           aria-pressed={perspective}
@@ -2438,7 +2438,7 @@ export default function PixiVTTCanvas({
         </div>
       </div>
       {mapaUrl && !mapSize && !canvasError ? (
-        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#e0b15a]/20 bg-[#100a12]/85 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.22em] text-[#f3deb3] backdrop-blur-md">
+        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#e8a33d]/20 bg-[#0f0d0c]/85 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.22em] text-[#f3deb3] backdrop-blur-md">
           Carregando mapa...
         </div>
       ) : null}

@@ -102,7 +102,7 @@ const KITS: Record<string, Kit> = {
     pericias: ["Ocultismo", "Vontade", "Percepção"],
     ataque: { nome: "Toque do saber", pericia: "Luta", tipo: "Conhecimento", alcance: "Adjacente" },
     habilidade: { nome: "Presença perturbadora", desc: "Quem vê a criatura pela primeira vez faz Vontade ou perde Sanidade.", dado: "1d6" },
-    glow: "#e0b15a",
+    glow: "#e8a33d",
     shape: "wraith",
   },
   Energia: {
@@ -110,7 +110,7 @@ const KITS: Record<string, Kit> = {
     pericias: ["Reflexos", "Acrobacia", "Iniciativa"],
     ataque: { nome: "Descarga caótica", pericia: "Pontaria", tipo: "Energia", alcance: "Curto" },
     habilidade: { nome: "Imprevisível", desc: "No início de cada rodada, role 1d6: com 6 a criatura age duas vezes nesta rodada.", dado: "1d6" },
-    glow: "#9a6bff",
+    glow: "#8f8a82",
     shape: "wraith",
   },
   Medo: {

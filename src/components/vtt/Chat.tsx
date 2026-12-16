@@ -258,7 +258,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     <>
       <button
         onClick={() => setPanelOpen(true)}
-        className="aq-hud-fade aq-chat-toggle fixed bottom-[92px] left-3 z-50 flex h-11 items-center gap-2 rounded-[0.85rem] border border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.88)] px-3 text-[9px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md lg:bottom-4 lg:left-4"
+        className="aq-hud-fade aq-chat-toggle fixed bottom-[92px] left-3 z-50 flex h-11 items-center gap-2 rounded-[0.85rem] border border-[var(--aq-border-strong)] bg-[rgba(11,10,9,0.88)] px-3 text-[9px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md lg:bottom-4 lg:left-4"
       >
         <MessageSquareText size={15} />
         Chat
@@ -402,8 +402,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
                   key={`${message.id ?? "msg"}-${index}`}
                   className={`rounded-[0.75rem] border px-3 py-2 text-sm text-[var(--aq-title)] ${
                     isRoll
-                      ? "border-[rgba(224,177,90,0.35)] bg-[rgba(224,177,90,0.08)]"
-                      : "border-[var(--aq-border)] bg-[rgba(17,12,19,0.88)]"
+                      ? "border-[rgba(232,163,61,0.35)] bg-[rgba(232,163,61,0.08)]"
+                      : "border-[var(--aq-border)] bg-[rgba(17,15,13,0.88)]"
                   }`}
                 >
                   {message.author_name ? (

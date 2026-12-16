@@ -1,46 +1,35 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Cinzel, Inter } from "next/font/google";
-import { BookOpen, CloudFog, Dices, Map, Play, Swords } from "lucide-react";
+import { Inter } from "next/font/google";
+import { displayFont as cinzel } from "@/src/lib/fonts";
+import { BookOpen, Play } from "lucide-react";
 import { getSessionWithTimeout } from "@/src/lib/supabase";
-import { Sigil } from "@/src/components/ui/Sigil";
+import TapeIntro from "@/src/components/ui/TapeIntro";
 
-const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
 
-const FEATURES = [
-  {
-    icon: Map,
-    title: "Mesa em perspectiva",
-    text: "Tabuleiro inclinado com personagens em pé que respiram. Toque para selecionar e arraste para mover.",
-  },
-  {
-    icon: Dices,
-    title: "Dados na tela",
-    text: "Rolagens cinematográficas para a mesa inteira, do d4 ao d100, com fórmulas livres.",
-  },
-  {
-    icon: Swords,
-    title: "Combate no tabuleiro",
-    text: "O atacante avança, o alvo sente o golpe e o dano sobe na hora para todo mundo ver.",
-  },
-  {
-    icon: CloudFog,
-    title: "Névoa e escuridão",
-    text: "Esconda o mapa, revele conforme o grupo anda e deixe só a luz dos personagens acesa.",
-  },
+// o que esta na fita: o que o app faz, na ordem em que aparece numa sessao
+const TAPE_INDEX = [
+  { tc: "00:00:12", title: "A mesa", text: "Mapa inclinado, personagens em pé, névoa e escuridão que só as lanternas cortam." },
+  { tc: "00:03:47", title: "A ficha", text: "Ordem Paranormal, o playtest do Ordem 2 e D&D 5e, cada um rolando pela própria regra." },
+  { tc: "00:09:20", title: "Os dados", text: "Rolagens em 3D para a mesa inteira, do d4 ao d100." },
+  { tc: "00:14:05", title: "O combate", text: "Iniciativa compartilhada, críticos, resistências e o mestre aprovando cada golpe." },
+  { tc: "00:21:33", title: "As criaturas", text: "Um bestiário inteiro, pronto para entrar em cena com ficha." },
 ];
 
-const PINS = [
-  { x: "22%", y: "38%", c: "#e0b15a", d: "0s" },
-  { x: "58%", y: "62%", c: "#a78bfa", d: "0.8s" },
-  { x: "74%", y: "30%", c: "#f0c27a", d: "1.6s" },
-];
+const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function HomePage() {
   const router = useRouter();
   const [going, setGoing] = useState<string | null>(null);
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const go = async (path: string) => {
     if (going) return;
@@ -59,77 +48,62 @@ export default function HomePage() {
     }
   };
 
+  const stamp = now
+    ? `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}  ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+    : "";
+
   return (
-    <main className={`aq-page aq-home ${inter.className}`}>
-      <header className="aq-home-nav aq-rise" style={{ "--i": 0 } as React.CSSProperties}>
-        <div className="flex items-center gap-2.5">
-          <Sigil detail="simple" className="h-8 w-8" />
-          <span className={`${cinzel.className} text-sm font-black tracking-[0.22em] text-[var(--aq-title)]`}>AETHERQUEST</span>
-        </div>
-        <button type="button" onClick={() => void go("/mesa")} className="aq-button-secondary aq-button-compact">
-          Entrar
-        </button>
-      </header>
+    <main className={`aq-page aq-tape-home ${inter.className}`}>
+      <TapeIntro />
 
-      <section className="aq-home-hero">
-        <div className="aq-home-sigil" aria-hidden="true">
-          <Sigil />
-        </div>
+      <section className="aq-tape-frame">
+        <span className="aq-vf-corner" data-pos="tl" aria-hidden="true" />
+        <span className="aq-vf-corner" data-pos="tr" aria-hidden="true" />
+        <span className="aq-vf-corner" data-pos="bl" aria-hidden="true" />
+        <span className="aq-vf-corner" data-pos="br" aria-hidden="true" />
 
-        <div className="aq-rise" style={{ "--i": 1 } as React.CSSProperties}>
-          <span className="aq-kicker">Mesa virtual de RPG · PC e celular</span>
-        </div>
+        <header className="aq-tape-osd aq-tape-osd-top">
+          <span className="aq-tape-rec"><i aria-hidden="true" /> REC</span>
+          <span suppressHydrationWarning>{stamp}</span>
+        </header>
 
-        <h1 className={`${cinzel.className} aq-home-title aq-rise`} style={{ "--i": 2 } as React.CSSProperties}>
-          <span className="aq-title-glow">Aether</span>
-          <span className="aq-shimmer-text">Quest</span>
-        </h1>
-
-        <p className="aq-home-lead aq-rise" style={{ "--i": 3 } as React.CSSProperties}>
-          Terror, mistério e combate na mesma mesa. Mapa em perspectiva, dados na tela e a sessão inteira sincronizada em tempo real.
-        </p>
-
-        <div className="aq-home-ctas aq-rise" style={{ "--i": 4 } as React.CSSProperties}>
-          <button type="button" onClick={() => void go("/mesa")} disabled={Boolean(going)} className="aq-button-primary aq-home-cta">
-            <Play size={15} className="fill-current" />
-            {going === "/mesa" ? "Abrindo o portal..." : "Abrir a mesa"}
-          </button>
-          <button type="button" onClick={() => void go("/fichas")} disabled={Boolean(going)} className="aq-button-secondary aq-home-cta">
-            <BookOpen size={15} />
-            {going === "/fichas" ? "Abrindo..." : "Minhas fichas"}
-          </button>
-        </div>
-
-        <div className="aq-home-board aq-rise" style={{ "--i": 5 } as React.CSSProperties} aria-hidden="true">
-          <div className="aq-home-board-plane">
-            <div className="aq-home-board-grid" />
-            {PINS.map((pin) => (
-              <span
-                key={pin.x}
-                className="aq-home-pin"
-                style={{ left: pin.x, top: pin.y, "--pin": pin.c, animationDelay: pin.d } as React.CSSProperties}
-              />
-            ))}
+        <div className="aq-tape-hero">
+          <h1 className={`${cinzel.className} aq-tape-title`}>AetherQuest</h1>
+          <p className="aq-tape-lead">
+            Mesa virtual para RPG de mistério. Ordem Paranormal, D&amp;D e o que mais o seu grupo jogar, no PC e no celular, ao vivo.
+          </p>
+          <div className="aq-tape-ctas">
+            <button type="button" onClick={() => void go("/mesa")} disabled={Boolean(going)} className="aq-tape-cta aq-tape-cta-main">
+              <Play size={16} className="fill-current" />
+              {going === "/mesa" ? "Abrindo..." : "Abrir a mesa"}
+            </button>
+            <button type="button" onClick={() => void go("/fichas")} disabled={Boolean(going)} className="aq-tape-cta">
+              <BookOpen size={16} />
+              {going === "/fichas" ? "Abrindo..." : "Minhas fichas"}
+            </button>
           </div>
         </div>
+
+        <footer className="aq-tape-osd aq-tape-osd-bottom">
+          <span>SP · CH 01</span>
+          <span>role para ver a fita</span>
+        </footer>
       </section>
 
-      <section className="aq-home-features">
-        {FEATURES.map((feature, index) => {
-          const Icon = feature.icon;
-          return (
-            <article key={feature.title} className="aq-surface aq-lift aq-rise aq-home-feature" style={{ "--i": 6 + index } as React.CSSProperties}>
-              <div className="aq-home-feature-icon">
-                <Icon size={20} strokeWidth={1.7} />
-              </div>
-              <h3 className={`${cinzel.className} text-base font-black tracking-[0.08em] text-[var(--aq-title)]`}>{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--aq-text-muted)]">{feature.text}</p>
-            </article>
-          );
-        })}
+      <section className="aq-tape-index" aria-label="O que tem na mesa">
+        <h2 className={`${cinzel.className} aq-tape-index-title`}>Nesta fita</h2>
+        <ol>
+          {TAPE_INDEX.map((item) => (
+            <li key={item.tc}>
+              <span className="aq-tape-tc">{item.tc}</span>
+              <h3 className={cinzel.className}>{item.title}</h3>
+              <p>{item.text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      <footer className="aq-home-footer">Feito para mestres e jogadores que gostam de um bom susto.</footer>
+      <footer className="aq-tape-footer">Para mestres e jogadores que gostam de um bom susto.</footer>
     </main>
   );
 }

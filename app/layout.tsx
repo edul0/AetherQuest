@@ -1,13 +1,15 @@
 import "./globals.css"
 import type { Metadata, Viewport } from "next"
-import { Cinzel, Lora } from "next/font/google"
+import { Lora, Share_Tech_Mono } from "next/font/google"
+import { displayFont as cinzel } from "@/src/lib/fonts"
 import AuthSessionBanner from "@/src/components/auth/AuthSessionBanner"
 import { ArcaneBackdrop } from "@/src/components/ui/ArcaneBackdrop"
 
-const cinzel = Cinzel({
-  weight: ["400", "700", "900"],
+// display de cinema (titulos) e mono de camera (timecode, numeros)
+const osd = Share_Tech_Mono({
+  weight: ["400"],
   subsets: ["latin"],
-  variable: "--font-cinzel"
+  variable: "--font-osd"
 })
 
 const lora = Lora({
@@ -41,7 +43,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0d0a10",
+  themeColor: "#0b0a09",
 }
 
 export default function RootLayout({
@@ -51,7 +53,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR">
-      <body className={`${cinzel.variable} ${lora.variable} text-[#e9dec9]`}>
+      <body className={`${cinzel.variable} ${lora.variable} ${osd.variable} text-[#efe9dc]`}>
         <ArcaneBackdrop />
         <AuthSessionBanner />
         {children}
