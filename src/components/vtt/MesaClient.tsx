@@ -68,6 +68,8 @@ type FichaListItem = {
 
 type MesaClientProps = {
   inviteCode?: string;
+  /** lado escolhido na tela inicial (fita do mestre ou do jogador) */
+  initialRole?: "mestre" | "jogador";
 };
 
 type RecentSession = {
@@ -326,13 +328,13 @@ function monsterFichaDados(monster: BestiaryMonster) {
   };
 }
 
-export default function MesaClient({ inviteCode }: MesaClientProps) {
+export default function MesaClient({ inviteCode, initialRole }: MesaClientProps) {
   const router = useRouter();
   const [salas, setSalas] = useState<Sala[]>([]);
   const [cenas, setCenas] = useState<Cena[]>([]);
   const [fichas, setFichas] = useState<FichaListItem[]>([]);
   const [tokens, setTokens] = useState<Token[]>([]);
-  const [role, setRole] = useState<MesaRole>(inviteCode ? "jogador" : null);
+  const [role, setRole] = useState<MesaRole>(inviteCode ? "jogador" : initialRole ?? null);
   const [loading, setLoading] = useState(true);
   const [authReady, setAuthReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);

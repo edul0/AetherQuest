@@ -693,8 +693,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                   </button>
 
                   {showAttackBuilder ? (
-                  <div className="mt-2.5 grid min-w-0 gap-2">
-                    <label className="grid min-w-0 gap-1">
+                  <div className="mt-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+                    <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                       <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Alvo</span>
                       <select
                         value={cinematicTargetId}
@@ -739,7 +739,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     ) : null}
                     <div className="grid grid-cols-[minmax(0,1fr)_56px_minmax(0,1fr)] gap-2">
                       {fichaEfetiva?.sistema_preset === ORDEM1_PRESET_KEY || fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? (
-                        <label className="grid min-w-0 gap-1">
+                        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Teste</span>
                           <select
                             value={attackSkill}
@@ -753,7 +753,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                           </select>
                         </label>
                       ) : (
-                        <label className="grid min-w-0 gap-1">
+                        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Acerto</span>
                           <input
                             value={attackFormula}
@@ -764,7 +764,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                           />
                         </label>
                       )}
-                      <label className="grid min-w-0 gap-1">
+                      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                         <span className="text-center text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">{fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? "DT" : "Bonus"}</span>
                         <input
                           type="number"
@@ -775,7 +775,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                           title="Bonus de ataque"
                         />
                       </label>
-                      <label className="grid min-w-0 gap-1">
+                      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                         <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Dano</span>
                         <input
                           value={damageFormula}

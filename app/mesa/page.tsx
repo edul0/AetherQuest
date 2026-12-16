@@ -4,6 +4,7 @@ type MesaPageProps = {
   searchParams?: {
     convite?: string;
     invite?: string;
+    papel?: string;
   };
 };
 
@@ -15,5 +16,7 @@ export default function MesaPage({ searchParams }: MesaPageProps) {
         ? searchParams.invite
         : undefined;
 
-  return <MesaClient inviteCode={inviteCode} />;
+  const papel = searchParams?.papel === "mestre" || searchParams?.papel === "jogador" ? searchParams.papel : undefined;
+
+  return <MesaClient inviteCode={inviteCode} initialRole={papel} />;
 }

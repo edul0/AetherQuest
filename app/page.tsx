@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { displayFont as cinzel, bodyFont as inter } from "@/src/lib/fonts";
-import { BookOpen, CloudFog, Dices, Map, Play, Swords } from "lucide-react";
+import { displayFont as cinzel, bodyFont as inter, osdFont as osd } from "@/src/lib/fonts";
+import TapeDeck from "@/src/components/home/TapeDeck";
+import { CloudFog, Dices, Map, Swords } from "lucide-react";
 import { getSessionWithTimeout } from "@/src/lib/supabase";
 import { Sigil } from "@/src/components/ui/Sigil";
 
@@ -28,12 +29,6 @@ const FEATURES = [
     title: "Névoa e escuridão",
     text: "Esconda o mapa, revele conforme o grupo anda e deixe só a luz dos personagens acesa.",
   },
-];
-
-const PINS = [
-  { x: "22%", y: "38%", c: "#e0b15a", d: "0s" },
-  { x: "58%", y: "62%", c: "#a78bfa", d: "0.8s" },
-  { x: "74%", y: "30%", c: "#f0c27a", d: "1.6s" },
 ];
 
 export default function HomePage() {
@@ -69,48 +64,7 @@ export default function HomePage() {
         </button>
       </header>
 
-      <section className="aq-home-hero">
-        <div className="aq-home-sigil" aria-hidden="true">
-          <Sigil />
-        </div>
-
-        <div className="aq-rise" style={{ "--i": 1 } as React.CSSProperties}>
-          <span className="aq-kicker">Mesa virtual de RPG · PC e celular</span>
-        </div>
-
-        <h1 className={`${cinzel.className} aq-home-title aq-rise`} style={{ "--i": 2 } as React.CSSProperties}>
-          <span className="aq-title-glow">Aether</span>
-          <span className="aq-shimmer-text">Quest</span>
-        </h1>
-
-        <p className="aq-home-lead aq-rise" style={{ "--i": 3 } as React.CSSProperties}>
-          Terror, mistério e combate na mesma mesa. Mapa em perspectiva, dados na tela e a sessão inteira sincronizada em tempo real.
-        </p>
-
-        <div className="aq-home-ctas aq-rise" style={{ "--i": 4 } as React.CSSProperties}>
-          <button type="button" onClick={() => void go("/mesa")} disabled={Boolean(going)} className="aq-button-primary aq-home-cta">
-            <Play size={15} className="fill-current" />
-            {going === "/mesa" ? "Abrindo o portal..." : "Abrir a mesa"}
-          </button>
-          <button type="button" onClick={() => void go("/fichas")} disabled={Boolean(going)} className="aq-button-secondary aq-home-cta">
-            <BookOpen size={15} />
-            {going === "/fichas" ? "Abrindo..." : "Minhas fichas"}
-          </button>
-        </div>
-
-        <div className="aq-home-board aq-rise" style={{ "--i": 5 } as React.CSSProperties} aria-hidden="true">
-          <div className="aq-home-board-plane">
-            <div className="aq-home-board-grid" />
-            {PINS.map((pin) => (
-              <span
-                key={pin.x}
-                className="aq-home-pin"
-                style={{ left: pin.x, top: pin.y, "--pin": pin.c, animationDelay: pin.d } as React.CSSProperties}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
+      <TapeDeck titleClass={cinzel.className} osdClass={osd.className} going={going} onGo={(path) => void go(path)} />
 
       <section className="aq-home-features">
         {FEATURES.map((feature, index) => {
