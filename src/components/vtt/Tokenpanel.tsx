@@ -422,10 +422,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     setLoading(false);
   };
 
-  const alterarStatus = async (key: CombatResourceKey, delta: number) => {
-    if (!token?.ficha_id || !fichaEfetiva) return;
-    await aplicarCombate(delta < 0 ? "damage" : "heal", key, Math.abs(delta), 0);
-  };
+
 
   const executarAtaqueCinematico = async () => {
     if (!token || !fichaEfetiva) return;
@@ -803,12 +800,6 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     {lastCombatResult}
                   </div>
                 ) : null}
-                <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => alterarStatus("pe", -1)} disabled={loading || !pe} className="rounded-lg border border-[rgba(224,177,90,0.25)] bg-[rgba(224,177,90,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] disabled:opacity-40">-1 PE</button>
-                  <button onClick={() => alterarStatus("pe", 1)} disabled={loading || !pe} className="rounded-lg border border-[rgba(224,177,90,0.25)] bg-[rgba(224,177,90,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-accent)] disabled:opacity-40">+1 PE</button>
-                  <button onClick={() => alterarStatus("sanidade", -1)} disabled={loading || !sanidade} className="rounded-lg border border-[rgba(192,132,252,0.25)] bg-[rgba(192,132,252,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[#d8b4fe] disabled:opacity-40">-1 SAN</button>
-                  <button onClick={() => alterarStatus("sanidade", 1)} disabled={loading || !sanidade} className="rounded-lg border border-[rgba(192,132,252,0.25)] bg-[rgba(192,132,252,0.08)] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-[#d8b4fe] disabled:opacity-40">+1 SAN</button>
-                </div>
               </div>
             </div>
           </div>

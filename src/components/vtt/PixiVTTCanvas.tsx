@@ -2139,11 +2139,10 @@ export default function PixiVTTCanvas({
 
   const statusText = {
     map: "Reposicionando cena",
-    pan: "Câmera livre",
     measure: "Régua de medição",
     fog: "Névoa de guerra",
-    select: "Tokens cinemáticos",
-  }[scenePreferences.toolMode] ?? "Tokens cinemáticos";
+    select: "",
+  }[scenePreferences.toolMode] ?? "";
 
   return (
     <div
