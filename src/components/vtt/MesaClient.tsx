@@ -1878,7 +1878,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         <div className="aq-hud-topbar">
           <button onClick={() => router.push("/")} className="aq-hud-icon" aria-label="Voltar"><ArrowLeft size={17} /></button>
           <div className="aq-hud-brand">
-            <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{role === "mestre" ? "Dominio do Mestre" : "Mesa do Jogador"}</div>
+            <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{salaAtiva?.nome || (role === "mestre" ? "Mesa do mestre" : "Mesa do jogador")}</div>
           </div>
           <button onClick={() => setSoundOn((current) => !current)} className="aq-hud-icon" aria-label="Som da mesa" aria-pressed={soundOn} title={soundOn ? "Silenciar som da mesa" : "Ligar som da mesa"}>{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
           {role === "mestre" ? <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button> : null}
@@ -2533,20 +2533,21 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   key={token.id}
                   onClick={() => setSelectedToken(token)}
                   data-active={selectedToken?.id === token.id}
-                  className="aq-roster-card"
+                  data-low={hp <= 0.25}
+                  className="aq-dossier"
+                  style={{ ["--hp" as string]: hp }}
+                  title={`${ficha?.nome_personagem ?? token.nome} · Vida ${vida ? `${vida.atual}/${vida.max}` : "--"}${isMaster && sanidade ? ` · SAN ${sanidade.atual}/${sanidade.max}` : ""}${isMaster && pe ? ` · PE ${pe.atual}/${pe.max}` : ""}`}
                 >
-                  <div className="flex items-center gap-2">
-                    {ficha?.avatar_url ? <img src={ficha.avatar_url} alt={ficha.nome_personagem} className="h-10 w-10 rounded-[0.8rem] object-cover" /> : <div className="flex h-10 w-10 items-center justify-center rounded-[0.8rem] text-xs font-black text-white" style={{ background: !token.cor || /^#(8ab8ff|4ad9d9)$/i.test(token.cor) ? "#e0b15a" : token.cor, color: "#140c06" }}>{initials}</div>}
-                    <div className="min-w-0">
-                      <div className="truncate text-[11px] font-black uppercase tracking-[0.08em] text-[var(--aq-title)]">{isMaster || ficha?.user_id !== currentUserId ? ficha?.nome_personagem ?? token.nome : "Sua vida"}</div>
-                      <div className="truncate text-[8px] uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">{isMaster ? token.nome : ficha?.nome_personagem ?? token.nome}</div>
-                    </div>
-                  </div>
-                  <div className="mt-2 h-1.5 rounded-full bg-white/10"><div className="h-1.5 rounded-full bg-gradient-to-r from-emerald-500 via-lime-400 to-red-500" style={{ width: `${hp * 100}%` }} /></div>
-                  <div className="mt-1 text-[8px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">
-                    VIDA {vida ? `${vida.atual}/${vida.max}` : "--"} {isMaster && pe ? `PE ${pe.atual}/${pe.max}` : ""} {isMaster && sanidade ? `SAN ${sanidade.atual}/${sanidade.max}` : ""}
-                  </div>
-                  {isMaster && token.ficha_id ? <span onClick={(event) => { event.stopPropagation(); setFichaDrawerId(token.ficha_id!); }} className="mt-2 flex w-full items-center justify-center gap-1 rounded-[12px] border border-[var(--aq-border)] px-2 py-1 text-[8px] font-black uppercase tracking-[0.14em] text-[var(--aq-text-muted)]"><ScrollText size={10} /> Ficha</span> : null}
+                  <span className="aq-dossier-ring">
+                    {ficha?.avatar_url ? <img src={ficha.avatar_url} alt="" /> : <em>{initials}</em>}
+                  </span>
+                  <span className="aq-dossier-name">{!isMaster && ficha?.user_id === currentUserId ? "Você" : ficha?.nome_personagem ?? token.nome}</span>
+                  <span className="aq-dossier-hp">{vida ? `${vida.atual}/${vida.max}` : "--"}</span>
+                  {isMaster && token.ficha_id ? (
+                    <span role="button" tabIndex={0} aria-label="Abrir ficha" className="aq-dossier-sheet" onClick={(event) => { event.stopPropagation(); setFichaDrawerId(token.ficha_id!); }}>
+                      <ScrollText size={11} />
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
