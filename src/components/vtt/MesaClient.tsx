@@ -2059,15 +2059,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
         </section>
       ) : null}
 
-      <div className={activeMesa ? `${shellOpen ? "block" : "hidden"} fixed inset-x-3 bottom-3 z-50 max-h-[72svh] lg:inset-x-auto lg:bottom-5 lg:left-4 lg:top-20 lg:max-h-none lg:w-[340px]` : "hidden"}>
+      <div className={activeMesa ? `${shellOpen ? "block" : "hidden"} aq-shell-sheet fixed inset-x-3 bottom-3 z-50 max-h-[72svh] lg:inset-x-auto lg:bottom-5 lg:left-4 lg:top-20 lg:max-h-none lg:w-[340px]` : "hidden"}>
         <div className={activeMesa ? "aq-scrollbar pointer-events-auto max-h-[72svh] overflow-y-auto aq-vtt-surface p-4 lg:h-full lg:max-h-none" : "aq-panel pointer-events-auto p-5 md:p-6"}>
-          <div className="flex items-start justify-between gap-4">
+          {!activeMesa ? <div className="flex items-start justify-between gap-4">
             <div>
               <div className="aq-kicker">Bridge Deck</div>
               <h1 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.06em] text-[var(--aq-title)] lg:text-3xl`}>Mesa Tatica</h1>
               <p className="mt-2 text-xs leading-relaxed text-[var(--aq-text-muted)]">Sessão online, cenas e tokens em tempo real.</p>
             </div>
-          </div>
+          </div> : null}
 
           {mesaError ? (
             <Alert 
@@ -2086,7 +2086,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             />
           ) : null}
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className={activeMesa ? "flex justify-end" : "mt-4 flex flex-wrap gap-2"}>
+            {!activeMesa ? <>
             <Button 
               variant={role === "mestre" ? "primary" : "secondary"}
               onClick={() => { setRole("mestre"); setJoinedAsPlayer(false); }}
@@ -2100,6 +2101,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
             >
               <Users size={14} className="mr-1" /> Jogador
             </Button>
+            </> : null}
             
             {activeMesa ? (
               <Button 
@@ -2182,6 +2184,8 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                 </Card>
               ) : null}
 
+              {/* trocar de campanha e na tela inicial; dentro da sessao a lista so atrapalha */}
+              {!activeMesa ? (
               <Card>
                 <CardHeader className="border-b border-aq-strong/30 flex items-center justify-between">
                   <div>
@@ -2246,25 +2250,9 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   )}
                 </CardContent>
               </Card>
+              ) : null}
 
-              <StatGrid columns={3}>
-                <StatCard
-                  icon={<Layers3 size={18} />}
-                  label="Cenas"
-                  value={cenas.length}
-                />
-                <StatCard
-                  icon={<Crosshair size={18} />}
-                  label="Tokens"
-                  value={tokens.length}
-                />
-                <StatCard
-                  icon={<Sparkles size={18} />}
-                  label="Mapa"
-                  value={cenaAtiva?.mapa_url ? "Online" : "Sem mapa"}
-                  variant={cenaAtiva?.mapa_url ? "success" : "secondary"}
-                />
-              </StatGrid>
+              {/* contadores de cenas/tokens/mapa removidos: nao ajudavam a jogar */}
 
               <Card>
                 <CardHeader className="border-b border-aq-strong/30">
@@ -2410,6 +2398,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
 
           {role === "jogador" ? (
             <div className="mt-6 space-y-4">
+              {!activeMesa ? <>
               <Card>
                 <CardHeader>
                   <h3 className="text-sm font-semibold uppercase tracking-wider">Entrada Rápida</h3>
@@ -2449,6 +2438,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
                   </div>
                 </div>
               ) : null}
+              </> : null}
               {joinedAsPlayer ? (
                 <Card>
                   <CardHeader>
