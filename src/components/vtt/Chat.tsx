@@ -95,14 +95,20 @@ type ChatProps = {
 export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [manualMessage, setManualMessage] = useState("");
-  const [diceFormula, setDiceFormula] = useState("1d20");
   const [sending, setSending] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [chatTab, setChatTab] = useState<"mensagens" | "dados">("dados");
   // a barra inferior do celular abre este painel por evento
   useEffect(() => {
     const open = () => setPanelOpen((current) => !current);
+    // fecha quando outro painel abre (o proprio botao alterna sozinho)
+    const close = (event: Event) => { if ((event as CustomEvent<{ keep?: string }>).detail?.keep !== "chat") setPanelOpen(false); };
     window.addEventListener("aq:open-chat", open);
-    return () => window.removeEventListener("aq:open-chat", open);
+    window.addEventListener("aq:close-panels", close);
+    return () => {
+      window.removeEventListener("aq:open-chat", open);
+      window.removeEventListener("aq:close-panels", close);
+    };
   }, []);
   const [unseenCount, setUnseenCount] = useState(0);
   // monte de dados escolhido: { lados: quantidade } — mistura livre
@@ -168,25 +174,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     setSending(false);
   };
 
-  const rollDice = async (dice: string) => {
-    const result = rollDiceFormula(dice);
-    if (!result) {
-      alert("Formula inválida. Use exemplos como 1d20, 2d6+3 ou 1d8-1.");
-      return;
-    }
 
-    setPanelOpen(false); // abre o palco para os dados
-    onCinematicRoll?.({
-      id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      author: authorName?.trim() || "Aventureiro",
-      formula: dice.trim(),
-      total: result.total,
-      natural: result.natural,
-      dice: result.dice,
-      pick: "sum",
-    });
-    await publishMessage(`Rolou ${dice}: ${result.total} (${result.summary})`, "roll");
-  };
 
   const poolEntries = DIE_TYPES.filter((sides) => (pool[sides] ?? 0) > 0).map((sides) => ({ sides, qty: pool[sides] }));
   const poolCount = poolEntries.reduce((sum, entry) => sum + entry.qty, 0);
@@ -289,11 +277,16 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
             <MessageSquareText size={16} />
             <span className="aq-kicker">Canal da Mesa</span>
           </div>
+          <div className="aq-chat-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={chatTab === "mensagens"} data-active={chatTab === "mensagens"} onClick={() => setChatTab("mensagens")}>Mensagens</button>
+            <button type="button" role="tab" aria-selected={chatTab === "dados"} data-active={chatTab === "dados"} onClick={() => setChatTab("dados")}>Dados</button>
+          </div>
           <button onClick={() => setPanelOpen(false)} className="rounded-[0.75rem] border border-[var(--aq-border)] p-2 text-[var(--aq-text-muted)]">
             <X size={15} />
           </button>
         </div>
 
+        {chatTab === "dados" ? (
         <div className="mb-3 aq-dice-tray">
           {/* toque para adicionar ao monte (mistura livre de dados) */}
           <div className="aq-dice-row">
@@ -375,25 +368,11 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
             {poolCount ? `Rolar ${poolFormula}${modeLabel}` : "Escolha os dados"}
           </button>
 
-          {/* formula livre (avancado) */}
-          <div className="flex gap-2">
-            <input
-              value={diceFormula}
-              onChange={(event) => setDiceFormula(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") rollDice(diceFormula);
-              }}
-              placeholder="Fórmula livre: 2d6+1d8+3"
-              inputMode="text"
-              autoCapitalize="none"
-              className="aq-input !rounded-[0.75rem] !px-3 !py-2 text-sm"
-            />
-            <button onClick={() => rollDice(diceFormula)} className="aq-button-secondary !px-3 !py-2" disabled={sending}>
-              <Dice5 size={12} />
-            </button>
-          </div>
         </div>
+        ) : null}
 
+        {chatTab === "mensagens" ? (
+        <>
         <div className="mb-3 flex gap-2">
           <input
             value={manualMessage}
@@ -403,7 +382,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
                 sendManualMessage();
               }
             }}
-            placeholder="Anotacao, narracao ou resultado manual"
+            placeholder="Escreva uma mensagem"
             className="aq-input !rounded-[0.75rem] !px-3 !py-2 text-sm"
           />
           <button onClick={sendManualMessage} className="aq-button-primary !px-3 !py-2" disabled={sending}>
@@ -412,7 +391,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
           </button>
         </div>
 
-        <div className="aq-scrollbar max-h-48 space-y-2 overflow-y-auto pr-1 md:max-h-56">
+        <div className="aq-scrollbar aq-chat-log space-y-2 overflow-y-auto pr-1">
           {messages.length === 0 ? (
             <div className="text-xs uppercase tracking-[0.22em] text-[var(--aq-text-muted)]">Sem mensagens ainda.</div>
           ) : (
@@ -440,6 +419,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
             })
           )}
         </div>
+        </>
+        ) : null}
       </div>
     </>
   );
