@@ -233,6 +233,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   const [op2Dt, setOp2Dt] = useState(7);
   const [damageFormula, setDamageFormula] = useState("");
   const [showAttackBuilder, setShowAttackBuilder] = useState(false);
+  // abas do painel: acoes de jogo primeiro; gestao do token separada
+  const [panelTab, setPanelTab] = useState<"acoes" | "gerenciar">("acoes");
 
   // alvo escolhido pelo menu circular de outro token no mapa
   useEffect(() => {
@@ -240,6 +242,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       const tokenId = (event as CustomEvent<{ tokenId?: string }>).detail?.tokenId;
       if (typeof tokenId !== "string" || tokenId === token?.id) return;
       setCinematicTargetId(tokenId);
+      setPanelTab("acoes");
       setShowAttackBuilder(true);
     };
     window.addEventListener("aq:combat-target", onTarget);
@@ -573,25 +576,32 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid #35223c", background: "rgba(11,7,12,0.72)" }}>
         <div className="flex items-center gap-2">
           <div className="h-3 w-3 rounded-full ring-1 ring-white/20" style={{ backgroundColor: token.cor || "#ef4444" }} />
-          <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: "#e0b15a" }}>Token</span>
+          <span className="truncate text-[12px] font-black uppercase tracking-[0.14em]" style={{ color: "#f3dfb2" }}>{fichaEfetiva?.nome_personagem || token.nome}</span>
         </div>
-        <button onClick={onClose} className="text-[#a3895c] transition-colors hover:text-[#e0b15a]">
-          <X size={14} />
-        </button>
+        <div className="flex items-center gap-1.5">
+          {token.ficha_id ? (
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("aq:open-ficha", { detail: { fichaId: token.ficha_id } }))} className="aq-tp-iconbtn" aria-label="Abrir ficha" title="Abrir ficha">
+              <ScrollText size={15} />
+            </button>
+          ) : null}
+          <button onClick={onClose} className="aq-tp-iconbtn" aria-label="Fechar painel">
+            <X size={15} />
+          </button>
+        </div>
+      </div>
+      <div className="aq-tp-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={panelTab === "acoes"} data-active={panelTab === "acoes"} onClick={() => setPanelTab("acoes")}>Ações</button>
+        <button type="button" role="tab" aria-selected={panelTab === "gerenciar"} data-active={panelTab === "gerenciar"} onClick={() => setPanelTab("gerenciar")}>Gerenciar</button>
       </div>
 
       <div className="aq-scrollbar max-h-[calc(58svh-70px)] space-y-4 overflow-y-auto p-4 lg:max-h-[calc(70vh-80px)]">
-        <div>
-          <p className="mb-1 text-[9px] font-black uppercase tracking-widest" style={{ color: "#a3895c" }}>Nome</p>
-          <p className="text-base font-bold text-white" style={{ fontFamily: "monospace" }}>{token.nome}</p>
-        </div>
-
         {actionError ? (
           <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] leading-relaxed text-red-100">{actionError}</div>
         ) : null}
 
         {fichaEfetiva ? (
           <div className="space-y-3">
+            {panelTab === "gerenciar" ? (
             <div className="rounded-xl border border-[rgba(224,177,90,0.15)] bg-[rgba(224,177,90,0.04)] px-3 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -636,6 +646,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                 </div>
               ) : null}
             </div>
+            ) : null}
 
             <div className="space-y-2.5">
               {vida && <HPBar current={vida.atual} max={vida.max} label="Vida" color="#f87171" />}
@@ -643,6 +654,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
               {sanidade && sanidade.max > 0 && <HPBar current={sanidade.atual} max={sanidade.max} label="Sanidade" color="#c084fc" />}
             </div>
 
+            {panelTab === "acoes" ? (
+            <>
             <div style={{ borderTop: "1px solid #35223c" }} />
 
             <div className="rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
@@ -802,6 +815,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                 ) : null}
               </div>
             </div>
+            </>
+            ) : null}
           </div>
         ) : token.ficha_id ? (
           <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-4 text-center">
@@ -858,6 +873,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
           </div>
         ) : null}
 
+        {panelTab === "gerenciar" ? (
+        <>
         <div>
           <p className="mb-1.5 text-[9px] font-black uppercase tracking-[0.2em] text-[#a3895c]">Luz na escuridão</p>
           <div className="grid grid-cols-5 gap-1.5">
@@ -893,13 +910,10 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
           <Trash2 size={13} />
           {loading ? "Processando" : "Remover token do mapa"}
         </button>
+        </>
+        ) : null}
       </div>
 
-      <div className="px-4 py-2.5" style={{ borderTop: "1px solid #35223c", background: "rgba(11,7,12,0.72)" }}>
-        <p className="text-center text-[8px] uppercase tracking-widest" style={{ color: "#7a6136" }}>
-          Supabase Realtime - Sync bidirecional
-        </p>
-      </div>
     </div>
   );
 }

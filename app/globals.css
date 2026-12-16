@@ -4952,3 +4952,11 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
   .aq-vtt-strip .aq-vtt-chip, .aq-vtt-strip button { height: 30px !important; min-height: 0 !important; }
   .aq-vtt-strip[data-readonly="true"] { display: none !important; }
 }
+
+/* painel do token: cabecalho compacto e abas */
+.aq-tp-iconbtn { display: grid; height: 2rem; width: 2rem; place-items: center; border: 1px solid rgba(224, 177, 90, 0.22); border-radius: 10px; color: #e0b15a; transition: background 160ms ease, transform 120ms ease; }
+.aq-tp-iconbtn:hover { background: rgba(224, 177, 90, 0.12); }
+.aq-tp-iconbtn:active { transform: scale(0.92); }
+.aq-tp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border-bottom: 1px solid #35223c; background: rgba(11, 7, 12, 0.6); padding: 6px 8px; }
+.aq-tp-tabs button { border-radius: 10px; padding: 0.5rem; color: rgba(243, 223, 178, 0.6); font-size: 0.6rem; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; transition: background 160ms ease, color 160ms ease; }
+.aq-tp-tabs button[data-active="true"] { background: rgba(224, 177, 90, 0.16); color: #f3d58a; }
