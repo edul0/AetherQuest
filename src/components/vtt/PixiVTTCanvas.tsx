@@ -2405,13 +2405,13 @@ export default function PixiVTTCanvas({
 
       <div className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_60%,rgba(6,4,6,0.42)_100%)]" />
       <div className="aq-hud-fade aq-zoom-dock-v2 fixed right-2 top-[128px] z-40 flex items-center gap-1 rounded-full border border-[#e8a33d]/16 bg-[#0f0d0c]/82 px-1.5 py-1 shadow-[0_10px_34px_rgba(0,0,0,0.4)] backdrop-blur-xl md:right-4 md:top-[4.6rem] md:gap-1.5 md:px-2 md:py-1.5">
-        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
+        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#3a3733]/80 to-[#191612]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 1.12)} aria-label="Aproximar">
           <Plus size={14} />
         </button>
-        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
+        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#3a3733]/80 to-[#191612]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => zoomAt({ x: size.width / 2, y: size.height / 2 }, targetCamRef.current.zoom * 0.88)} aria-label="Afastar">
           <Minus size={14} />
         </button>
-        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget(computeFraming() ?? { ...DEFAULT_CAMERA }); }} aria-label="Enquadrar a cena">
+        <button className="rounded-full border border-[#e8a33d]/18 bg-gradient-to-b from-[#3a3733]/80 to-[#191612]/80 p-2 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] transition hover:border-[#e8a33d]/45 active:scale-90 md:p-2.5" onClick={() => { camVelRef.current = { x: 0, y: 0 }; setCameraTarget(computeFraming() ?? { ...DEFAULT_CAMERA }); }} aria-label="Enquadrar a cena">
           <RotateCcw size={14} />
         </button>
         <button
@@ -2424,7 +2424,7 @@ export default function PixiVTTCanvas({
           {followCam ? <Video size={14} /> : <VideoOff size={14} />}
         </button>
         <button
-          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#e8a33d]/60 bg-[#e8a33d]/20 text-[#f8edd6]" : "border-[#e8a33d]/18 bg-gradient-to-b from-[#432e49]/80 to-[#1c121f]/80 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] hover:border-[#e8a33d]/45 active:scale-90"}`}
+          className={`rounded-full border p-2 transition md:p-2.5 ${perspective ? "border-[#e8a33d]/60 bg-[#e8a33d]/20 text-[#f8edd6]" : "border-[#e8a33d]/18 bg-gradient-to-b from-[#3a3733]/80 to-[#191612]/80 text-white shadow-[inset_0_1px_0_rgba(248,236,213,0.12)] hover:border-[#e8a33d]/45 active:scale-90"}`}
           onClick={() => setPerspective((v) => !v)}
           aria-label="Alternar mesa 3D"
           aria-pressed={perspective}

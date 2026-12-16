@@ -34,7 +34,7 @@ const CONDITION_COLORS: Record<string, string> = {
   burning: "#f97316", queimando: "#f97316",
   stunned: "#f59e0b", atordoado: "#f59e0b",
   prone: "#a78bfa", caído: "#a78bfa",
-  blinded: "#423845", cego: "#423845",
+  blinded: "#3f3c38", cego: "#3f3c38",
   concentration: "#e8a33d",
 };
 

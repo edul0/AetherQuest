@@ -1356,7 +1356,7 @@ export default function FichaPersonagemPage() {
               label={resourceLabels.pe}
               value={ficha.dados.status.pe.atual}
               max={ficha.dados.status.pe.max}
-              fill="linear-gradient(90deg, rgba(232,163,61,0.92), rgba(72,46,80,0.95))"
+              fill="linear-gradient(90deg, rgba(232,163,61,0.92), rgba(61,58,54,0.95))"
               onChange={(next) => setFichaValue("status.pe", { ...ficha.dados.status.pe, ...next })}
             />
 

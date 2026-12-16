@@ -249,7 +249,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
                   className={`rounded-xl border px-2 py-2.5 text-[9px] font-black uppercase tracking-[0.14em] transition-all ${
                     active
                       ? "border-[var(--aq-border-strong)] bg-[rgba(232,163,61,0.16)] text-[var(--aq-accent)]"
-                      : "border-[var(--aq-border)] bg-[rgba(19,12,21,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
+                      : "border-[var(--aq-border)] bg-[rgba(18,15,11,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
                   }`}
                 >
                   <Icon size={14} className="mx-auto mb-1.5" />
@@ -263,7 +263,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
             className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[10px] font-black uppercase tracking-[0.16em] transition-all ${
               mergedPreferences.darkness
                 ? "border-[var(--aq-border-strong)] bg-[rgba(235,202,135,0.18)] text-[var(--aq-accent)]"
-                : "border-[var(--aq-border)] bg-[rgba(19,12,21,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
+                : "border-[var(--aq-border)] bg-[rgba(18,15,11,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
             }`}
             title="Mergulha a cena em trevas; só o entorno dos personagens fica visível"
           >
