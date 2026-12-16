@@ -540,7 +540,7 @@ label {
 
 .aq-page .fixed.bottom-24.right-3.z-40 button,
 .aq-page .fixed.bottom-24.right-4.z-40 button,
-.aq-page .aq-vtt-surface button:not(.aq-button-primary):not(.aq-button-secondary),
+.aq-page .aq-vtt-surface button:not(.aq-button-primary):not(.aq-button-secondary):not([class*="aq-"]),
 .aq-page .aq-vtt-surface label {
   border-color: var(--aq-border) !important;
   border-radius: 14px !important;
@@ -549,7 +549,7 @@ label {
 
 .aq-page .fixed.bottom-24.right-3.z-40 button:hover,
 .aq-page .fixed.bottom-24.right-4.z-40 button:hover,
-.aq-page .aq-vtt-surface button:not(.aq-button-primary):not(.aq-button-secondary):hover,
+.aq-page .aq-vtt-surface button:not(.aq-button-primary):not(.aq-button-secondary):not([class*="aq-"]):hover,
 .aq-page .aq-vtt-surface label:hover {
   border-color: var(--aq-border-strong) !important;
   background: rgba(224, 177, 90, 0.1) !important;
@@ -4964,4 +4964,13 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
   /* menu da sessao abre como folha acima da barra de acoes */
   .aq-shell-sheet { bottom: calc(80px + env(safe-area-inset-bottom)) !important; max-height: calc(100svh - 170px) !important; }
   .aq-shell-sheet > div { max-height: calc(100svh - 170px) !important; }
+}
+
+/* chat: abas Mensagens/Dados e historico com altura util */
+.aq-chat-tabs { display: flex; gap: 3px; margin-left: auto; margin-right: 6px; border: 1px solid rgba(224, 177, 90, 0.18); border-radius: 999px; padding: 2px; }
+.aq-chat-tabs button { border-radius: 999px; padding: 0.3rem 0.7rem; color: rgba(243, 223, 178, 0.6); font-size: 0.56rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
+.aq-chat-tabs button[data-active="true"] { background: rgba(224, 177, 90, 0.18); color: #f3d58a; }
+.aq-chat-log { max-height: 14rem; }
+@media (max-width: 767px) {
+  .aq-chat-log { max-height: calc(100svh - 360px); }
 }

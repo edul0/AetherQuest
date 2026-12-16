@@ -794,6 +794,15 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     return () => window.removeEventListener("aq:token-moved", onMoved);
   }, []);
 
+  // barra do celular: abrir um painel fecha os outros (nada empilhado)
+  const closeOtherPanels = (keep: "chat" | "ficha" | "turno" | "cena" | "menu") => {
+    window.dispatchEvent(new CustomEvent("aq:close-panels", { detail: { keep } }));
+    if (keep !== "turno") setInitiativeOpen(false);
+    if (keep !== "menu") setShellOpen(false);
+    if (keep !== "ficha") setFichaDrawerId(null);
+    setSelectedToken(null);
+  };
+
   const sendDamageRequest = useCallback((request: SafeDamageRequest) => {
     void combatChannelRef.current?.send({ type: "broadcast", event: "damage_request", payload: request });
   }, []);
@@ -2498,17 +2507,17 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       {activeMesa ? (
         // celular: todas as acoes numa barra so, na zona do polegar
         <nav className="aq-mobile-dock" aria-label="Ações da mesa">
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("aq:open-chat"))}><MessageSquare size={19} /><span>Chat</span></button>
+          <button type="button" onClick={() => { closeOtherPanels("chat"); window.dispatchEvent(new CustomEvent("aq:open-chat")); }}><MessageSquare size={19} /><span>Chat</span></button>
           {myFichaId ? (
-            <button type="button" onClick={() => setFichaDrawerId(myFichaId)}><ScrollText size={19} /><span>Ficha</span></button>
+            <button type="button" onClick={() => { closeOtherPanels("ficha"); setFichaDrawerId(myFichaId); }}><ScrollText size={19} /><span>Ficha</span></button>
           ) : null}
           {role === "mestre" ? (
-            <button type="button" data-active={initiativeOpen} onClick={() => setInitiativeOpen((current) => !current)}><Swords size={19} /><span>Turno</span></button>
+            <button type="button" data-active={initiativeOpen} onClick={() => { closeOtherPanels("turno"); setInitiativeOpen((current) => !current); }}><Swords size={19} /><span>Turno</span></button>
           ) : null}
           {role === "mestre" ? (
-            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("aq:open-tools"))}><SlidersHorizontal size={19} /><span>Cena</span></button>
+            <button type="button" onClick={() => { closeOtherPanels("cena"); window.dispatchEvent(new CustomEvent("aq:open-tools")); }}><SlidersHorizontal size={19} /><span>Cena</span></button>
           ) : null}
-          <button type="button" data-active={shellOpen} onClick={() => setShellOpen((current) => !current)}><Menu size={19} /><span>Menu</span></button>
+          <button type="button" data-active={shellOpen} onClick={() => { closeOtherPanels("menu"); setShellOpen((current) => !current); }}><Menu size={19} /><span>Menu</span></button>
         </nav>
       ) : null}
 

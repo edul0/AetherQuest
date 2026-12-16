@@ -64,8 +64,14 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
   // a barra inferior do celular abre este painel por evento
   useEffect(() => {
     const open = () => setPanelOpen((current) => !current);
+    // fecha quando outro painel abre (o proprio botao alterna sozinho)
+    const close = (event: Event) => { if ((event as CustomEvent<{ keep?: string }>).detail?.keep !== "cena") setPanelOpen(false); };
     window.addEventListener("aq:open-tools", open);
-    return () => window.removeEventListener("aq:open-tools", open);
+    window.addEventListener("aq:close-panels", close);
+    return () => {
+      window.removeEventListener("aq:open-tools", open);
+      window.removeEventListener("aq:close-panels", close);
+    };
   }, []);
   const runtimeGrid = useVTTStore(selectVTTGrid);
   const runtimeToolMode = useVTTStore(selectVTTToolMode);
