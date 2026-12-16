@@ -186,7 +186,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
     <>
       <button
         onClick={() => setPanelOpen(true)}
-        className="aq-hud-fade aq-tools-toggle fixed bottom-[104px] right-3 z-50 flex items-center gap-2 rounded-full border border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.92)] px-4 py-3 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md md:bottom-5 md:right-4"
+        className="aq-hud-fade aq-tools-toggle fixed bottom-[104px] right-3 z-50 flex items-center gap-2 rounded-full border border-[var(--aq-border-strong)] bg-[rgba(11,10,9,0.92)] px-4 py-3 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)] shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md md:bottom-5 md:right-4"
       >
         <SlidersHorizontal size={15} />
         Ferramentas
@@ -196,7 +196,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
         <button className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.35)]" onClick={() => setPanelOpen(false)} aria-label="Fechar ferramentas" />
       ) : null}
 
-      <div className={`${panelOpen ? "block" : "hidden"} aq-scrollbar aq-tools-panel fixed inset-x-3 bottom-[96px] z-50 max-h-[64vh] overflow-y-auto rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(17,12,19,0.96)] p-4 shadow-[0_0_28px_rgba(0,0,0,0.48)] backdrop-blur-md md:inset-x-auto md:bottom-20 md:right-4 md:max-h-[72vh] md:w-[340px]`}>
+      <div className={`${panelOpen ? "block" : "hidden"} aq-scrollbar aq-tools-panel fixed inset-x-3 bottom-[96px] z-50 max-h-[64vh] overflow-y-auto rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(17,15,13,0.96)] p-4 shadow-[0_0_28px_rgba(0,0,0,0.48)] backdrop-blur-md md:inset-x-auto md:bottom-20 md:right-4 md:max-h-[72vh] md:w-[340px]`}>
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="aq-kicker">Tactical Deck</div>
@@ -222,8 +222,8 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
                 }}
                 className={`rounded-2xl border px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] transition-all md:text-xs md:tracking-[0.18em] ${
                   active
-                    ? "border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.14)] text-[var(--aq-accent)]"
-                    : "border-[var(--aq-border)] bg-[rgba(11,7,12,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
+                    ? "border-[var(--aq-border-strong)] bg-[rgba(232,163,61,0.14)] text-[var(--aq-accent)]"
+                    : "border-[var(--aq-border)] bg-[rgba(11,10,9,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
                 }`}
               >
                 <Icon size={15} className="mx-auto mb-2" />
@@ -233,7 +233,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
           })}
         </div>
 
-        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.68)] p-3">
+        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.68)] p-3">
           <div className="mb-3 flex items-center gap-2 text-[var(--aq-title)]">
             <Wind size={15} className="text-[var(--aq-accent)]" />
             <span className="text-xs font-black uppercase tracking-[0.18em]">Atmosfera da cena</span>
@@ -248,8 +248,8 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
                   onClick={() => onPreferencesChange({ ambiance: option.id })}
                   className={`rounded-xl border px-2 py-2.5 text-[9px] font-black uppercase tracking-[0.14em] transition-all ${
                     active
-                      ? "border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.16)] text-[var(--aq-accent)]"
-                      : "border-[var(--aq-border)] bg-[rgba(19,12,21,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
+                      ? "border-[var(--aq-border-strong)] bg-[rgba(232,163,61,0.16)] text-[var(--aq-accent)]"
+                      : "border-[var(--aq-border)] bg-[rgba(18,15,11,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
                   }`}
                 >
                   <Icon size={14} className="mx-auto mb-1.5" />
@@ -263,7 +263,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
             className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[10px] font-black uppercase tracking-[0.16em] transition-all ${
               mergedPreferences.darkness
                 ? "border-[var(--aq-border-strong)] bg-[rgba(235,202,135,0.18)] text-[var(--aq-accent)]"
-                : "border-[var(--aq-border)] bg-[rgba(19,12,21,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
+                : "border-[var(--aq-border)] bg-[rgba(18,15,11,0.72)] text-[var(--aq-text-muted)] hover:text-[var(--aq-title)]"
             }`}
             title="Mergulha a cena em trevas; só o entorno dos personagens fica visível"
           >
@@ -287,12 +287,12 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
         ) : null}
 
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <button onClick={addToken} className="flex items-center justify-center gap-2 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.72)] px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)] md:text-xs md:tracking-[0.18em]">
+          <button onClick={addToken} className="flex items-center justify-center gap-2 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.72)] px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)] md:text-xs md:tracking-[0.18em]">
             <Users size={15} />
             Token
           </button>
 
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.72)] px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)] md:text-xs md:tracking-[0.18em]">
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.72)] px-3 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-[var(--aq-title)] transition-all hover:border-[var(--aq-border-strong)] hover:text-[var(--aq-accent)] md:text-xs md:tracking-[0.18em]">
             <MapIcon size={15} />
             Enviar mapa
             <input type="file" className="hidden" onChange={handleFileUpload} accept="image/*" />
@@ -304,7 +304,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
           Remover mapa da cena
         </button>
 
-        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.68)] p-3">
+        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.68)] p-3">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-[var(--aq-title)]">
               <Grid2x2 size={15} className="text-[var(--aq-accent)]" />
@@ -318,7 +318,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
               }}
               className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] ${
                 mergedPreferences.showGrid
-                  ? "border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.12)] text-[var(--aq-accent)]"
+                  ? "border-[var(--aq-border-strong)] bg-[rgba(232,163,61,0.12)] text-[var(--aq-accent)]"
                   : "border-[var(--aq-border)] text-[var(--aq-text-muted)]"
               }`}
             >
@@ -351,8 +351,8 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
               }}
               className={`rounded-2xl border px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] transition-all ${
                 mergedPreferences.snapToGrid
-                  ? "border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.12)] text-[var(--aq-accent)]"
-                  : "border-[var(--aq-border)] bg-[rgba(11,7,12,0.72)] text-[var(--aq-text-muted)]"
+                  ? "border-[var(--aq-border-strong)] bg-[rgba(232,163,61,0.12)] text-[var(--aq-accent)]"
+                  : "border-[var(--aq-border)] bg-[rgba(11,10,9,0.72)] text-[var(--aq-text-muted)]"
               }`}
             >
               {mergedPreferences.snapToGrid ? "Snap ativo" : "Snap livre"}
@@ -360,7 +360,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.68)] p-3">
+        <div className="mt-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.68)] p-3">
           <div className="mb-3 flex items-center gap-2 text-[var(--aq-title)]">
             <Crosshair size={15} className="text-[var(--aq-accent)]" />
             <span className="text-xs font-black uppercase tracking-[0.18em]">Alinhamento do mapa</span>

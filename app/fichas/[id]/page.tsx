@@ -3,7 +3,8 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Cinzel, Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
+import { displayFont as cinzel } from "@/src/lib/fonts";
 import {
   ArrowLeft,
   Camera,
@@ -26,8 +27,6 @@ import IdentityBriefing from "@/src/components/ficha/IdentityBriefing";
 import WeaponModsEditor from "@/src/components/ficha/WeaponModsEditor";
 import ChoiceLibrary from "@/src/components/ficha/ChoiceLibrary";
 
-const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 const DEFAULT_ATTRIBUTE_LAYOUT: AttributeDefinition[] = [
   { id: "agilidade", label: "AGI", nome: "Agilidade" },
@@ -298,14 +297,14 @@ function StatBar({
           />
         </div>
       </div>
-      <div className="flex items-center gap-2 rounded-full border border-[var(--aq-border)] bg-[rgba(11,7,12,0.75)] px-2 py-1">
+      <div className="flex items-center gap-2 rounded-full border border-[var(--aq-border)] bg-[rgba(11,10,9,0.75)] px-2 py-1">
         <button
           onClick={() => onChange({ atual: Math.max(0, value - 1) })}
           className="px-3 text-lg font-black text-[var(--aq-text-subtle)] transition-colors hover:text-[var(--aq-accent)]"
         >
           -
         </button>
-        <div className="h-4 flex-1 overflow-hidden rounded-full bg-[rgba(17,12,19,0.95)]">
+        <div className="h-4 flex-1 overflow-hidden rounded-full bg-[rgba(17,15,13,0.95)]">
           <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, background: fill }} />
         </div>
         <button
@@ -1135,7 +1134,7 @@ export default function FichaPersonagemPage() {
       <div className="aq-orb aq-orb-cyan" />
       <div className="aq-orb aq-orb-indigo" />
 
-      <header className="aq-ficha-topbar sticky top-0 z-40 border-b border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.86)] backdrop-blur-xl">
+      <header className="aq-ficha-topbar sticky top-0 z-40 border-b border-[var(--aq-border-strong)] bg-[rgba(11,10,9,0.86)] backdrop-blur-xl">
         <div className="aq-shell flex items-center justify-between gap-4 px-6 py-4 md:px-8">
           <button
             onClick={() => router.push("/fichas")}
@@ -1299,7 +1298,7 @@ export default function FichaPersonagemPage() {
                 return (
                   <div
                     key={attribute.id}
-                    className="flex min-h-[120px] flex-col items-center justify-center rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.92)] p-4 text-center shadow-[0_0_24px_rgba(224,177,90,0.08)]"
+                    className="flex min-h-[120px] flex-col items-center justify-center rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(11,10,9,0.92)] p-4 text-center shadow-[0_0_24px_rgba(232,163,61,0.08)]"
                   >
                     <input
                       type="number"
@@ -1349,14 +1348,14 @@ export default function FichaPersonagemPage() {
               label={resourceLabels.sanidade}
               value={ficha.dados.status.sanidade.atual}
               max={ficha.dados.status.sanidade.max}
-              fill="linear-gradient(90deg, rgba(226,177,79,0.92), rgba(224,177,90,0.92))"
+              fill="linear-gradient(90deg, rgba(226,177,79,0.92), rgba(232,163,61,0.92))"
               onChange={(next) => setFichaValue("status.sanidade", { ...ficha.dados.status.sanidade, ...next })}
             />
             <StatBar
               label={resourceLabels.pe}
               value={ficha.dados.status.pe.atual}
               max={ficha.dados.status.pe.max}
-              fill="linear-gradient(90deg, rgba(224,177,90,0.92), rgba(72,46,80,0.95))"
+              fill="linear-gradient(90deg, rgba(232,163,61,0.92), rgba(61,58,54,0.95))"
               onChange={(next) => setFichaValue("status.pe", { ...ficha.dados.status.pe, ...next })}
             />
 
@@ -1364,14 +1363,14 @@ export default function FichaPersonagemPage() {
               <div className="grid gap-3 border-t border-[var(--aq-border)] pt-4">
                 <div className="aq-kicker">Rolagens Base dos Status</div>
                 {(preset.statusRolls ?? []).map((roll) => (
-                  <div key={roll.key} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.6)] p-4">
+                  <div key={roll.key} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.6)] p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <div className="text-sm font-black text-[var(--aq-title)]">{roll.label}</div>
                         <div className="mt-1 text-xs text-[var(--aq-text-muted)]">{`${roll.formula} + ${roll.atributo}`}</div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <div className="rounded-xl border border-[var(--aq-border)] bg-[rgba(17,12,19,0.86)] px-3 py-2 text-sm font-black text-[var(--aq-title)]">
+                        <div className="rounded-xl border border-[var(--aq-border)] bg-[rgba(17,15,13,0.86)] px-3 py-2 text-sm font-black text-[var(--aq-title)]">
                           +{effectiveAttributes[roll.atributo] ?? 0}
                         </div>
                         <input
@@ -1395,7 +1394,7 @@ export default function FichaPersonagemPage() {
 
         <section className="space-y-6">
           <div className="op2-card grid grid-cols-2 gap-3 md:grid-cols-[1.2fr_repeat(3,1fr)]">
-            <div className="flex items-center gap-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.6)] p-4">
+            <div className="flex items-center gap-4 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.6)] p-4">
               <Shield className="text-[var(--aq-accent)]" />
               <div>
                 <div className="aq-kicker">Defesa</div>
@@ -1413,7 +1412,7 @@ export default function FichaPersonagemPage() {
                     : `${effectiveAttributes.agilidade}/${effectiveAttributes.vigor}`,
               },
             ].map((field) => (
-              <div key={field.label} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.6)] p-4">
+              <div key={field.label} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.6)] p-4">
                 <div className="aq-kicker">{field.label}</div>
                 <div className="mt-2 text-xl font-black text-[var(--aq-title)]">{field.value}</div>
               </div>
@@ -1425,7 +1424,7 @@ export default function FichaPersonagemPage() {
               <summary className="cursor-pointer text-[11px] font-black uppercase tracking-[0.18em] text-white/60">Regras do sistema</summary>
               <div className="grid gap-4 xl:grid-cols-2">
                 {(preset.loreNotes ?? []).map((note) => (
-                  <article key={note.titulo} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.62)] p-4">
+                  <article key={note.titulo} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.62)] p-4">
                     <h3 className="text-sm font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{note.titulo}</h3>
                     <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[var(--aq-text)]">{note.texto}</p>
                   </article>
@@ -1529,7 +1528,7 @@ export default function FichaPersonagemPage() {
                   ) : (
                     <div className="space-y-3">
                       {automaticAbilities.map((habilidade) => (
-                        <article key={habilidade.id} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.65)] p-4">
+                        <article key={habilidade.id} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.65)] p-4">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-base font-black text-[var(--aq-title)]">{habilidade.nome}</h3>
                             {habilidade.dado ? <span className="aq-pill">{habilidade.dado}</span> : null}
@@ -1549,7 +1548,7 @@ export default function FichaPersonagemPage() {
                   ) : (
                     <div className="space-y-3">
                       {ficha.dados.habilidades.map((habilidade: any) => (
-                        <article key={habilidade.id} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.65)] p-4">
+                        <article key={habilidade.id} className="rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.65)] p-4">
                           <div className="flex items-start justify-between gap-4">
                             <div>
                               <div className="flex flex-wrap items-center gap-2">
@@ -1618,7 +1617,7 @@ export default function FichaPersonagemPage() {
                 ) : (
                   <div className="space-y-4">
                     {ficha.dados.armas.map((arma: any) => (
-                      <article key={arma.id} className="rounded-3xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.7)] p-5">
+                      <article key={arma.id} className="rounded-3xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.7)] p-5">
                         <div className="mb-5 flex items-start justify-between gap-4">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
@@ -1730,7 +1729,7 @@ export default function FichaPersonagemPage() {
             </div>
 
             <div className="border-b border-[var(--aq-border)] px-5 py-4">
-              <div className="flex items-center gap-3 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.72)] px-4 py-3">
+              <div className="flex items-center gap-3 rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.72)] px-4 py-3">
                 <Search size={16} className="text-[var(--aq-accent)]" />
                 <input
                   value={searchTerm}
@@ -1762,7 +1761,7 @@ export default function FichaPersonagemPage() {
                   <button
                     key={`${modalOpen}-${item.nome}-${item.dado ?? item.tipo ?? ""}`}
                     onClick={() => addCompendiumItem(item)}
-                    className="w-full rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.65)] p-4 text-left transition-all hover:border-[var(--aq-border-strong)] hover:bg-[rgba(17,12,19,0.92)]"
+                    className="w-full rounded-2xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.65)] p-4 text-left transition-all hover:border-[var(--aq-border-strong)] hover:bg-[rgba(17,15,13,0.92)]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>

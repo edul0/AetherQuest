@@ -24,7 +24,7 @@ export default function ChoiceLibrary({
   const [openName, setOpenName] = useState<string | null>(items[0]?.nome ?? null);
 
   return (
-    <div className="rounded-3xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.66)] p-4">
+    <div className="rounded-3xl border border-[var(--aq-border)] bg-[rgba(11,10,9,0.66)] p-4">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="aq-kicker">{title}</div>
@@ -41,7 +41,7 @@ export default function ChoiceLibrary({
           const isSelected = selectedName === item.nome;
 
           return (
-            <div key={item.nome} className={`rounded-2xl border ${isSelected ? "border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.08)]" : "border-[var(--aq-border)] bg-[rgba(17,12,19,0.86)]"}`}>
+            <div key={item.nome} className={`rounded-2xl border ${isSelected ? "border-[var(--aq-border-strong)] bg-[rgba(232,163,61,0.08)]" : "border-[var(--aq-border)] bg-[rgba(17,15,13,0.86)]"}`}>
               <div className="flex items-center gap-3 px-4 py-3">
                 <button
                   onClick={() => setOpenName(isOpen ? null : item.nome)}

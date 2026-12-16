@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
 import { Map, Plus } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"] });
 
 export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = true }: any) {
   const [cenas, setCenas] = useState<any[]>([]);
@@ -68,7 +67,7 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = 
 
       {canEdit ? <button
         onClick={criarNovaCena}
-        className="ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] border border-[var(--aq-border)] bg-[rgba(245,242,235,0.055)] text-[var(--aq-accent)] transition-colors hover:border-[var(--aq-border-strong)] hover:bg-[rgba(224,177,90,0.12)]"
+        className="ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] border border-[var(--aq-border)] bg-[rgba(245,242,235,0.055)] text-[var(--aq-accent)] transition-colors hover:border-[var(--aq-border-strong)] hover:bg-[rgba(232,163,61,0.12)]"
         title="Criar Novo Local"
       >
         <Plus size={14} />

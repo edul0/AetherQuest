@@ -3,6 +3,7 @@
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
+import Viewfinder from "@/src/components/vtt/Viewfinder";
 import { applyCombatResourceChange } from "@/src/lib/combat";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
 import { IDLE_COMBAT, entryName, initiativeOrder, rollInitiative, sanitizeCombatState, type CombatState, type OrderEntry } from "@/src/lib/turnOrder";
@@ -10,7 +11,8 @@ import { sanitizeCombatPayload, sanitizeDamageRequest, sanitizePing, type SafeDa
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Cinzel, Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
+import { displayFont as cinzel } from "@/src/lib/fonts";
 import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal } from "lucide-react";
 import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
@@ -33,8 +35,6 @@ const Chat = dynamic(() => import("@/src/components/vtt/Chat"), { ssr: false });
 const HandoutViewer = dynamic(() => import("@/src/components/vtt/HandoutViewer"), { ssr: false });
 const InitiativeTracker = dynamic(() => import("@/src/components/vtt/Initiativetracker"), { ssr: false });
 
-const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 type MesaRole = "mestre" | "jogador" | null;
 
@@ -228,8 +228,8 @@ type MonsterTemplate = {
 };
 
 const ELEMENT_COLORS: Record<string, string> = {
-  conhecimento: "#e0b15a",
-  energia: "#9a6bff",
+  conhecimento: "#e8a33d",
+  energia: "#8f8a82",
   morte: "#9aa0a6",
   sangue: "#c0392b",
   medo: "#f0ebd8",
@@ -1427,7 +1427,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     if (!ficha) return;
     const nome = tokenLabel.trim() || ficha.nome_personagem || "Entidade";
     const { error } = await runFresh(() =>
-      supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: ficha.id, nome, x: 100 + tokens.length * 70, y: 100 + tokens.length * 70, cor: "#e0b15a" }]),
+      supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: ficha.id, nome, x: 100 + tokens.length * 70, y: 100 + tokens.length * 70, cor: "#e8a33d" }]),
     );
     if (error) {
       alert(`Falha ao criar token: ${error.message}`);
@@ -1659,7 +1659,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
     if (accept && salaAtiva?.id && cenaAtiva?.id && !tokens.some((t) => t.ficha_id === request.fichaId)) {
       const offset = tokens.length * 42;
       const { error } = await runFresh(() =>
-        supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: request.fichaId, nome: request.nome, x: 160 + offset, y: 160 + offset, cor: "#e0b15a" }]),
+        supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: request.fichaId, nome: request.nome, x: 160 + offset, y: 160 + offset, cor: "#e8a33d" }]),
       );
       if (error) {
         alert(`Não foi possível colocar ${request.nome} na cena: ${error.message}`);
@@ -1836,6 +1836,12 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
               </div>
             </div>
           ) : null}
+          <Viewfinder
+            recording={combat.active}
+            label={[cenaAtiva?.nome, combat.active ? `RODADA ${combat.round}` : null].filter(Boolean).join(" · ").toUpperCase()}
+            glitchKey={combatFx?.id ?? null}
+            glitch={Boolean(combatFx && (combatFx.hit || combatFx.crit))}
+          />
           <DiceRoll3D event={diceFx} />
           {fichaDrawerId && salaAtiva ? (
             <div className="aq-ficha-drawer" role="dialog" aria-label="Ficha do personagem">

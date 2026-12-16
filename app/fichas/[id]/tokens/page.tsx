@@ -4,11 +4,10 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Camera, Check, Loader2, Shield, Upload, Wand2 } from "lucide-react";
-import { Cinzel, Inter } from "next/font/google";
+import { bodyFont as inter } from "@/src/lib/fonts";
+import { displayFont as cinzel } from "@/src/lib/fonts";
 import { supabase } from "@/src/lib/supabase";
 
-const cinzel = Cinzel({ subsets: ["latin"], weight: ["400", "700", "900"] });
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 type TokenImageKey = "portrait" | "top" | "side";
 
@@ -337,7 +336,7 @@ export default function TokenImagesPage() {
               const isProcessing = processing === slot.key;
 
               return (
-                <article key={slot.key} className="rounded-[2rem] border border-[var(--aq-border)] bg-[rgba(11,7,12,0.68)] p-4">
+                <article key={slot.key} className="rounded-[2rem] border border-[var(--aq-border)] bg-[rgba(11,10,9,0.68)] p-4">
                   <div className="relative aspect-square overflow-hidden rounded-[1.5rem] border border-dashed border-[var(--aq-border)] bg-[rgba(7,4,8,0.72)]">
                     {imageUrl ? (
                       <img src={imageUrl} alt={slot.title} className={slot.key === "side" ? "h-full w-full object-contain" : "h-full w-full object-cover"} />
