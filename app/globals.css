@@ -5253,3 +5253,77 @@ html[data-embed] main { padding-top: 0.4rem; }
 }
 @keyframes aq-sigil-spin { to { transform: rotate(360deg); } }
 .aq-deck[data-state="on"] .aq-tape, .aq-deck[data-state="on"] .aq-deck-hint { display: none; }
+
+/* ---------- 3D: palco, camera na mao, profundidade ---------- */
+.aq-home-deck { overflow: hidden; }
+.aq-deck { min-height: 100svh; perspective: 1300px; perspective-origin: 50% 38%; --px: 0; --py: 0; }
+.aq-deck-cam { transform-style: preserve-3d; display: grid; justify-items: center; animation: aq-handheld 11s ease-in-out infinite; transition: transform 1400ms cubic-bezier(0.16, 1, 0.3, 1); }
+.aq-deck-rig { position: relative; transform-style: preserve-3d; display: grid; justify-items: center; transform: rotateX(calc(7deg + var(--py) * -4deg)) rotateY(calc(var(--px) * 7deg)); transition: transform 1200ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes aq-handheld {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateZ(0deg); }
+  22% { transform: translate3d(-4px, 2px, 0) rotateZ(-0.35deg); }
+  47% { transform: translate3d(3px, -3px, 0) rotateZ(0.25deg); }
+  71% { transform: translate3d(-2px, 3px, 0) rotateZ(0.4deg); }
+}
+/* quando a TV liga, o operador da camera chega perto da tela */
+.aq-deck[data-state="booting"] .aq-deck-rig, .aq-deck[data-state="on"] .aq-deck-rig { transform: translate3d(0, 40px, 150px) rotateX(calc(3deg + var(--py) * -2deg)) rotateY(calc(var(--px) * 3deg)); }
+/* tranco de camera quando a fita trava no aparelho */
+.aq-deck[data-state="loading"] .aq-deck-cam { animation: aq-cam-jolt 480ms steps(6) 1; }
+@keyframes aq-cam-jolt { 0% { transform: translate(0, 0); } 20% { transform: translate(-6px, 4px) rotateZ(-0.6deg); } 40% { transform: translate(5px, -3px); } 60% { transform: translate(-3px, 2px) rotateZ(0.4deg); } 100% { transform: translate(0, 0); } }
+
+/* chao: tampo escuro em perspectiva onde a fita esta jogada */
+.aq-deck-floor { position: absolute; left: 50%; bottom: -170px; height: 520px; width: min(150vw, 1500px); transform: translateX(-50%) rotateX(78deg); transform-origin: 50% 100%; background: radial-gradient(closest-side, rgba(70, 46, 62, 0.55), rgba(20, 13, 20, 0.2) 70%, transparent), repeating-linear-gradient(90deg, rgba(255, 230, 200, 0.025) 0 2px, transparent 2px 46px); pointer-events: none; }
+
+/* TV com corpo: topo e lateral */
+.aq-tv { transform-style: preserve-3d; }
+.aq-tv::before, .aq-tv::after { content: ""; position: absolute; pointer-events: none; background: linear-gradient(180deg, #2c2128, #120d13); border: 1px solid rgba(224, 177, 90, 0.08); }
+.aq-tv::before { left: 18px; right: 18px; top: 0; height: 120px; transform-origin: 50% 0; transform: rotateX(-90deg); border-radius: 18px 18px 0 0; }
+.aq-tv::after { top: 18px; bottom: 18px; right: 0; width: 120px; transform-origin: 100% 50%; transform: rotateY(90deg); border-radius: 0 18px 18px 0; background: linear-gradient(90deg, #1d151b, #0b080c); }
+.aq-tv-screen { transform: translateZ(2px); }
+/* tela de tubo: abaulada, reflexo que acompanha a camera */
+.aq-tv-glass { background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at calc(30% + var(--px) * 18%) calc(18% + var(--py) * 10%), rgba(255, 255, 255, 0.13), transparent 40%), radial-gradient(closest-side, transparent 62%, rgba(0, 0, 0, 0.7)); }
+.aq-deck[data-state="booting"] .aq-tv-screen { animation: aq-crt-bulge 1300ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes aq-crt-bulge { 0% { filter: brightness(2.2) contrast(1.4); } 30% { filter: brightness(1.4); transform: translateZ(2px) scale(1.012); } 100% { filter: none; transform: translateZ(2px); } }
+.aq-vcr { transform-style: preserve-3d; transform: translateZ(14px); }
+.aq-vcr::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 90px; transform-origin: 50% 0; transform: rotateX(-90deg); background: linear-gradient(180deg, #241a22, #100b11); pointer-events: none; }
+
+/* fita 3D: espessura nas bordas, deitada no chao, sobe ao arrastar */
+.aq-tape { --tx: 0px; --ty: 0px; --tz: 0px; --trx: 54deg; --trz: -9deg; --ts: 1; transform-style: preserve-3d; transform: translate3d(var(--tx), var(--ty), var(--tz)) rotateX(var(--trx)) rotateZ(var(--trz)) scale(var(--ts)); transition: transform 650ms cubic-bezier(0.65, 0, 0.35, 1), opacity 260ms ease-in; animation: none !important; }
+.aq-tape:hover { transform: translate3d(var(--tx), var(--ty), 18px) rotateX(46deg) rotateZ(-7deg) scale(var(--ts)); }
+.aq-tape::before { content: ""; position: absolute; left: 6px; right: 6px; bottom: 0; height: 20px; transform-origin: 50% 100%; transform: rotateX(90deg); background: linear-gradient(180deg, #0a080b, #1a161b); border-radius: 0 0 4px 4px; }
+.aq-tape::after { content: ""; position: absolute; top: 6px; bottom: 6px; right: 0; width: 20px; transform-origin: 100% 50%; transform: rotateY(90deg); background: linear-gradient(90deg, #141015, #050405); }
+/* sombra no chao */
+.aq-tape-window { transform: translateZ(1px); }
+.aq-deck[data-state="idle"] .aq-tape { filter: drop-shadow(0 26px 18px rgba(0, 0, 0, 0.75)); }
+.aq-deck[data-state="inserting"] .aq-tape { opacity: 1; transition: transform 650ms cubic-bezier(0.65, 0, 0.35, 1); }
+.aq-deck[data-state="loading"] .aq-tape { opacity: 0; transition: transform 480ms cubic-bezier(0.7, 0, 0.84, 0), opacity 200ms ease-in 260ms; }
+
+/* sobreposicao de gravacao */
+.aq-footage { position: fixed; inset: 0; z-index: 30; pointer-events: none; color: #f2eadb; }
+.aq-footage > span { position: absolute; font-size: clamp(11px, 1.3vw, 15px); letter-spacing: 0.16em; text-shadow: 0 0 6px rgba(242, 234, 219, 0.45), 1px 0 rgba(255, 60, 60, 0.35); }
+.aq-footage-rec { left: clamp(16px, 3vw, 36px); top: clamp(16px, 3vh, 30px); display: inline-flex; align-items: center; gap: 8px; }
+.aq-footage-rec i { height: 10px; width: 10px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 10px rgba(255, 59, 48, 0.85); animation: aq-blink-soft 1.2s steps(2, jump-none) infinite; }
+.aq-footage-tc { right: clamp(16px, 3vw, 36px); top: clamp(16px, 3vh, 30px); }
+.aq-footage-cam { left: clamp(16px, 3vw, 36px); bottom: clamp(16px, 3vh, 30px); }
+.aq-footage-date { right: clamp(16px, 3vw, 36px); bottom: clamp(16px, 3vh, 30px); }
+.aq-footage-vignette { inset: 0; background: radial-gradient(130% 100% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.7)), repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px); }
+.aq-footage-track { left: 0; right: 0; top: -12%; height: 9%; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.06) 40%, rgba(255, 255, 255, 0.10) 50%, transparent); mix-blend-mode: screen; animation: aq-track-roll 9s linear infinite; }
+@keyframes aq-track-roll { 0%, 62% { transform: translateY(0); opacity: 0; } 63% { opacity: 1; } 100% { transform: translateY(1300%); opacity: 1; } }
+.aq-deck[data-state="loading"] .aq-footage-track { animation-duration: 0.6s; }
+.aq-deck-hint { position: relative; z-index: 2; }
+
+@media (max-width: 640px) {
+  .aq-deck { perspective: 900px; }
+  .aq-deck[data-state="booting"] .aq-deck-rig, .aq-deck[data-state="on"] .aq-deck-rig { transform: translate3d(0, 10px, 40px) rotateX(2deg); }
+  .aq-tv::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aq-deck-cam, .aq-footage-track, .aq-footage-rec i { animation: none !important; }
+  .aq-deck-rig { transform: rotateX(6deg) !important; transition: none; }
+}
+/* correcoes da cena 3D */
+.aq-deck { width: 100%; }
+.aq-vcr::before { content: none; }
+.aq-tv::after { width: 46px; top: 26px; bottom: 26px; background: linear-gradient(90deg, #160f15 0%, #0a070b 70%, #050305 100%); border-color: transparent; border-radius: 0 22px 22px 0; }
+.aq-footage[data-state="loading"] .aq-footage-track { animation-duration: 0.6s; }
+@media (max-width: 640px) { .aq-tv { width: 86vw; } .aq-vcr { width: 78vw; } }

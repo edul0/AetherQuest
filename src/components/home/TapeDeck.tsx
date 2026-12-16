@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, Crown, Play, Users } from "lucide-react";
 import { Sigil } from "@/src/components/ui/Sigil";
 
-type DeckState = "idle" | "inserting" | "booting" | "on";
+type DeckState = "idle" | "inserting" | "loading" | "booting" | "on";
 
 type TapeDeckProps = {
   titleClass: string;
@@ -53,6 +53,8 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
   const menuRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const pointer = useRef<{ id: number; sx: number; sy: number; moved: boolean } | null>(null);
   const timers = useRef<number[]>([]);
+  const stageRef = useRef<HTMLElement>(null);
+  const [clock, setClock] = useState({ tc: "00:00:00:00", date: "" });
 
   const reducedMotion = () =>
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -61,6 +63,47 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
   useEffect(() => {
     if (readInserted()) setState("on");
     return () => timers.current.forEach((t) => window.clearTimeout(t));
+  }, []);
+
+  // camera na mao: a cena inclina levemente seguindo o ponteiro
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || reducedMotion()) return;
+    let raf = 0;
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+    const onMove = (event: PointerEvent) => {
+      tx = (event.clientX / window.innerWidth) * 2 - 1;
+      ty = (event.clientY / window.innerHeight) * 2 - 1;
+    };
+    const tick = () => {
+      cx += (tx - cx) * 0.06;
+      cy += (ty - cy) * 0.06;
+      stage.style.setProperty("--px", cx.toFixed(3));
+      stage.style.setProperty("--py", cy.toFixed(3));
+      raf = window.requestAnimationFrame(tick);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    raf = window.requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  // timecode da gravacao (horas:min:seg:quadros desde que a pagina abriu)
+  useEffect(() => {
+    const start = performance.now();
+    const months = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+    const d = new Date();
+    const date = `${months[d.getMonth()]} ${String(d.getDate()).padStart(2, "0")} ${d.getFullYear()}`;
+    const p2 = (n: number) => String(n).padStart(2, "0");
+    const timer = window.setInterval(() => {
+      const ms = performance.now() - start;
+      const total = Math.floor(ms / 1000);
+      const frames = Math.floor((ms % 1000) / (1000 / 30));
+      setClock({ tc: `${p2(Math.floor(total / 3600))}:${p2(Math.floor(total / 60) % 60)}:${p2(total % 60)}:${p2(frames)}`, date });
+    }, 100);
+    return () => window.clearInterval(timer);
   }, []);
 
   // chiado na tela enquanto nao ha imagem
@@ -126,8 +169,9 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
       y: slot.top + slot.height / 2 - (tape.top + tape.height / 2) + (drag?.y ?? 0),
     });
     setState("inserting");
-    later(() => setState("booting"), 760);
-    later(() => setState("on"), 760 + 1300);
+    later(() => setState("loading"), 650);
+    later(() => setState("booting"), 650 + 520);
+    later(() => setState("on"), 650 + 520 + 1300);
   }, [state, drag]);
 
   const eject = () => {
@@ -189,16 +233,32 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
     }
   };
 
+  // a fita e um objeto 3D: deitada no chao, levantada ao arrastar, de frente para a boca ao entrar
+  const tapeVars = (vars: Record<string, string>) => vars as unknown as React.CSSProperties;
   const tapeStyle: React.CSSProperties =
-    state === "inserting" || state === "booting" || state === "on"
-      ? { transform: `translate(${flight?.x ?? 0}px, ${flight?.y ?? 0}px) rotate(0deg) scale(0.62, 0.62)` }
+    state === "inserting" || state === "loading" || state === "booting" || state === "on"
+      ? tapeVars({ "--tx": `${flight?.x ?? 0}px`, "--ty": `${flight?.y ?? 0}px`, "--tz": state === "inserting" ? "40px" : "-90px", "--trx": "0deg", "--trz": "0deg", "--ts": "0.6" })
       : drag
-        ? { transform: `translate(${drag.x}px, ${drag.y}px) rotate(${Math.max(-8, Math.min(8, drag.x / 30)) - 2}deg) scale(1.04)`, transition: "none" }
+        ? { ...tapeVars({ "--tx": `${drag.x}px`, "--ty": `${drag.y}px`, "--tz": "90px", "--trx": "14deg", "--trz": `${Math.max(-10, Math.min(10, drag.x / 28))}deg`, "--ts": "1.02" }), transition: "none" }
         : {};
 
   return (
-    <section className="aq-deck" data-state={state} data-near={nearSlot} onKeyDown={onMenuKey}>
+    <>
+      <div className="aq-footage" data-state={state} aria-hidden="true">
+        <span className={`${osdClass} aq-footage-rec`}><i /> REC</span>
+        <span className={`${osdClass} aq-footage-tc`}>{clock.tc}</span>
+        <span className={`${osdClass} aq-footage-cam`}>CAM 02 · SP</span>
+        <span className={`${osdClass} aq-footage-date`}>{clock.date}</span>
+        <span className="aq-footage-track" />
+        <span className="aq-footage-vignette" />
+      </div>
+
+    <section ref={stageRef} className="aq-deck" data-state={state} data-near={nearSlot} onKeyDown={onMenuKey}>
       <div className="aq-deck-glow" aria-hidden="true" />
+
+      <div className="aq-deck-cam">
+      <div className="aq-deck-rig">
+      <div className="aq-deck-floor" aria-hidden="true" />
 
       <div className="aq-tv">
         <div className="aq-tv-screen">
@@ -302,9 +362,13 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
         </span>
       </button>
 
+      </div>
+      </div>
+
       <p className={`${osdClass} aq-deck-hint`} aria-hidden={state !== "idle"}>
         Arraste a fita até o videocassete ou toque nela
       </p>
     </section>
+    </>
   );
 }

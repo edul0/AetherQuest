@@ -3,33 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { displayFont as cinzel, bodyFont as inter, osdFont as osd } from "@/src/lib/fonts";
 import TapeDeck from "@/src/components/home/TapeDeck";
-import { CloudFog, Dices, Map, Swords } from "lucide-react";
 import { getSessionWithTimeout } from "@/src/lib/supabase";
-import { Sigil } from "@/src/components/ui/Sigil";
 
-
-const FEATURES = [
-  {
-    icon: Map,
-    title: "Mesa em perspectiva",
-    text: "Tabuleiro inclinado com personagens em pé que respiram. Toque para selecionar e arraste para mover.",
-  },
-  {
-    icon: Dices,
-    title: "Dados na tela",
-    text: "Rolagens cinematográficas para a mesa inteira, do d4 ao d100, com fórmulas livres.",
-  },
-  {
-    icon: Swords,
-    title: "Combate no tabuleiro",
-    text: "O atacante avança, o alvo sente o golpe e o dano sobe na hora para todo mundo ver.",
-  },
-  {
-    icon: CloudFog,
-    title: "Névoa e escuridão",
-    text: "Esconda o mapa, revele conforme o grupo anda e deixe só a luz dos personagens acesa.",
-  },
-];
 
 export default function HomePage() {
   const router = useRouter();
@@ -53,35 +28,9 @@ export default function HomePage() {
   };
 
   return (
-    <main className={`aq-page aq-home ${inter.className}`}>
-      <header className="aq-home-nav aq-rise" style={{ "--i": 0 } as React.CSSProperties}>
-        <div className="flex items-center gap-2.5">
-          <Sigil detail="simple" className="h-8 w-8" />
-          <span className={`${cinzel.className} text-sm font-black tracking-[0.22em] text-[var(--aq-title)]`}>AETHERQUEST</span>
-        </div>
-        <button type="button" onClick={() => void go("/mesa")} className="aq-button-secondary aq-button-compact">
-          Entrar
-        </button>
-      </header>
-
+    <main className={`aq-page aq-home aq-home-deck ${inter.className}`}>
       <TapeDeck titleClass={cinzel.className} osdClass={osd.className} going={going} onGo={(path) => void go(path)} />
 
-      <section className="aq-home-features">
-        {FEATURES.map((feature, index) => {
-          const Icon = feature.icon;
-          return (
-            <article key={feature.title} className="aq-surface aq-lift aq-rise aq-home-feature" style={{ "--i": 6 + index } as React.CSSProperties}>
-              <div className="aq-home-feature-icon">
-                <Icon size={20} strokeWidth={1.7} />
-              </div>
-              <h3 className={`${cinzel.className} text-base font-black tracking-[0.08em] text-[var(--aq-title)]`}>{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--aq-text-muted)]">{feature.text}</p>
-            </article>
-          );
-        })}
-      </section>
-
-      <footer className="aq-home-footer">Feito para mestres e jogadores que gostam de um bom susto.</footer>
     </main>
   );
 }
