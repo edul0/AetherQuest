@@ -934,10 +934,11 @@ export default function FichaPersonagemPage() {
     }
   };
 
-  // Ordem 2: salva sozinho (PV/PD/Impeto mudam toda hora durante a sessao)
+  // salva sozinho: Ordem 2 sempre (PV/PD/Impeto mudam toda hora) e qualquer
+  // ficha aberta na gaveta da mesa (la nao ha botao Sincronizar)
   const op2SavedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!id || !ficha || ficha.sistema_preset !== OP2_PRESET_KEY) return;
+    if (!id || !ficha || (ficha.sistema_preset !== OP2_PRESET_KEY && !embedded)) return;
     const signature = JSON.stringify([ficha.nome_personagem, ficha.dados]);
     if (op2SavedRef.current === null) {
       op2SavedRef.current = signature; // primeira carga nao salva
@@ -953,7 +954,7 @@ export default function FichaPersonagemPage() {
       else console.warn("[ficha] autosave falhou:", error.message);
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [ficha, id]);
+  }, [embedded, ficha, id]);
 
   const deletarFicha = async () => {
     if (!id) {
@@ -1237,7 +1238,7 @@ export default function FichaPersonagemPage() {
 
         <div className="grid gap-6 xl:grid-cols-[minmax(460px,560px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(520px,620px)_minmax(0,1fr)] 2xl:gap-8">
         <section className="space-y-8">
-          <div className="op2-card">
+          <div className="op2-card op1-identity">
             <h3 className="op2-h"><span style={{ background: "var(--op2)" }}>Identidade</span></h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-[11px] font-black uppercase tracking-[0.14em] text-white/55">
