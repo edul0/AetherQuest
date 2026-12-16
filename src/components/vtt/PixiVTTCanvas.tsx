@@ -719,7 +719,16 @@ export default function PixiVTTCanvas({
         backgroundAlpha: 0,
         antialias: true,
         autoDensity: true,
-        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        // a mesa e inclinada em 3D por CSS: a perspectiva estica a parte de perto.
+        // Renderiza acima da densidade da tela para o mapa continuar nitido ali
+        // (limite de 3x e de ~16 MP para nao pesar em celular).
+        resolution: (() => {
+          const dpr = window.devicePixelRatio || 1;
+          const host = hostRef.current!.getBoundingClientRect();
+          const want = Math.min(dpr * 1.6, 3);
+          const budget = Math.sqrt(16_000_000 / Math.max(1, host.width * host.height));
+          return Math.max(dpr, Math.min(want, budget));
+        })(),
         powerPreference: "high-performance",
       });
       // hit-test e gestos sao tratados no host (DOM), nao no Pixi —
@@ -1421,6 +1430,10 @@ export default function PixiVTTCanvas({
         edge(0, h, 0, h - f, 0, h - f, w, f);
         ctx.globalCompositeOperation = "source-over";
         const texture = PIXI.Texture.from(canvas);
+        // mipmaps: o mapa reduzido (zoom de longe) fica liso, sem serrilhado
+        texture.source.autoGenerateMipmaps = true;
+        texture.source.scaleMode = "linear";
+        texture.source.updateMipmaps?.();
         mapTextureCacheRef.current.set(mapaUrl, texture);
         setMapFallback(false);
         place(texture);
