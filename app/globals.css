@@ -4960,3 +4960,8 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
 .aq-tp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border-bottom: 1px solid #35223c; background: rgba(11, 7, 12, 0.6); padding: 6px 8px; }
 .aq-tp-tabs button { border-radius: 10px; padding: 0.5rem; color: rgba(243, 223, 178, 0.6); font-size: 0.6rem; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; transition: background 160ms ease, color 160ms ease; }
 .aq-tp-tabs button[data-active="true"] { background: rgba(224, 177, 90, 0.16); color: #f3d58a; }
+@media (max-width: 767px) {
+  /* menu da sessao abre como folha acima da barra de acoes */
+  .aq-shell-sheet { bottom: calc(80px + env(safe-area-inset-bottom)) !important; max-height: calc(100svh - 170px) !important; }
+  .aq-shell-sheet > div { max-height: calc(100svh - 170px) !important; }
+}
