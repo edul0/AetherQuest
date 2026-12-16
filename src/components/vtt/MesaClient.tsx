@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Cinzel, Inter } from "next/font/google";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal } from "lucide-react";
 import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
 import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
@@ -1748,7 +1748,7 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
       {activeMesa && cenaAtiva && salaAtiva ? (
         <>
           <VTTCanvas cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={setSelectedToken} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
-          <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} />
+          <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} canEdit={role === "mestre"} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
           <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} />
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
@@ -2504,6 +2504,23 @@ export default function MesaClient({ inviteCode }: MesaClientProps) {
           ) : null}
         </div>
       </div>
+
+      {activeMesa ? (
+        // celular: todas as acoes numa barra so, na zona do polegar
+        <nav className="aq-mobile-dock" aria-label="Ações da mesa">
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("aq:open-chat"))}><MessageSquare size={19} /><span>Chat</span></button>
+          {myFichaId ? (
+            <button type="button" onClick={() => setFichaDrawerId(myFichaId)}><ScrollText size={19} /><span>Ficha</span></button>
+          ) : null}
+          {role === "mestre" ? (
+            <button type="button" data-active={initiativeOpen} onClick={() => setInitiativeOpen((current) => !current)}><Swords size={19} /><span>Turno</span></button>
+          ) : null}
+          {role === "mestre" ? (
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("aq:open-tools"))}><SlidersHorizontal size={19} /><span>Cena</span></button>
+          ) : null}
+          <button type="button" data-active={shellOpen} onClick={() => setShellOpen((current) => !current)}><Menu size={19} /><span>Menu</span></button>
+        </nav>
+      ) : null}
 
       {activeMesa && visibleRoster.length > 0 ? (
         <div className="aq-compact-roster aq-roster-dock">

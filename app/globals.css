@@ -4884,3 +4884,71 @@ html[data-embed] [data-aq-ficha-delete] { display: none !important; }
 .aq-preset-map span { position: absolute; inset: auto 0 0 0; background: linear-gradient(transparent, rgba(5, 3, 7, 0.9)); padding: 0.6rem 0.4rem 0.25rem; color: #f3dfb2; font-size: 0.56rem; font-weight: 900; letter-spacing: 0.12em; text-align: left; text-transform: uppercase; }
 .aq-preset-map:hover { border-color: #e0b15a; }
 .aq-preset-map:hover img { transform: scale(1.06); }
+
+/* =====================================================================
+   CELULAR EM PE: barra unica de acoes embaixo, topo enxuto, elenco compacto
+   ===================================================================== */
+.aq-mobile-dock { display: none; }
+
+@media (max-width: 767px) {
+  .aq-mobile-dock {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 60;
+    display: flex;
+    gap: 4px;
+    border: 1px solid rgba(224, 177, 90, 0.22);
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(22, 14, 24, 0.94), rgba(10, 6, 12, 0.96));
+    padding: 6px;
+    box-shadow: 0 -10px 40px -12px rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(14px);
+  }
+  .aq-mobile-dock button {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    gap: 2px;
+    min-height: 52px;
+    border-radius: 14px;
+    color: rgba(243, 223, 178, 0.82);
+    font-size: 0.55rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition: background 160ms ease, color 160ms ease, transform 120ms ease;
+  }
+  .aq-mobile-dock button:active { transform: scale(0.94); background: rgba(224, 177, 90, 0.12); }
+  .aq-mobile-dock button[data-active="true"] { background: rgba(224, 177, 90, 0.16); color: #f3d58a; }
+
+  /* os botoes soltos viram itens da barra */
+  .aq-chat-toggle,
+  .aq-tools-toggle,
+  .aq-my-ficha-btn,
+  .aq-hud-topbar .aq-hud-menu,
+  .aq-hud-topbar [aria-label="Iniciativa"] { display: none !important; }
+
+  /* paineis abrem acima da barra */
+  .aq-roster-dock { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+
+  /* elenco compacto: retrato + barra de vida */
+  .aq-roster-card { min-width: 0 !important; width: auto !important; padding: 5px 7px !important; }
+  .aq-roster-card .min-w-0,
+  .aq-roster-card > div:nth-child(n + 3),
+  .aq-roster-card > span { display: none !important; }
+  .aq-roster-card > div:nth-child(2) { width: 40px; margin-top: 5px !important; }
+
+  /* zoom: coluna fina na lateral; pinça ja faz o zoom */
+  .aq-zoom-dock-v2 { flex-direction: column; top: auto !important; bottom: calc(150px + env(safe-area-inset-bottom)) !important; right: 6px !important; border-radius: 18px !important; padding: 4px !important; }
+  .aq-zoom-dock-v2 [aria-label="Aproximar"],
+  .aq-zoom-dock-v2 [aria-label="Afastar"],
+  .aq-zoom-dock-v2 > div:last-child { display: none !important; }
+}
+@media (max-width: 767px) {
+  /* cenas: faixa fina; o jogador nao troca de cena, entao some no celular dele */
+  .aq-vtt-strip { top: calc(62px + env(safe-area-inset-top)) !important; padding: 4px 8px !important; gap: 6px !important; border-radius: 14px !important; }
+  .aq-vtt-strip .aq-vtt-chip, .aq-vtt-strip button { height: 30px !important; min-height: 0 !important; }
+  .aq-vtt-strip[data-readonly="true"] { display: none !important; }
+}
