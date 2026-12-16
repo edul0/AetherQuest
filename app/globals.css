@@ -4984,3 +4984,54 @@ html[data-embed] .op2-poster-artwrap,
 html[data-embed] .op2-poster-noart { height: 230px !important; }
 html[data-embed] .op2-poster-artbtn { margin-top: -2.4rem !important; margin-bottom: 1.2rem !important; }
 html[data-embed] main { padding-top: 0.4rem; }
+
+/* =====================================================================
+   PC: as mesmas acoes do celular numa barra lateral fixa a esquerda
+   ===================================================================== */
+@media (min-width: 768px) {
+  .aq-mobile-dock {
+    position: fixed;
+    left: 12px;
+    top: 50%;
+    z-index: 55;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 68px;
+    transform: translateY(-50%);
+    border: 1px solid rgba(224, 177, 90, 0.2);
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(22, 14, 24, 0.9), rgba(10, 6, 12, 0.92));
+    padding: 6px;
+    box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(12px);
+  }
+  .aq-mobile-dock button {
+    display: grid;
+    place-items: center;
+    gap: 3px;
+    min-height: 58px;
+    border-radius: 14px;
+    color: rgba(243, 223, 178, 0.8);
+    font-size: 0.52rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition: background 160ms ease, color 160ms ease, transform 120ms ease;
+  }
+  .aq-mobile-dock button:hover { background: rgba(224, 177, 90, 0.1); color: #f3dfb2; }
+  .aq-mobile-dock button:active { transform: scale(0.95); }
+  .aq-mobile-dock button[data-active="true"] { background: rgba(224, 177, 90, 0.16); color: #f3d58a; }
+
+  /* botoes soltos viram itens da barra */
+  .aq-chat-toggle,
+  .aq-tools-toggle,
+  .aq-my-ficha-btn,
+  .aq-hud-topbar .aq-hud-menu,
+  .aq-hud-topbar [aria-label="Iniciativa"] { display: none !important; }
+
+  /* paineis abrem ao lado da barra */
+  .aq-chat-panel { left: 92px !important; right: auto !important; bottom: auto !important; top: 50% !important; transform: translateY(-50%); width: 340px !important; max-height: calc(100vh - 140px); overflow-y: auto; }
+  .aq-tools-panel { left: 92px !important; right: auto !important; bottom: auto !important; top: 50% !important; transform: translateY(-50%); width: 360px !important; max-height: calc(100vh - 140px) !important; }
+  .aq-shell-sheet { left: 92px !important; }
+}
