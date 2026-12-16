@@ -98,6 +98,12 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
   const [diceFormula, setDiceFormula] = useState("1d20");
   const [sending, setSending] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  // a barra inferior do celular abre este painel por evento
+  useEffect(() => {
+    const open = () => setPanelOpen((current) => !current);
+    window.addEventListener("aq:open-chat", open);
+    return () => window.removeEventListener("aq:open-chat", open);
+  }, []);
   const [unseenCount, setUnseenCount] = useState(0);
   // monte de dados escolhido: { lados: quantidade } — mistura livre
   const [pool, setPool] = useState<Record<number, number>>({ 20: 1 });

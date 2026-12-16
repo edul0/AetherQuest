@@ -61,6 +61,12 @@ const PRESET_MAPS: Array<{ id: string; nome: string; url: string }> = [
 
 export default function VTTControls({ cenaId, salaId, preferences, onPreferencesChange, onMapUrlChange }: VTTControlsProps) {
   const [panelOpen, setPanelOpen] = useState(false);
+  // a barra inferior do celular abre este painel por evento
+  useEffect(() => {
+    const open = () => setPanelOpen((current) => !current);
+    window.addEventListener("aq:open-tools", open);
+    return () => window.removeEventListener("aq:open-tools", open);
+  }, []);
   const runtimeGrid = useVTTStore(selectVTTGrid);
   const runtimeToolMode = useVTTStore(selectVTTToolMode);
   const setGrid = useVTTStore((state) => state.setGrid);
