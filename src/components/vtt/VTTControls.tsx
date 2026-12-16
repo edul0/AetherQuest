@@ -63,6 +63,12 @@ const TOOL_OPTIONS: Array<{ id: VTTToolMode; label: string; icon: typeof MousePo
   { id: "walls", label: "Paredes", icon: BrickWall },
 ];
 
+// mapas de batalha desenhados por codigo para a AetherQuest (public/mapas, 3200x1800)
+const PRESET_MAPS = [
+  { id: "floresta-nevada", nome: "Floresta nevada", url: "/mapas/floresta-nevada.webp" },
+  { id: "cripta", nome: "Cripta", url: "/mapas/cripta.webp" },
+];
+
 export default function VTTControls({ cenaId, salaId, preferences, onPreferencesChange, onMapUrlChange }: VTTControlsProps) {
   const [panelOpen, setPanelOpen] = useState(false);
   const runtimeGrid = useVTTStore(selectVTTGrid);
@@ -131,6 +137,18 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
     setToolMode("map");
     onPreferencesChange({ mapScale: 1, mapOffsetX: 0, mapOffsetY: 0, toolMode: "map" });
     setPanelOpen(false);
+  };
+
+  // mapa pronto (public/mapas): grava o caminho na cena, igual a um mapa enviado
+  const usePresetMap = async (url: string) => {
+    if (!cenaId) return;
+    const { error } = await supabase.from("cenas").update({ mapa_url: url }).eq("id", cenaId);
+    if (error) {
+      alert(`Falha ao trocar o mapa: ${error.message}`);
+      return;
+    }
+    onMapUrlChange?.(url);
+    onPreferencesChange({ mapScale: 1, mapOffsetX: 0, mapOffsetY: 0 });
   };
 
   const removeMap = async () => {
@@ -280,6 +298,18 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
             {mergedPreferences.darkness ? <Flashlight size={14} /> : <Moon size={14} />}
             {mergedPreferences.darkness ? "Escuridão ativa" : "Escuridão"}
           </button>
+        </div>
+
+        <div className="mt-4">
+          <div className="text-[9px] font-black uppercase tracking-[0.2em] text-[var(--aq-accent)]">Mapas prontos</div>
+          <div className="aq-preset-maps">
+            {PRESET_MAPS.map((map) => (
+              <button key={map.id} type="button" className="aq-preset-map" onClick={() => void usePresetMap(map.url)} title={`Usar o mapa ${map.nome}`}>
+                <img src={map.url} alt="" loading="lazy" />
+                <span>{map.nome}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2">
