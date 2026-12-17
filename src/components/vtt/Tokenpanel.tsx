@@ -565,7 +565,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
   return (
     <div
-      className="aq-tp-panel fixed inset-x-3 bottom-[86px] z-50 max-h-[58svh] overflow-hidden rounded-[0.9rem] lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-1/2 lg:w-80 lg:-translate-y-1/2"
+      className="aq-tp-panel fixed inset-x-3 bottom-[86px] z-50 flex max-h-[58svh] flex-col overflow-hidden rounded-[0.9rem] lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-1/2 lg:max-h-[calc(100svh-140px)] lg:w-80 lg:-translate-y-1/2"
       style={{
         background: "rgba(17,12,19,0.97)",
         backdropFilter: "blur(16px)",
@@ -573,7 +573,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         boxShadow: "0 0 40px rgba(224,177,90,0.06), 0 24px 64px rgba(0,0,0,0.6)",
       }}
     >
-      <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid #35223c", background: "rgba(11,7,12,0.72)" }}>
+      <div className="flex shrink-0 items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid #35223c", background: "rgba(11,7,12,0.72)" }}>
         <div className="flex items-center gap-2">
           <div className="h-3 w-3 rounded-full ring-1 ring-white/20" style={{ backgroundColor: token.cor || "#ef4444" }} />
           <span className="truncate text-[12px] font-black uppercase tracking-[0.14em]" style={{ color: "#f3dfb2" }}>{fichaEfetiva?.nome_personagem || token.nome}</span>
@@ -594,7 +594,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         <button type="button" role="tab" aria-selected={panelTab === "gerenciar"} data-active={panelTab === "gerenciar"} onClick={() => setPanelTab("gerenciar")}>Gerenciar</button>
       </div>
 
-      <div className="aq-scrollbar max-h-[calc(58svh-70px)] space-y-4 overflow-y-auto overflow-x-hidden p-4 lg:max-h-[calc(70vh-80px)]">
+      <div className="aq-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-4">
         {actionError ? (
           <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] leading-relaxed text-red-100">{actionError}</div>
         ) : null}
