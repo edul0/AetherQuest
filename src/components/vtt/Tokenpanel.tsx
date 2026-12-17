@@ -565,7 +565,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
   return (
     <div
-      className="fixed inset-x-3 bottom-[86px] z-50 max-h-[58svh] overflow-hidden rounded-[0.9rem] lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-1/2 lg:w-72 lg:-translate-y-1/2"
+      className="aq-tp-panel fixed inset-x-3 bottom-[86px] z-50 max-h-[58svh] overflow-hidden rounded-[0.9rem] lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-1/2 lg:w-72 lg:-translate-y-1/2"
       style={{
         background: "rgba(17,12,19,0.97)",
         backdropFilter: "blur(16px)",

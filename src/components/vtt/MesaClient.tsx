@@ -81,6 +81,26 @@ type RecentSession = {
 
 const RECENT_SESSIONS_KEY = "aetherquest:recent-sessions";
 
+/** Faixa de gravacao da mesa: REC, tempo de sessao e a cena; pisca vermelho em combate. */
+function MesaFootage({ label, recording }: { label: string; recording: boolean }) {
+  const [tc, setTc] = useState("00:00:00");
+  useEffect(() => {
+    const start = performance.now();
+    const p2 = (n: number) => String(n).padStart(2, "0");
+    const timer = window.setInterval(() => {
+      const t = Math.floor((performance.now() - start) / 1000);
+      setTc(`${p2(Math.floor(t / 3600))}:${p2(Math.floor(t / 60) % 60)}:${p2(t % 60)}`);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div className="aq-mesa-footage" data-recording={recording} aria-hidden="true">
+      <span className="aq-mesa-footage-osd"><i /> {recording ? "REC" : "PLAY"} {tc}</span>
+      {label ? <span className="aq-mesa-footage-label">{label}</span> : null}
+    </div>
+  );
+}
+
 function roomCode(id: string) {
   return id.replace(/-/g, "").slice(0, 8).toUpperCase();
 }
@@ -1836,6 +1856,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               </div>
             </div>
           ) : null}
+          <MesaFootage label={[cenaAtiva?.nome, combat.active ? `rodada ${combat.round}` : null].filter(Boolean).join(" · ").toUpperCase()} recording={combat.active} />
           <DiceRoll3D event={diceFx} />
           {fichaDrawerId && salaAtiva ? (
             <div className="aq-ficha-drawer" role="dialog" aria-label="Ficha do personagem">
