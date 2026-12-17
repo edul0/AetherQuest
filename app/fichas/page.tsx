@@ -63,9 +63,18 @@ export default function FichasHubPage() {
   useEffect(() => {
     if (autoCreated.current) return;
     const novo = new URLSearchParams(window.location.search).get("novo");
-    if (!novo || !PRESETS[novo] || PRESETS[novo].hidden) return;
-    autoCreated.current = true;
+    if (!novo || !Object.hasOwn(PRESETS, novo) || PRESETS[novo].hidden) return;
+    // so cria sozinho se o clique veio do quadro nesta aba (um link externo nao cria ficha)
+    let intent: { preset?: string; at?: number } = {};
+    try {
+      intent = JSON.parse(window.sessionStorage.getItem("aq:novo-ficha") ?? "{}");
+      window.sessionStorage.removeItem("aq:novo-ficha");
+    } catch {
+      intent = {};
+    }
     setSelectedPresetId(novo);
+    if (intent.preset !== novo || !intent.at || Date.now() - intent.at > 5 * 60 * 1000) return;
+    autoCreated.current = true;
     void criarNovaFicha(novo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
