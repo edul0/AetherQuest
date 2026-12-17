@@ -565,7 +565,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
   return (
     <div
-      className="aq-tp-panel fixed inset-x-3 bottom-[86px] z-50 max-h-[58svh] overflow-hidden rounded-[0.9rem] lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-1/2 lg:w-72 lg:-translate-y-1/2"
+      className="aq-tp-panel fixed inset-x-3 bottom-[86px] z-50 max-h-[58svh] overflow-hidden rounded-[0.9rem] lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-1/2 lg:w-80 lg:-translate-y-1/2"
       style={{
         background: "rgba(17,12,19,0.97)",
         backdropFilter: "blur(16px)",
@@ -701,7 +701,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                         onChange={(event) => setCinematicTargetId(event.target.value)}
                         className="w-full min-w-0 rounded-lg border border-[#35223c] bg-[#110c13] px-3 py-2 text-xs font-bold text-white outline-none"
                       >
-                        <option value="">Escolha quem vai tomar o golpe</option>
+                        <option value="">Escolha o alvo</option>
                         {combatTargets.map((entry) => (
                           <option key={entry.token.id} value={entry.token.id}>
                             {entry.ficha.nome_personagem || entry.token.nome} - DEF {getFichaDefense(entry.ficha)}
@@ -737,9 +737,9 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                         })}
                       </div>
                     ) : null}
-                    <div className="grid grid-cols-[minmax(0,1fr)_56px_minmax(0,1fr)] gap-2">
+                    <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-2">
                       {fichaEfetiva?.sistema_preset === ORDEM1_PRESET_KEY || fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? (
-                        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+                        <label className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Teste</span>
                           <select
                             value={attackSkill}
@@ -753,7 +753,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                           </select>
                         </label>
                       ) : (
-                        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+                        <label className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Acerto</span>
                           <input
                             value={attackFormula}
@@ -788,7 +788,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     </div>
 
                     <label className="flex items-center justify-between gap-2 text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">
-                      <span>Crítico (margem/multiplicador)</span>
+                      <span title="Margem de crítico / multiplicador">Crítico</span>
                       <input
                         value={attackCrit}
                         onChange={(event) => setAttackCrit(event.target.value)}
