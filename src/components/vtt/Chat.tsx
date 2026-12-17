@@ -400,7 +400,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
               return (
                 <div
                   key={`${message.id ?? "msg"}-${index}`}
-                  className={`rounded-[0.75rem] border px-3 py-2 text-sm text-[var(--aq-title)] ${
+                  data-roll={isRoll}
+                  className={`aq-chat-msg rounded-[0.75rem] border px-3 py-2 text-sm text-[var(--aq-title)] ${
                     isRoll
                       ? "border-[rgba(224,177,90,0.35)] bg-[rgba(224,177,90,0.08)]"
                       : "border-[var(--aq-border)] bg-[rgba(17,12,19,0.88)]"

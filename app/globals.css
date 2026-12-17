@@ -5741,3 +5741,47 @@ html:not([data-embed]) .aq-dossier-page > .aq-shell::after { content: ""; positi
 
 /* na gaveta da mesa: as folhas de papel sobre o fundo escuro da gaveta */
 html[data-embed] .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-poster) { box-shadow: 0 2px 0 #c9b893, 0 8px 14px -8px rgba(0, 0, 0, 0.8) !important; }
+
+/* =========================================================
+   MESA NO CLIMA DE INVESTIGACAO (PS1 / found footage)
+   ========================================================= */
+/* paineis: equipamento escuro com linhas de tubo, borda fina, cantos retos */
+.aq-vtt-surface, .aq-tp-panel, .aq-mobile-dock, .aq-hud-menu, .aq-turnstrip {
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px), linear-gradient(180deg, #120d13, #0a070b) !important;
+  border: 1px solid rgba(224, 177, 90, 0.28) !important;
+  border-radius: 4px !important;
+  box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.6) !important;
+  backdrop-filter: none !important;
+}
+/* rotulos pequenos em maquina de escrever */
+:is(.aq-vtt-surface, .aq-tp-panel, .aq-mobile-dock, .aq-turnstrip) :is(.aq-kicker, [class*="tracking-[0.1"], [class*="tracking-[0.2"], [class*="tracking-[0.3"]) { font-family: var(--font-osd), ui-monospace, monospace !important; font-weight: 400 !important; }
+.aq-mobile-dock button, .aq-hud-topbar button { font-family: var(--font-osd), ui-monospace, monospace; }
+
+/* chat: cada mensagem e uma tira de papel datilografada */
+.aq-chat-msg { position: relative; border: 0 !important; border-radius: 1px !important; background: linear-gradient(175deg, rgba(255, 255, 255, 0.2), transparent 40%), #e2d6ba !important; color: #23180d !important; font-family: var(--font-osd), ui-monospace, monospace; box-shadow: 0 6px 10px -6px rgba(0, 0, 0, 0.9); transform: rotate(-0.5deg); }
+.aq-chat-msg:nth-child(even) { transform: rotate(0.6deg); }
+.aq-chat-msg * { color: inherit !important; }
+.aq-chat-msg > div:first-child { color: #8b1a1a !important; }
+.aq-chat-msg > div:last-child { color: #6b5338 !important; }
+.aq-chat-msg[data-roll="true"] { background: linear-gradient(175deg, rgba(255, 255, 255, 0.2), transparent 40%), #ecdcb4 !important; outline: 2px solid rgba(139, 26, 26, 0.55); outline-offset: -5px; }
+
+/* elenco: polaroids presas embaixo */
+.aq-dossier { background: #ece5d6 !important; border: 0 !important; border-radius: 2px !important; color: #23180d !important; box-shadow: 0 10px 16px -8px rgba(0, 0, 0, 0.9) !important; transform: rotate(-1.5deg); }
+.aq-dossier:nth-child(even) { transform: rotate(1.4deg); }
+.aq-dossier:hover { transform: rotate(0deg) translateY(-3px); }
+.aq-dossier :is(.aq-dossier-name, .aq-dossier-hp) { color: #23180d !important; font-family: var(--font-osd), ui-monospace, monospace !important; text-shadow: none !important; }
+.aq-dossier[data-low="true"] .aq-dossier-hp { color: #8b1a1a !important; }
+
+/* faixa de gravacao e vinheta de tubo por cima do mapa */
+.aq-mesa-footage { position: fixed; z-index: 35; right: 18px; top: 18px; display: grid; justify-items: end; gap: 2px; pointer-events: none; font-family: var(--font-osd), ui-monospace, monospace; color: #efe6d4; text-shadow: 0 0 6px rgba(239, 230, 212, 0.4), 0 1px 2px #000; letter-spacing: 0.14em; }
+.aq-mesa-footage-osd { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.aq-mesa-footage-osd i { height: 9px; width: 9px; border-radius: 50%; background: #efe6d4; }
+.aq-mesa-footage[data-recording="true"] .aq-mesa-footage-osd i { background: #ff3b30; box-shadow: 0 0 10px rgba(255, 59, 48, 0.85); animation: aq-blink-soft 1.2s steps(2, jump-none) infinite; }
+.aq-mesa-footage-label { font-size: 11px; color: rgba(239, 230, 212, 0.65); }
+.aq-mesa-footage::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 3px), radial-gradient(130% 100% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.62)); }
+@media (max-width: 767px) {
+  .aq-mesa-footage { top: 118px; right: 12px; }
+  .aq-mesa-footage-osd { font-size: 11px; }
+  .aq-mesa-footage-label { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .aq-mesa-footage-osd i { animation: none !important; } }
