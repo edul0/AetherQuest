@@ -7,6 +7,7 @@ import { distanceToSegment, pointInPolygon, visibilityPolygon, type Wall } from 
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
+import type { BoardHandout } from "./VTTCanvas";
 
 type Point = { x: number; y: number };
 type Camera = { x: number; y: number; zoom: number };
@@ -35,6 +36,12 @@ interface VTTCanvasProps {
   scenePreferences: SceneViewPreferences;
   canEditScene?: boolean;
   canOpenFicha?: (fichaId: string) => boolean;
+  salaId?: string;
+  handouts?: unknown;
+  onInspectHandout?: (handoutId: string) => void;
+  boardHandouts?: BoardHandout[];
+  onMoveBoardHandout?: (id: string, point: Point, done: boolean) => void;
+  onPlaceHandout?: (handoutId: string, point: Point, meta?: { titulo?: string; visible?: boolean }) => void;
 }
 
 const DEFAULT_CAMERA: Camera = { x: 0, y: 0, zoom: 1 };
@@ -170,6 +177,10 @@ export default function PixiVTTCanvas({
   scenePreferences,
   canEditScene = false,
   canOpenFicha,
+  onInspectHandout,
+  boardHandouts = [],
+  onMoveBoardHandout,
+  onPlaceHandout,
 }: VTTCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const pixiRef = useRef<PixiModule | null>(null);
@@ -227,6 +238,13 @@ export default function PixiVTTCanvas({
   const particlesRef = useRef<Array<{ s: any; vx: number; vy: number; sway: number; phase: number; baseAlpha: number; spin: number }>>([]);
   const ambianceRef = useRef<AmbiancePreset>("dust");
   const pingElRefs = useRef(new Map<string, HTMLDivElement>());
+  // papeis (arquivos da mesa) presos no mapa: posicionados pelo ticker como os pings
+  const placeHandoutRef = useRef(onPlaceHandout);
+  placeHandoutRef.current = onPlaceHandout;
+  const paperElRefs = useRef(new Map<string, HTMLButtonElement>());
+  const boardHandoutsRef = useRef<BoardHandout[]>([]);
+  boardHandoutsRef.current = boardHandouts;
+  const paperDragRef = useRef<{ id: string; pointerId: number; sx: number; sy: number; moved: boolean; pos: Point } | null>(null);
   const floaterElRefs = useRef(new Map<string, HTMLDivElement>());
   const measureElRef = useRef<HTMLDivElement | null>(null);
   const mapPingsRef = useRef<MapPing[]>([]);
@@ -275,6 +293,19 @@ export default function PixiVTTCanvas({
     const c = cam ?? renderCamRef.current;
     return { x: c.x + point.x / c.zoom, y: c.y + point.y / c.zoom };
   }, []);
+
+  // "por no mapa" (mestre): o papel cai no centro do que a camera esta mostrando
+  useEffect(() => {
+    const onPlace = (event: Event) => {
+      const detail = (event as CustomEvent<{ handoutId?: string; titulo?: string; visible?: boolean }>).detail;
+      const id = detail?.handoutId;
+      if (!id || !placeHandoutRef.current) return;
+      const center = screenToWorld({ x: sizeRef.current.width / 2, y: sizeRef.current.height / 2 });
+      placeHandoutRef.current(id, center, { titulo: detail?.titulo, visible: detail?.visible });
+    };
+    window.addEventListener("aq:place-handout", onPlace);
+    return () => window.removeEventListener("aq:place-handout", onPlace);
+  }, [screenToWorld]);
 
   // camera alvo; renderCam persegue no ticker. So o zoom (raro) toca o React p/ o HUD.
   const setCameraTarget = useCallback((next: Camera) => {
@@ -1056,6 +1087,18 @@ export default function PixiVTTCanvas({
           mapDiv.style.height = `${frame.height * z}px`;
           mapDiv.style.transformOrigin = "0 0";
           mapDiv.style.transform = `translate3d(${(frame.x - cam.x) * z}px,${(frame.y - cam.y) * z}px,0)`;
+        }
+
+        // ── papeis presos no mapa ────────────────────────────────────────
+        for (const paper of boardHandoutsRef.current) {
+          const el = paperElRefs.current.get(paper.id);
+          if (!el) continue;
+          const drag = paperDragRef.current;
+          const wx = drag && drag.id === paper.id ? drag.pos.x : paper.x;
+          const wy = drag && drag.id === paper.id ? drag.pos.y : paper.y;
+          const pr = project((wx - cam.x) * z, (wy - cam.y) * z);
+          const sc = Math.max(0.85, Math.min(1.35, z * pr.k));
+          el.style.transform = `translate3d(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(3)})`;
         }
 
         // ── FX transitorios billboard na posicao projetada ───────────────
@@ -2324,6 +2367,57 @@ export default function PixiVTTCanvas({
             );
           })()
         : null}
+
+      {/* arquivos da mesa presos no mapa (posicionados pelo ticker) */}
+      {boardHandouts.map((paper) => (
+        <button
+          key={paper.id}
+          type="button"
+          ref={(el) => { if (el) paperElRefs.current.set(paper.id, el); else paperElRefs.current.delete(paper.id); }}
+          className="aq-board-paper absolute left-0 top-0 z-[57]"
+          data-hidden={!paper.visible}
+          data-kind={paper.tipo}
+          title={paper.visible ? paper.titulo : `${paper.titulo} (escondido dos jogadores)`}
+          aria-label={`Ver arquivo: ${paper.titulo}`}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            if (!onMoveBoardHandout || event.button !== 0) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            paperDragRef.current = { id: paper.id, pointerId: event.pointerId, sx: event.clientX, sy: event.clientY, moved: false, pos: { x: paper.x, y: paper.y } };
+          }}
+          onPointerMove={(event) => {
+            const drag = paperDragRef.current;
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            if (!drag.moved && Math.hypot(event.clientX - drag.sx, event.clientY - drag.sy) < 6) return;
+            drag.moved = true;
+            drag.pos = screenToWorld(pointerFromEvent(event.nativeEvent as unknown as PointerEvent));
+            onMoveBoardHandout?.(drag.id, drag.pos, false);
+          }}
+          onPointerUp={(event) => {
+            const drag = paperDragRef.current;
+            if (drag && drag.pointerId === event.pointerId) {
+              paperDragRef.current = null;
+              if (drag.moved) {
+                onMoveBoardHandout?.(drag.id, drag.pos, true);
+                return;
+              }
+            }
+            onInspectHandout?.(paper.handoutId);
+          }}
+          onPointerCancel={() => { paperDragRef.current = null; }}
+          onWheel={(event) => event.stopPropagation()}
+        >
+          <span className="aq-board-paper-pin" aria-hidden="true" />
+          {paper.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={paper.imageUrl} alt="" draggable={false} />
+          ) : (
+            <ScrollText size={18} aria-hidden="true" />
+          )}
+          <span className="aq-board-paper-title">{paper.titulo}</span>
+          {!paper.visible ? <EyeOff size={11} className="aq-board-paper-hidden" aria-hidden="true" /> : null}
+        </button>
+      ))}
 
       {/* map pings (posicionados pelo ticker) */}
       {mapPings.map((ping) => (
