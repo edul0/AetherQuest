@@ -3,7 +3,7 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { displayFont as cinzel, bodyFont as inter } from "@/src/lib/fonts";
+import { displayFont as cinzel, bodyFont as inter, osdFont as osd } from "@/src/lib/fonts";
 import {
   ArrowLeft,
   Camera,
@@ -1129,9 +1129,17 @@ export default function FichaPersonagemPage() {
   }
 
   return (
-    <main className={`aq-page pb-20 ${inter.className}`}>
+    <main className={`aq-page aq-dossier-page pb-20 ${inter.className}`}>
       <div className="aq-orb aq-orb-cyan" />
       <div className="aq-orb aq-orb-indigo" />
+      {/* dossie aberto sobre a mesa do arquivo (fora da mesa de jogo) */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="aq-dossier-desk" src="/home/desk.webp" alt="" draggable={false} />
+      <div className="aq-footage aq-dossier-footage" aria-hidden="true">
+        <span className={`${osd.className} aq-footage-rec`}><i /> REC</span>
+        <span className={`${osd.className} aq-footage-cam`}>CAM 05 · DOSSIÊ</span>
+        <span className="aq-footage-vignette" />
+      </div>
 
       <header className="aq-ficha-topbar sticky top-0 z-40 border-b border-[var(--aq-border-strong)] bg-[rgba(11,7,12,0.86)] backdrop-blur-xl">
         <div className="aq-shell flex items-center justify-between gap-4 px-6 py-4 md:px-8">
@@ -1140,7 +1148,7 @@ export default function FichaPersonagemPage() {
             className="aq-ficha-back flex items-center gap-2 text-xs font-black uppercase tracking-[0.28em] text-[var(--aq-accent)] transition-colors hover:text-white"
           >
             <ArrowLeft size={14} />
-            Voltar ao Omnis
+            Voltar ao arquivo
           </button>
           <div className="flex items-center gap-3">
             <button
