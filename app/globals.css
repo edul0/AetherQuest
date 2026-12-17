@@ -5549,3 +5549,31 @@ html[data-embed] main { padding-top: 0.4rem; }
   /* no celular a fita fica na frente da TV, dentro da primeira vista */
   .aq-scene .aq-tape { left: calc(50% - 7cqw); top: 106%; width: 14cqw; }
 }
+
+/* login dentro da tela da TV */
+.aq-tv-login { position: relative; display: grid; gap: 2cqh; width: 74cqw; }
+.aq-tv-login-tabs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid rgba(224, 177, 90, 0.35); border-radius: 6px; overflow: hidden; }
+.aq-tv-login-tabs button { padding: 1.6cqh 0; border: 0; background: transparent; color: rgba(239, 230, 212, 0.6); font-family: var(--font-cinzel), serif; font-weight: 900; font-size: 3.2cqw; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.aq-tv-login-tabs button[aria-selected="true"] { background: rgba(224, 177, 90, 0.2); color: #f3dfb2; }
+.aq-tv-input { width: 100%; padding: 1.8cqh 2.6cqw; border: 1px solid rgba(239, 230, 212, 0.25); border-radius: 4px; background: rgba(4, 3, 6, 0.7); color: #efe6d4; font-size: 3.6cqw; letter-spacing: 0.06em; caret-color: var(--aq-gold, #e0b15a); }
+.aq-tv-input::placeholder { color: rgba(239, 230, 212, 0.38); text-transform: uppercase; letter-spacing: 0.16em; }
+.aq-tv-input:focus { outline: none; border-color: var(--aq-gold, #e0b15a); box-shadow: 0 0 0 1px var(--aq-gold, #e0b15a), 0 0 12px rgba(224, 177, 90, 0.35); }
+.aq-tv-login-submit { display: inline-flex; align-items: center; justify-content: center; gap: 1.6cqw; padding: 2cqh 0; border: 0; border-radius: 4px; background: var(--aq-gold, #e0b15a); color: #17110a; font-family: var(--font-cinzel), serif; font-weight: 900; font-size: 3.6cqw; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+.aq-tv-login-submit:disabled { opacity: 0.6; cursor: progress; }
+.aq-tv-login-submit:focus-visible, .aq-tv-login-tabs button:focus-visible, .aq-tv-login-links > *:focus-visible { outline: 2px solid #f3dfb2; outline-offset: 2px; }
+.aq-tv-login-links { display: flex; justify-content: space-between; gap: 2cqw; }
+.aq-tv-login-links button, .aq-tv-login-links a { border: 0; background: none; padding: 0; color: rgba(239, 230, 212, 0.72); font-size: 2.8cqw; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.aq-tv-login-msg { min-height: 3cqh; margin: 0; font-size: 2.7cqw; line-height: 1.35; color: #f3c98a; text-align: center; }
+/* com o login na tela, a camera chega mais perto da TV */
+.aq-deck[data-auth="out"] .aq-tv-title { font-size: 7cqw; }
+.aq-deck[data-auth="out"] .aq-tv-sub { margin: 0.6cqh 0 2cqh; }
+.aq-deck[data-auth="out"] .aq-tv-menu-sigil { opacity: 0.1; }
+.aq-scene:has(.aq-deck[data-state="on"][data-auth="out"]) { transform-origin: 47% 39%; transform: scale(1.55); }
+@media (max-width: 640px) {
+  .aq-scene:has(.aq-deck[data-state="on"][data-auth="out"]) { transform-origin: 47% 39%; transform: scale(1.8); }
+  .aq-deck[data-auth="out"] .aq-tv-sub { display: none; }
+  .aq-tv-login { width: 82cqw; gap: 1.6cqh; }
+}
+@media (max-width: 640px) {
+  .aq-scene:has(.aq-deck[data-state="on"][data-auth="out"]) { transform-origin: 44% 39%; }
+}

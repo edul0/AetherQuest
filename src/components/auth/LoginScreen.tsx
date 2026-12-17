@@ -25,7 +25,7 @@ type LoginScreenProps = {
 const AUTH_HANDOFF_KEY = "aq-auth-handoff";
 const DEFAULT_AFTER_LOGIN_PATH = "/fichas";
 
-function humanizeAuthError(message: string) {
+export function humanizeAuthError(message: string) {
   const lower = message.toLowerCase();
 
   if (lower.includes("email rate limit exceeded") || lower.includes("rate limit")) {

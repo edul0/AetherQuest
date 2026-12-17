@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Crown, Play, Users } from "lucide-react";
 import { Sigil } from "@/src/components/ui/Sigil";
+import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
+import { humanizeAuthError } from "@/src/components/auth/LoginScreen";
 
 type DeckState = "idle" | "inserting" | "loading" | "booting" | "on";
 
@@ -46,6 +48,15 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
   const [nearSlot, setNearSlot] = useState(false);
   const [flight, setFlight] = useState<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = useState(0);
+  // login dentro da TV: quem nao entrou ve o formulario na tela depois de colocar a fita
+  const [auth, setAuth] = useState<"checking" | "out" | "in">("checking");
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMsg, setAuthMsg] = useState("");
+  const emailRef = useRef<HTMLInputElement>(null);
   const tapeRef = useRef<HTMLButtonElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const noiseRef = useRef<HTMLCanvasElement>(null);
@@ -87,6 +98,85 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
       window.cancelAnimationFrame(raf);
     };
   }, []);
+
+  // sessao: decide se a TV mostra o login ou o menu
+  useEffect(() => {
+    let alive = true;
+    void getSessionWithTimeout(3500).then(({ session, timedOut }) => {
+      // sem resposta do servidor: mostra o menu, e a pagina de destino cuida do login
+      if (alive) setAuth(session || timedOut ? "in" : "out");
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (alive) setAuth(session ? "in" : "out");
+    });
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (state === "on" && auth === "out") emailRef.current?.focus({ preventScroll: true });
+  }, [state, auth]);
+
+  const submitAuth = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (authBusy) return;
+    const mail = email.trim();
+    if (!mail || !password) {
+      setAuthMsg("Preencha email e senha.");
+      return;
+    }
+    if (authMode === "signup") {
+      if (password.length < 6) return setAuthMsg("Use uma senha com pelo menos 6 caracteres.");
+      if (password !== confirm) return setAuthMsg("A confirmação da senha não bate.");
+    }
+    setAuthBusy(true);
+    setAuthMsg("");
+    try {
+      if (authMode === "signin") {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: mail, password });
+        if (error) return setAuthMsg(humanizeAuthError(error.message));
+        if (!data.session) return setAuthMsg("O login foi aceito, mas nenhuma sessão voltou. Tente de novo.");
+        setPassword("");
+        setAuth("in");
+      } else {
+        const { error } = await supabase.auth.signUp({
+          email: mail,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/login?next=${encodeURIComponent("/")}` },
+        });
+        if (error) return setAuthMsg(humanizeAuthError(error.message));
+        setAuthMode("signin");
+        setPassword("");
+        setConfirm("");
+        setAuthMsg("Conta criada. Se pedir confirmação, confira seu email e depois entre.");
+      }
+    } catch (error) {
+      console.error("[tv] erro no login", error);
+      setAuthMsg("Não foi possível falar com o servidor agora.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const sendMagicLink = async () => {
+    const mail = email.trim();
+    if (!mail) return setAuthMsg("Digite seu email para receber o link.");
+    setAuthBusy(true);
+    setAuthMsg("");
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: mail,
+        options: { emailRedirectTo: `${window.location.origin}/login?next=${encodeURIComponent("/")}` },
+      });
+      setAuthMsg(error ? humanizeAuthError(error.message) : "Link enviado. Confira a caixa de entrada e o spam.");
+    } catch {
+      setAuthMsg("Não foi possível enviar o link agora.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   // chiado na tela enquanto nao ha imagem
   useEffect(() => {
@@ -206,7 +296,8 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
   };
 
   const onMenuKey = (event: React.KeyboardEvent) => {
-    if (state !== "on") return;
+    if (state !== "on" || auth !== "in") return;
+    if ((event.target as HTMLElement).tagName === "INPUT") return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const next = (selected + (event.key === "ArrowDown" ? 1 : MENU.length - 1)) % MENU.length;
@@ -225,7 +316,7 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
         : {};
 
   return (
-    <section ref={stageRef} className="aq-deck" data-state={state} data-near={nearSlot} onKeyDown={onMenuKey}>
+    <section ref={stageRef} className="aq-deck" data-state={state} data-auth={auth} data-near={nearSlot} onKeyDown={onMenuKey}>
       <div className="aq-deck-glow" aria-hidden="true" />
 
       <div className="aq-deck-cam">
@@ -251,34 +342,57 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
               <span className="aq-title-glow">Aether</span>
               <span className="aq-shimmer-text">Quest</span>
             </h1>
-            <p className="aq-tv-sub">Terror, mistério e aventura na mesma mesa.</p>
+            <p className="aq-tv-sub">{auth === "out" ? "Entre para abrir a mesa." : "Terror, mistério e aventura na mesma mesa."}</p>
+            {auth === "out" ? (
+              <form className="aq-tv-login" onSubmit={(event) => void submitAuth(event)} noValidate>
+                <div className="aq-tv-login-tabs" role="tablist" aria-label="Entrar ou criar conta">
+                  <button type="button" role="tab" aria-selected={authMode === "signin"} tabIndex={state === "on" ? 0 : -1} onClick={() => { setAuthMode("signin"); setAuthMsg(""); }}>Entrar</button>
+                  <button type="button" role="tab" aria-selected={authMode === "signup"} tabIndex={state === "on" ? 0 : -1} onClick={() => { setAuthMode("signup"); setAuthMsg(""); }}>Criar conta</button>
+                </div>
+                <input ref={emailRef} className={`${osdClass} aq-tv-input`} type="email" autoComplete="email" placeholder="email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} tabIndex={state === "on" ? 0 : -1} />
+                <input className={`${osdClass} aq-tv-input`} type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} placeholder="senha" aria-label="Senha" value={password} onChange={(e) => setPassword(e.target.value)} tabIndex={state === "on" ? 0 : -1} />
+                {authMode === "signup" ? (
+                  <input className={`${osdClass} aq-tv-input`} type="password" autoComplete="new-password" placeholder="confirmar senha" aria-label="Confirmar senha" value={confirm} onChange={(e) => setConfirm(e.target.value)} tabIndex={state === "on" ? 0 : -1} />
+                ) : null}
+                <button type="submit" className="aq-tv-login-submit" disabled={authBusy} tabIndex={state === "on" ? 0 : -1}>
+                  <Play size={12} className="fill-current" />
+                  {authBusy ? "Aguarde..." : authMode === "signin" ? "Entrar" : "Criar conta"}
+                </button>
+                <div className="aq-tv-login-links">
+                  <button type="button" onClick={() => void sendMagicLink()} disabled={authBusy} tabIndex={state === "on" ? 0 : -1}>Link por email</button>
+                  <a href="/login" tabIndex={state === "on" ? 0 : -1}>Esqueci a senha</a>
+                </div>
+                <p className={`${osdClass} aq-tv-login-msg`} role="status" aria-live="polite">{authMsg}</p>
+              </form>
+            ) : (
             <nav className="aq-tv-options" aria-label="Menu da fita">
-              {MENU.map((item, index) => {
-                const Icon = item.icon;
-                const busy = going === item.path;
-                return (
-                  <button
-                    key={item.key}
-                    ref={(node) => {
-                      menuRefs.current[index] = node;
-                    }}
-                    type="button"
-                    tabIndex={state === "on" ? 0 : -1}
-                    className="aq-tv-option"
-                    data-selected={selected === index}
-                    disabled={Boolean(going)}
-                    onMouseEnter={() => setSelected(index)}
-                    onFocus={() => setSelected(index)}
-                    onClick={() => onGo(item.path)}
-                  >
-                    <span className="aq-tv-option-cursor" aria-hidden="true"><Play size={12} className="fill-current" /></span>
-                    <Icon size={16} strokeWidth={1.8} />
-                    <span className="aq-tv-option-label">{busy ? "Abrindo..." : item.label}</span>
-                    <span className="aq-tv-option-hint">{item.hint}</span>
-                  </button>
-                );
-              })}
-            </nav>
+                {MENU.map((item, index) => {
+                  const Icon = item.icon;
+                  const busy = going === item.path;
+                  return (
+                    <button
+                      key={item.key}
+                      ref={(node) => {
+                        menuRefs.current[index] = node;
+                      }}
+                      type="button"
+                      tabIndex={state === "on" ? 0 : -1}
+                      className="aq-tv-option"
+                      data-selected={selected === index}
+                      disabled={Boolean(going)}
+                      onMouseEnter={() => setSelected(index)}
+                      onFocus={() => setSelected(index)}
+                      onClick={() => onGo(item.path)}
+                    >
+                      <span className="aq-tv-option-cursor" aria-hidden="true"><Play size={12} className="fill-current" /></span>
+                      <Icon size={16} strokeWidth={1.8} />
+                      <span className="aq-tv-option-label">{busy ? "Abrindo..." : item.label}</span>
+                      <span className="aq-tv-option-hint">{item.hint}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
           </div>
 
           <div className="aq-tv-glass" aria-hidden="true" />
