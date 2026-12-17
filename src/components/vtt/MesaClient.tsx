@@ -10,8 +10,9 @@ import { sanitizeCombatPayload, sanitizeDamageRequest, sanitizePing, type SafeDa
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import HandoutForm, { type HandoutDraft } from "@/src/components/vtt/HandoutForm";
 import { displayFont as cinzel, bodyFont as inter } from "@/src/lib/fonts";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin } from "lucide-react";
 import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
 import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
@@ -390,6 +391,11 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const [recentSessions, setRecentSessions] = useState<RecentSession[]>([]);
   const [selectedHandout, setSelectedHandout] = useState<Handout | null>(null);
   const [handoutShelfOpen, setHandoutShelfOpen] = useState(false);
+  const [handoutFormOpen, setHandoutFormOpen] = useState(false);
+  const [handoutSaving, setHandoutSaving] = useState(false);
+  const [handoutFormError, setHandoutFormError] = useState("");
+  // quais arquivos ja estao presos no mapa da cena atual (o canvas avisa)
+  const [boardHandoutIds, setBoardHandoutIds] = useState<string[]>([]);
   const [combatFx, setCombatFx] = useState<CinematicCombatPayload | null>(null);
   const [diceFx, setDiceFx] = useState<DiceFxPayload | null>(null);
   const [turnBanner, setTurnBanner] = useState<string | null>(null);
@@ -1384,6 +1390,70 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     }
   };
 
+  useEffect(() => {
+    const onBoard = (event: Event) => {
+      const detail = (event as CustomEvent<{ cenaId: string; ids: string[] }>).detail;
+      if (!detail || detail.cenaId !== cenaAtiva?.id) return;
+      setBoardHandoutIds(detail.ids);
+    };
+    window.addEventListener("aq:board-handouts", onBoard);
+    return () => window.removeEventListener("aq:board-handouts", onBoard);
+  }, [cenaAtiva?.id]);
+
+  // mostrar/esconder um arquivo: vale para a estante e para o papel no mapa
+  const alternarHandoutVisivel = async (handout: Handout) => {
+    if (role !== "mestre") return;
+    const next = !handout.visible_to_players;
+    const { error } = await runFresh(() => supabase.from("handouts").update({ visible_to_players: next }).eq("id", handout.id));
+    if (error) {
+      alert(`Não foi possível ${next ? "mostrar" : "esconder"} o arquivo: ${error.message}`);
+      return;
+    }
+    await runFresh(() => supabase.from("map_items").update({ visible_to_players: next }).filter("payload->>handout_id", "eq", handout.id)).catch(() => ({ data: null, error: null }));
+  };
+
+  const prenderHandoutNoMapa = (handout: { id: string; titulo: string; visible_to_players?: boolean | null }) => {
+    window.dispatchEvent(new CustomEvent("aq:place-handout", { detail: { handoutId: handout.id, titulo: handout.titulo, visible: Boolean(handout.visible_to_players) } }));
+  };
+
+  const tirarHandoutDoMapa = async (handout: Handout) => {
+    if (role !== "mestre" || !cenaAtiva?.id) return;
+    const { error } = await runFresh(() => supabase.from("map_items").delete().eq("cena_id", cenaAtiva.id).filter("payload->>handout_id", "eq", handout.id));
+    if (error) alert(`Não foi possível tirar do mapa: ${error.message}`);
+  };
+
+  const criarHandout = async (draft: HandoutDraft) => {
+    if (role !== "mestre" || !salaAtiva?.id) return;
+    setHandoutSaving(true);
+    setHandoutFormError("");
+    try {
+      let imageUrl: string | null = null;
+      if (draft.image) {
+        const ext = (draft.image.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+        const path = `handouts/${salaAtiva.id}/${crypto.randomUUID()}.${ext}`;
+        const { error: upError } = await supabase.storage.from("mapas").upload(path, draft.image, { contentType: draft.image.type || undefined });
+        if (upError) throw new Error(`imagem: ${upError.message}`);
+        imageUrl = supabase.storage.from("mapas").getPublicUrl(path).data.publicUrl;
+      }
+      const { data, error } = await runFresh(() =>
+        supabase
+          .from("handouts")
+          .insert({ sala_id: salaAtiva.id, cena_id: null, titulo: draft.titulo.trim().slice(0, 80), tipo: draft.tipo, content: draft.content.trim() || null, image_url: imageUrl, visible_to_players: draft.visible })
+          .select()
+          .single(),
+      );
+      if (error || !data) throw new Error(error?.message ?? "sem resposta do servidor");
+      const created = data as Handout;
+      if (draft.placeOnMap && cenaAtiva?.id) prenderHandoutNoMapa(created);
+      setHandoutFormOpen(false);
+      setHandoutShelfOpen(true);
+    } catch (error: any) {
+      setHandoutFormError(`Não foi possível criar o arquivo (${error?.message ?? "erro"}).`);
+    } finally {
+      setHandoutSaving(false);
+    }
+  };
+
   const excluirHandout = async (handout: Handout) => {
     if (role !== "mestre") return;
     const confirmar = window.confirm(`Excluir "${handout.titulo}" dos achados? A peça vinculada no mapa também será removida.`);
@@ -1776,7 +1846,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     <main className={`aq-page overflow-x-hidden ${inter.className}`}>
       {activeMesa && cenaAtiva && salaAtiva ? (
         <>
-          <VTTCanvas cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={setSelectedToken} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
+          <VTTCanvas salaId={salaAtiva?.id} handouts={handouts} cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={setSelectedToken} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
           <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} canEdit={role === "mestre"} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
           <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} />
@@ -2576,39 +2646,62 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         </div>
       ) : null}
 
-      {activeMesa && handouts.length > 0 ? (
+      {activeMesa && (handouts.length > 0 || role === "mestre") ? (
         <div className="aq-handout-dock" data-open={handoutShelfOpen}>
           <div className="aq-handout-header">
             <button type="button" onClick={() => setHandoutShelfOpen((current) => !current)} className="aq-handout-toggle" aria-expanded={handoutShelfOpen}>
               <span className="aq-handout-mark"><ScrollText size={14} /></span>
               <span className="min-w-0">
-                <span className="block truncate text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">Achados</span>
-                <span className="block truncate text-[8px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">Relíquias reveladas</span>
+                <span className="block truncate text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">Arquivos</span>
+                <span className="block truncate text-[8px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">{role === "mestre" ? "Você decide o que eles veem" : "Descobertos pelo grupo"}</span>
               </span>
               <span className="aq-handout-count">{handouts.length}</span>
             </button>
           </div>
           <div className="aq-handout-list aq-scrollbar">
-            {handouts.map((handout) => (
-              <div key={handout.id} className="aq-handout-card">
-                <button type="button" onClick={() => setSelectedHandout(handout)} className="aq-handout-open">
-                  <div className="aq-handout-thumb">
-                    {handout.image_url ? <img src={handout.image_url} alt={handout.titulo} /> : <ScrollText size={18} />}
-                  </div>
-                  <div className="min-w-0 text-left">
-                    <div className="truncate text-[10px] font-black uppercase tracking-[0.12em] text-[var(--aq-title)]">{handout.titulo}</div>
-                    <div className="mt-1 truncate text-[8px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">{handout.tipo || "item"}</div>
-                  </div>
-                </button>
-                {role === "mestre" ? (
-                  <button type="button" onClick={() => void excluirHandout(handout)} className="aq-handout-delete" aria-label={`Excluir ${handout.titulo}`}>
-                    <Trash2 size={13} />
+            {role === "mestre" ? (
+              <button type="button" className="aq-handout-new" onClick={() => { setHandoutFormError(""); setHandoutFormOpen(true); }}>
+                <Plus size={13} /> Novo arquivo
+              </button>
+            ) : null}
+            {handouts.length === 0 ? <p className="aq-handout-empty">Nenhum arquivo ainda.</p> : null}
+            {handouts.map((handout) => {
+              const onBoard = boardHandoutIds.includes(handout.id);
+              return (
+                <div key={handout.id} className="aq-handout-card" data-hidden={role === "mestre" && !handout.visible_to_players}>
+                  <button type="button" onClick={() => setSelectedHandout(handout)} className="aq-handout-open">
+                    <div className="aq-handout-thumb">
+                      {handout.image_url ? <img src={handout.image_url} alt={handout.titulo} /> : <ScrollText size={18} />}
+                    </div>
+                    <div className="min-w-0 text-left">
+                      <div className="truncate text-[10px] font-black uppercase tracking-[0.12em] text-[var(--aq-title)]">{handout.titulo}</div>
+                      <div className="mt-1 truncate text-[8px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">
+                        {handout.tipo || "documento"}
+                        {role === "mestre" ? ` · ${handout.visible_to_players ? "visível" : "escondido"}${onBoard ? " · no mapa" : ""}` : ""}
+                      </div>
+                    </div>
                   </button>
-                ) : null}
-              </div>
-            ))}
+                  {role === "mestre" ? (
+                    <div className="aq-handout-actions">
+                      <button type="button" onClick={() => void alternarHandoutVisivel(handout)} className="aq-handout-act" data-on={Boolean(handout.visible_to_players)} aria-label={handout.visible_to_players ? `Esconder ${handout.titulo} dos jogadores` : `Mostrar ${handout.titulo} aos jogadores`} title={handout.visible_to_players ? "Esconder dos jogadores" : "Mostrar aos jogadores"}>
+                        {handout.visible_to_players ? <Eye size={13} /> : <EyeOff size={13} />}
+                      </button>
+                      <button type="button" onClick={() => (onBoard ? void tirarHandoutDoMapa(handout) : prenderHandoutNoMapa(handout))} className="aq-handout-act" data-on={onBoard} aria-label={onBoard ? `Tirar ${handout.titulo} do mapa` : `Prender ${handout.titulo} no mapa`} title={onBoard ? "Tirar do mapa" : "Prender no mapa (centro da vista)"}>
+                        <MapPin size={13} />
+                      </button>
+                      <button type="button" onClick={() => void excluirHandout(handout)} className="aq-handout-act aq-handout-act-danger" aria-label={`Excluir ${handout.titulo}`} title="Excluir">
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </div>
+      ) : null}
+      {handoutFormOpen ? (
+        <HandoutForm saving={handoutSaving} error={handoutFormError} onCancel={() => setHandoutFormOpen(false)} onSave={(draft) => void criarHandout(draft)} />
       ) : null}
     </main>
   );

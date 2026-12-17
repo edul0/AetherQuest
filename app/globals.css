@@ -5837,3 +5837,61 @@ html[data-embed] .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-post
 .aq-dossier-page :is(.op2-sheet, .op2-poster) .fixed.inset-0 { background-color: rgba(0, 0, 0, 0.6) !important; }
 .aq-dossier-page .op2-roll { background: linear-gradient(175deg, rgba(255, 255, 255, 0.22), transparent 28%), var(--paper, #e6d9bb) !important; border: 1px solid rgba(60, 40, 20, 0.4) !important; box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.9) !important; color: #23180d !important; }
 .aq-dossier-page .op2-roll :is(h3, label, span, p, div) { color: #23180d; }
+
+/* =========================================================
+   ARQUIVOS DA MESA: papeis presos no mapa, estante e formulario
+   ========================================================= */
+.aq-board-paper { display: grid; justify-items: center; gap: 4px; width: 84px; padding: 8px 8px 10px; border: 0; border-radius: 1px; background: linear-gradient(175deg, rgba(255, 255, 255, 0.25), transparent 35%), #e2d6ba; color: #23180d; box-shadow: 0 10px 14px -6px rgba(0, 0, 0, 0.85); transform-origin: 50% 100%; cursor: pointer; will-change: transform; touch-action: none; }
+.aq-board-paper:nth-of-type(odd) { rotate: -4deg; }
+.aq-board-paper:nth-of-type(even) { rotate: 3deg; }
+.aq-board-paper:hover { filter: brightness(1.08); }
+.aq-board-paper:focus-visible { outline: 2px solid #e0b15a; outline-offset: 3px; }
+.aq-board-paper img { height: 46px; width: 100%; object-fit: cover; filter: grayscale(0.4) sepia(0.3); }
+.aq-board-paper > svg:not(.aq-board-paper-hidden) { color: #8b1a1a; }
+.aq-board-paper-pin { position: absolute; left: 50%; top: -6px; height: 12px; width: 12px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff6a5a, #8f1414 70%); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6); }
+.aq-board-paper-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-osd), ui-monospace, monospace; font-size: 10px; letter-spacing: 0.06em; }
+/* so o mestre ve os escondidos: papel tracejado e meio apagado */
+.aq-board-paper[data-hidden="true"] { opacity: 0.55; outline: 2px dashed rgba(224, 177, 90, 0.8); outline-offset: 2px; }
+.aq-board-paper-hidden { position: absolute; right: 4px; top: 4px; color: #8b1a1a; }
+
+/* estante */
+.aq-handout-new { display: inline-flex; width: 100%; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px; padding: 8px; border: 1px dashed rgba(224, 177, 90, 0.45); border-radius: 4px; background: transparent; color: #f3dfb2; font-family: var(--font-osd), monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+.aq-handout-new:hover { background: rgba(224, 177, 90, 0.08); }
+.aq-handout-empty { margin: 4px 0 8px; font-size: 11px; color: rgba(239, 230, 212, 0.55); }
+.aq-handout-card { display: flex; align-items: center; gap: 6px; }
+.aq-handout-card .aq-handout-open { flex: 1; min-width: 0; }
+.aq-handout-card[data-hidden="true"] .aq-handout-thumb { opacity: 0.55; outline: 1px dashed rgba(224, 177, 90, 0.6); }
+.aq-handout-actions { display: flex; flex-shrink: 0; gap: 4px; }
+.aq-handout-act { display: grid; place-items: center; height: 28px; width: 28px; border: 1px solid rgba(224, 177, 90, 0.25); border-radius: 4px; background: rgba(0, 0, 0, 0.3); color: rgba(239, 230, 212, 0.6); cursor: pointer; }
+.aq-handout-act[data-on="true"] { border-color: rgba(224, 177, 90, 0.7); color: #f3dfb2; background: rgba(224, 177, 90, 0.14); }
+.aq-handout-act-danger { color: #ff9b9b; border-color: rgba(255, 120, 120, 0.3); }
+.aq-handout-act:focus-visible, .aq-handout-new:focus-visible { outline: 2px solid #e0b15a; outline-offset: 2px; }
+
+/* formulario do mestre: folha de papel */
+.aq-handout-form-backdrop { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.65); }
+.aq-handout-form { display: grid; gap: 12px; width: min(460px, 100%); max-height: calc(100svh - 32px); overflow-y: auto; padding: 18px 20px; border-radius: 2px; background: linear-gradient(175deg, rgba(255, 255, 255, 0.22), transparent 30%), repeating-linear-gradient(0deg, rgba(70, 50, 25, 0.05) 0 1px, transparent 1px 26px), #e6d9bb; color: #23180d; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.9); }
+.aq-handout-form header { display: flex; align-items: center; justify-content: space-between; }
+.aq-handout-form h2 { margin: 0; padding: 0.1em 0.5em; border: 2px solid #8b1a1a; color: #8b1a1a; font-family: var(--font-osd), monospace; font-size: 15px; letter-spacing: 0.18em; text-transform: uppercase; transform: rotate(-1.5deg); }
+.aq-handout-form header button { display: grid; place-items: center; height: 30px; width: 30px; border: 1px solid rgba(60, 40, 20, 0.4); border-radius: 4px; background: transparent; color: #23180d; cursor: pointer; }
+.aq-handout-form label { display: grid; gap: 4px; }
+.aq-handout-form label > span:first-child { font-family: var(--font-osd), monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #5a4630; }
+.aq-handout-form :is(input:not([type="checkbox"]):not([type="file"]), select, textarea) { width: 100%; padding: 8px 10px; border: 0; border-bottom: 1px dashed rgba(60, 40, 20, 0.55); border-radius: 0; background: rgba(255, 255, 255, 0.35); color: #23180d; font-family: var(--font-osd), monospace; font-size: 14px; }
+.aq-handout-form :is(input, select, textarea):focus { outline: 2px solid #8b1a1a; outline-offset: 1px; }
+.aq-handout-form-image input[type="file"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.aq-handout-form-image { position: relative; cursor: pointer; }
+.aq-handout-form-drop { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; border: 1px dashed rgba(60, 40, 20, 0.5); background: rgba(255, 255, 255, 0.25); font-size: 13px; }
+.aq-handout-form-drop img { max-height: 120px; max-width: 100%; object-fit: contain; }
+.aq-handout-form-image:focus-within .aq-handout-form-drop { outline: 2px solid #8b1a1a; }
+.aq-handout-form-check { display: flex !important; align-items: center; gap: 8px; font-size: 14px; }
+.aq-handout-form-check input { height: 16px; width: 16px; accent-color: #8b1a1a; }
+.aq-handout-form-error { margin: 0; color: #8b1a1a; font-size: 13px; }
+.aq-handout-form footer { display: flex; justify-content: flex-end; gap: 8px; }
+.aq-handout-form footer button { padding: 9px 14px; border: 1px solid rgba(60, 40, 20, 0.45); border-radius: 4px; background: transparent; color: #23180d; font-family: var(--font-osd), monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+.aq-handout-form footer button[type="submit"] { border-color: #8b1a1a; background: #8b1a1a; color: #f3e9d2; }
+.aq-handout-form footer button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* visualizador de arquivo: mesa escura, documento em papel */
+.aq-hv { background: rgba(5, 3, 6, 0.78) !important; backdrop-filter: none !important; }
+.aq-hv-panel { border-radius: 4px !important; border: 1px solid rgba(224, 177, 90, 0.28) !important; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px), linear-gradient(180deg, #120d13, #0a070b) !important; backdrop-filter: none !important; }
+.aq-hv-panel :is([class*="tracking-[0.1"], [class*="tracking-[0.2"], [class*="tracking-[0.3"]) { font-family: var(--font-osd), ui-monospace, monospace !important; font-weight: 400 !important; }
+.aq-hv-panel [class*="rounded-full"] { border-radius: 4px !important; }
+.aq-board-paper { width: 96px; }

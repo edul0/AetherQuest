@@ -35,9 +35,9 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
   const hasText = Boolean(handout.content?.trim());
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(24,15,27,0.72)] px-2 py-2 backdrop-blur-md lg:px-4 lg:py-4">
+    <div className="aq-hv fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(24,15,27,0.72)] px-2 py-2 backdrop-blur-md lg:px-4 lg:py-4">
       <button className="absolute inset-0" onClick={onClose} aria-label="Fechar item" />
-      <div className="relative z-10 grid h-[96svh] w-full max-w-6xl grid-rows-[minmax(0,1fr)_auto] overflow-hidden rounded-[18px] border border-[var(--aq-border)] bg-[linear-gradient(180deg,rgba(74,47,83,0.82),rgba(27,17,30,0.82))] shadow-[var(--aq-shadow-float)] backdrop-blur-xl lg:h-[92vh] lg:grid-cols-[minmax(0,1.2fr)_380px] lg:grid-rows-1">
+      <div className="aq-hv-panel relative z-10 grid h-[96svh] w-full max-w-6xl grid-rows-[minmax(0,1fr)_auto] overflow-hidden rounded-[18px] border border-[var(--aq-border)] bg-[linear-gradient(180deg,rgba(74,47,83,0.82),rgba(27,17,30,0.82))] shadow-[var(--aq-shadow-float)] backdrop-blur-xl lg:h-[92vh] lg:grid-cols-[minmax(0,1.2fr)_380px] lg:grid-rows-1">
         <div className="relative flex min-h-0 items-center justify-center overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_top,rgba(224,177,90,0.14),transparent_34%),linear-gradient(180deg,rgba(45,29,50,0.72),rgba(24,15,27,0.78))] px-4 pb-20 pt-14 lg:border-b-0 lg:border-r lg:px-8 lg:py-8">
           <div className="pointer-events-none absolute left-4 top-4 rounded-[12px] border border-[var(--aq-border)] bg-[rgba(224,177,90,0.1)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-[var(--aq-accent)] lg:left-6 lg:top-6">
             Documento Encontrado
