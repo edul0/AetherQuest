@@ -3,8 +3,8 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { displayFont as cinzel, bodyFont as inter } from "@/src/lib/fonts";
-import { Plus, Shield, Swords, Trash2 } from "lucide-react";
+import { displayFont as cinzel, bodyFont as inter, osdFont as osd } from "@/src/lib/fonts";
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { isExpiredJwtError, recoverExpiredSession, supabase, withFreshSession } from "@/src/lib/supabase";
 import { OP2_PERFIS, OP2_PRESET_KEY, defaultOp2 } from "@/src/lib/op2";
 import { PRESETS } from "@/src/lib/constants";
@@ -16,6 +16,7 @@ export default function FichasHubPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedPresetId, setSelectedPresetId] = useState("ordem_paranormal");
+  const [openingId, setOpeningId] = useState<string | null>(null);
 
   const redirectToLogin = useCallback(() => {
     // mantem o pedido de criar ficha (vindo da sala de investigacao) depois do login
@@ -177,191 +178,140 @@ export default function FichasHubPage() {
     }
   };
 
+  const abrirFicha = (id: string) => {
+    if (openingId) return;
+    setOpeningId(id);
+    // a pasta abre na mesa antes de trocar de pagina
+    window.setTimeout(() => router.push(`/fichas/${id}`), 380);
+  };
+
   if (loading) {
     return (
       <div className="aq-page flex items-center justify-center">
-        <SigilLoader label="Abrindo o arquivo de agentes" />
+        <SigilLoader label="Abrindo o arquivo" />
       </div>
     );
   }
 
+  const presetsVisiveis = Object.entries(PRESETS).filter(([, preset]) => !preset.hidden);
+
   return (
-    <main className={`aq-page ${inter.className}`}>
-      <div className="aq-shell px-1 py-10 md:px-10 md:py-14">
-        <header className="aq-rise mb-10 flex flex-col gap-4 border-b border-[var(--aq-border)] pb-8 md:flex-row md:items-end md:justify-between">
-          <div>
-            <div className="aq-kicker">Arquivo de agentes</div>
-            <h1 className={`${cinzel.className} aq-title-glow mt-3 text-4xl font-black tracking-[0.06em] md:text-6xl`}>
-              Seus personagens
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--aq-text-muted)]">
-              Crie, organize e abra fichas prontas para a mesa. Cada personagem leva retrato, status e testes direto para a sessão.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button onClick={() => router.push("/mesa")} className="aq-button-secondary">
-              Abrir Mesa
-            </button>
-            <button onClick={() => void criarNovaFicha()} className="aq-button-primary">
-              <Plus size={14} />
-              Criar Novo
-            </button>
-          </div>
-        </header>
-
-        <section className="aq-surface aq-rise mb-10 p-5 md:p-6" style={{ "--i": 1 } as React.CSSProperties}>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="aq-kicker">Sistema de regras</div>
-              <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.08em] text-[var(--aq-title)]`}>
-                Escolha o sistema antes de criar
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--aq-text-muted)]">
-                A ficha já nasce com classe, origem, raça e caminho base do sistema escolhido. Depois você ainda pode trocar tudo ou usar opções personalizadas.
-              </p>
-            </div>
-            <button onClick={() => void criarNovaFicha()} className="aq-button-primary">
-              <Plus size={14} />
-              Criar no sistema atual
-            </button>
-          </div>
-
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {Object.entries(PRESETS).filter(([, preset]) => !preset.hidden).map(([presetId, preset]) => (
-              <button
-                key={presetId}
-                onClick={() => setSelectedPresetId(presetId)}
-                className={`aq-preset-card rounded-3xl border p-5 text-left ${
-                  selectedPresetId === presetId
-                    ? "border-[var(--aq-border-strong)] bg-[rgba(224,177,90,0.08)] shadow-[0_0_24px_rgba(224,177,90,0.12)]"
-                    : "border-[var(--aq-border)] bg-[rgba(11,7,12,0.58)] hover:border-[var(--aq-border-strong)]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className={`${cinzel.className} text-xl font-black tracking-[0.06em] text-[var(--aq-title)]`}>
-                    {preset.nome}
-                  </h3>
-                  {selectedPresetId === presetId ? <span className="aq-pill">Ativo</span> : null}
-                </div>
-                <div className="mt-4 space-y-2 text-xs uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">
-                  {presetId === OP2_PRESET_KEY ? (
-                    <>
-                      <div>3 perfis · Nível 1-10</div>
-                      <div>20 perícias em dados d4-d12</div>
-                      <div>PV e Determinação (PD)</div>
-                      <div>Teste: 2 dados contra DT 7</div>
-                    </>
-                  ) : (
-                    <>
-                      <div>{`${preset.progressLabel ?? "Nível"} ${preset.progressMin ?? 1}-${preset.progressMax ?? 20}`}</div>
-                      <div>{`${preset.classes?.length ?? 0} classes`}</div>
-                      <div>{`${preset.racas?.length ?? 0} raças`}</div>
-                      <div>{`${preset.origens?.length ?? 0} origens`}</div>
-                    </>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {loadError ? (
-          <div className="mb-6 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100" role="alert">{loadError}</div>
-        ) : null}
-        {fichas.length === 0 ? (
-          <div className="aq-empty-state">Nenhum personagem encontrado.</div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {fichas.map((ficha, index) => {
-              const avatar = ficha.dados?.avatar_url || ficha.dados?.token_images?.portrait || "";
-              const vida = ficha.dados?.status?.vida ?? { atual: 0, max: 0 };
-              const sanidade = ficha.dados?.status?.sanidade ?? { atual: 0, max: 0 };
-              const vidaRatio = vida.max ? Math.max(0, Math.min(1, vida.atual / vida.max)) : 0;
-              const sanRatio = sanidade.max ? Math.max(0, Math.min(1, sanidade.atual / sanidade.max)) : 0;
-              const op2 = ficha.sistema_preset === OP2_PRESET_KEY ? ficha.dados?.op2 : null;
-              const classe = op2
-                ? [OP2_PERFIS.find((p) => p.id === op2.perfil)?.label, op2.ocupacao].filter(Boolean).join(" · ")
-                : ficha.dados?.classe_custom || ficha.dados?.classe || "";
-              const progressao = op2 ? op2.nivel : ficha.dados?.progressao ?? ficha.dados?.nex;
-              const presetNome = PRESETS[ficha.sistema_preset]?.nome ?? String(ficha.sistema_preset ?? "desconhecido").replace(/_/g, " ");
-              const initials = (ficha.nome_personagem || "??").slice(0, 2).toUpperCase();
-
-              return (
-                <div
-                  key={ficha.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => router.push(`/fichas/${ficha.id}`)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      router.push(`/fichas/${ficha.id}`);
-                    }
-                  }}
-                  className="aq-surface aq-lift aq-rise group cursor-pointer p-5 text-left"
-                  style={{ "--i": 2 + index } as React.CSSProperties}
-                >
-                  <div className="flex items-start gap-4">
-                    {avatar ? (
-                      <img src={avatar} alt={ficha.nome_personagem || "Retrato"} className="h-16 w-16 shrink-0 rounded-2xl border border-[var(--aq-border)] object-cover shadow-[0_8px_22px_rgba(0,0,0,0.4)]" />
-                    ) : (
-                      <div className={`${cinzel.className} flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--aq-border)] bg-[rgba(224,177,90,0.1)] text-xl font-black text-[var(--aq-accent)]`}>
-                        {initials}
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <h2 className={`${cinzel.className} truncate text-xl font-black tracking-[0.05em] text-[var(--aq-title)] transition-colors group-hover:text-[var(--aq-accent)]`}>
-                        {ficha.nome_personagem || "Sem Nome"}
-                      </h2>
-                      <p className="mt-1 truncate text-[10px] uppercase tracking-[0.2em] text-[var(--aq-accent)]">
-                        {presetNome}
-                      </p>
-                      {classe || progressao ? (
-                        <p className="mt-1 truncate text-[10px] uppercase tracking-[0.16em] text-[var(--aq-text-muted)]">
-                          {[classe, progressao ? `${PRESETS[ficha.sistema_preset]?.progressLabel ?? "Nível"} ${progressao}` : ""].filter(Boolean).join(" · ")}
-                        </p>
-                      ) : null}
-                    </div>
-                    <button
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        deletarFicha(ficha.id);
-                      }}
-                      className="shrink-0 rounded-full border border-red-500/30 p-2 text-red-300 transition-colors hover:border-red-400 hover:text-red-200"
-                      title="Excluir personagem"
-                      aria-label={`Excluir ${ficha.nome_personagem || "personagem"}`}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-
-                  <div className="mt-5 grid gap-3 border-t border-[var(--aq-border)] pt-4">
-                    <div>
-                      <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-[0.18em]">
-                        <span className="flex items-center gap-1.5 text-red-300"><Shield size={12} /> Vida</span>
-                        <span className="font-mono text-[var(--aq-title)]">{vida.atual}/{vida.max}</span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full rounded-full bg-gradient-to-r from-red-500 to-emerald-400 transition-all" style={{ width: `${vidaRatio * 100}%` }} />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-[0.18em]">
-                        <span className="flex items-center gap-1.5 text-[var(--aq-accent)]"><Swords size={12} /> Sanidade</span>
-                        <span className="font-mono text-[var(--aq-title)]">{sanidade.atual}/{sanidade.max}</span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full rounded-full bg-gradient-to-r from-violet-400 to-amber-300 transition-all" style={{ width: `${sanRatio * 100}%` }} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+    <main className={`aq-archive ${inter.className}`}>
+      {/* mesa renderizada no Blender (public/home/desk.webp) */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="aq-archive-bg" src="/home/desk.webp" alt="" draggable={false} />
+      <div className="aq-footage" aria-hidden="true">
+        <span className={`${osd.className} aq-footage-rec`}><i /> REC</span>
+        <span className={`${osd.className} aq-footage-tc`}>{`${fichas.length} ${fichas.length === 1 ? "PASTA" : "PASTAS"}`}</span>
+        <span className={`${osd.className} aq-footage-cam`}>CAM 04 · ARQUIVO</span>
+        <span className="aq-footage-vignette" />
       </div>
+
+      <header className="aq-archive-bar">
+        <button type="button" className={`${osd.className} aq-archive-link`} onClick={() => router.push("/")}>
+          <ChevronLeft size={15} /> Voltar para a sala
+        </button>
+        <h1 className={`${cinzel.className} aq-archive-title`}>Arquivo</h1>
+        <button type="button" className={`${osd.className} aq-archive-link`} onClick={() => router.push("/mesa")}>
+          Abrir a mesa <ChevronRight size={15} />
+        </button>
+      </header>
+
+      <section className="aq-archive-forms" aria-label="Formulários em branco: criar ficha nova">
+        <p className={`${osd.className} aq-archive-note`}>Formulários em branco</p>
+        <div className="aq-archive-pads">
+          {presetsVisiveis.map(([presetId, preset], index) => (
+            <button
+              key={presetId}
+              type="button"
+              className="aq-pad"
+              style={{ "--r": `${[-3, 2, -1][index % 3]}deg` } as React.CSSProperties}
+              onClick={() => {
+                setSelectedPresetId(presetId);
+                void criarNovaFicha(presetId);
+              }}
+            >
+              <span className={`${osd.className} aq-pad-kind`}>Nova ficha</span>
+              <span className={`${cinzel.className} aq-pad-title`}>{preset.nome}</span>
+              <span className={`${osd.className} aq-pad-lines`}>
+                {presetId === OP2_PRESET_KEY
+                  ? "3 perfis · nível 1 a 10 · vida e determinação"
+                  : `${preset.progressLabel ?? "Nível"} ${preset.progressMin ?? 1}-${preset.progressMax ?? 20} · ${preset.classes?.length ?? 0} classes`}
+              </span>
+              <Plus size={16} className="aq-pad-plus" />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {loadError ? (
+        <p className={`${osd.className} aq-archive-alert`} role="alert">{loadError}</p>
+      ) : null}
+
+      {fichas.length === 0 ? (
+        <p className={`${osd.className} aq-archive-empty`}>Nenhuma pasta na mesa. Preencha um formulário em branco para abrir a primeira.</p>
+      ) : (
+        <section className="aq-archive-folders" aria-label="Suas fichas">
+          {fichas.map((ficha, index) => {
+            const avatar = ficha.dados?.avatar_url || ficha.dados?.token_images?.portrait || "";
+            const vida = ficha.dados?.status?.vida ?? { atual: 0, max: 0 };
+            const sanidade = ficha.dados?.status?.sanidade ?? { atual: 0, max: 0 };
+            const op2 = ficha.sistema_preset === OP2_PRESET_KEY ? ficha.dados?.op2 : null;
+            const classe = op2
+              ? [OP2_PERFIS.find((p) => p.id === op2.perfil)?.label, op2.ocupacao].filter(Boolean).join(" · ")
+              : ficha.dados?.classe_custom || ficha.dados?.classe || "";
+            const progressao = op2 ? op2.nivel : ficha.dados?.progressao ?? ficha.dados?.nex;
+            const presetNome = PRESETS[ficha.sistema_preset]?.nome ?? String(ficha.sistema_preset ?? "desconhecido").replace(/_/g, " ");
+            const initials = (ficha.nome_personagem || "??").slice(0, 2).toUpperCase();
+            const nome = ficha.nome_personagem || "Sem nome";
+
+            return (
+              <article
+                key={ficha.id}
+                className="aq-folder"
+                data-opening={openingId === ficha.id}
+                style={{ "--r": `${[-2.5, 1.8, -1, 2.6, -1.8, 0.8][index % 6]}deg`, "--i": index } as React.CSSProperties}
+              >
+                <button type="button" className="aq-folder-open" onClick={() => abrirFicha(ficha.id)} aria-label={`Abrir a ficha de ${nome}`}>
+                  <span className={`${osd.className} aq-folder-tab`}>{nome}</span>
+                  <span className="aq-folder-body">
+                    <span className="aq-folder-photo">
+                      {avatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={avatar} alt="" />
+                      ) : (
+                        <span className={cinzel.className}>{initials}</span>
+                      )}
+                      <i className="aq-folder-clip" aria-hidden="true" />
+                    </span>
+                    <span className="aq-folder-info">
+                      <span className={`${cinzel.className} aq-folder-name`}>{nome}</span>
+                      <span className={`${osd.className} aq-folder-line`}>{presetNome}</span>
+                      {classe || progressao ? (
+                        <span className={`${osd.className} aq-folder-line`}>
+                          {[classe, progressao ? `${PRESETS[ficha.sistema_preset]?.progressLabel ?? "Nível"} ${progressao}` : ""].filter(Boolean).join(" · ")}
+                        </span>
+                      ) : null}
+                      {vida.max ? <span className={`${osd.className} aq-folder-line`}>{`Vida ${vida.atual}/${vida.max}`}</span> : null}
+                      {sanidade.max && !op2 ? <span className={`${osd.className} aq-folder-line`}>{`Sanidade ${sanidade.atual}/${sanidade.max}`}</span> : null}
+                    </span>
+                    <span className={`${osd.className} aq-folder-stamp`}>Confidencial</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="aq-folder-delete"
+                  onClick={() => void deletarFicha(ficha.id)}
+                  title="Excluir ficha"
+                  aria-label={`Excluir a ficha de ${nome}`}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </article>
+            );
+          })}
+        </section>
+      )}
     </main>
   );
 }
