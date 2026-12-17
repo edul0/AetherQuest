@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Crown, Play, Users } from "lucide-react";
+import { Crown, Play, Users } from "lucide-react";
 import { Sigil } from "@/src/components/ui/Sigil";
 
 type DeckState = "idle" | "inserting" | "loading" | "booting" | "on";
@@ -15,7 +15,6 @@ type TapeDeckProps = {
 const MENU = [
   { key: "mestre", label: "Mestre", hint: "Abrir e conduzir a mesa", path: "/mesa?papel=mestre", icon: Crown },
   { key: "jogador", label: "Jogador", hint: "Entrar com o código do mestre", path: "/mesa?papel=jogador", icon: Users },
-  { key: "fichas", label: "Fichas", hint: "Seus personagens", path: "/fichas", icon: BookOpen },
 ] as const;
 
 const STORAGE_KEY = "aq:tape-in";
@@ -329,6 +328,7 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
         }}
         tabIndex={state === "idle" ? 0 : -1}
         aria-label="Fita AetherQuest: coloque no videocassete para abrir o menu"
+        data-label={state === "idle" ? "Fita VHS: colocar no aparelho" : undefined}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="aq-tape-shell" src="/home/tape.webp" alt="" draggable={false} />
