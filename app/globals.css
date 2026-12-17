@@ -5785,3 +5785,4 @@ html[data-embed] .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-post
   .aq-mesa-footage-label { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .aq-mesa-footage-osd i { animation: none !important; } }
+.aq-tp-tabs { flex-shrink: 0; }
