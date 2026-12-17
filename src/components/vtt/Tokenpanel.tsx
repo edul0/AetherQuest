@@ -664,6 +664,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                 Combate
               </p>
               <div className="space-y-3">
+                {!showAttackBuilder ? (
                 <DamageControl
                   value={danoValor}
                   onChange={setDanoValor}
@@ -674,6 +675,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                   onApply={aplicarCombate}
                   disabled={loading || !fichaEfetiva}
                 />
+                ) : null}
                 <div className="rounded-xl border border-amber-300/14 bg-amber-300/[0.035] p-2.5">
                   <button
                     type="button"
@@ -693,8 +695,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                   </button>
 
                   {showAttackBuilder ? (
-                  <div className="mt-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-                    <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+                  <div className="aq-atk mt-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+                    <label className="aq-atk-alvo grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                       <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Alvo</span>
                       <select
                         value={cinematicTargetId}
@@ -711,7 +713,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     </label>
 
                     {Array.isArray(fichaEfetiva?.dados?.armas) && fichaEfetiva.dados.armas.length ? (
-                      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Armas da ficha">
+                      <div className="aq-atk-weapons flex flex-wrap gap-1.5" role="group" aria-label="Armas da ficha">
                         {(fichaEfetiva.dados.armas as Array<Record<string, any>>).slice(0, 8).map((arma, i) => {
                           const key = String(arma.id ?? i);
                           return (
@@ -737,9 +739,9 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                         })}
                       </div>
                     ) : null}
-                    <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-2">
+                    <div className="aq-atk-row grid grid-cols-[64px_minmax(0,1fr)] gap-2">
                       {fichaEfetiva?.sistema_preset === ORDEM1_PRESET_KEY || fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? (
-                        <label className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+                        <label className="aq-atk-teste col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Teste</span>
                           <select
                             value={attackSkill}
@@ -753,7 +755,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                           </select>
                         </label>
                       ) : (
-                        <label className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+                        <label className="aq-atk-teste col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                           <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Acerto</span>
                           <input
                             value={attackFormula}
@@ -764,7 +766,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                           />
                         </label>
                       )}
-                      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+                      <label className="aq-atk-bonus grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                         <span className="text-center text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">{fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? "DT" : "Bonus"}</span>
                         <input
                           type="number"
@@ -775,7 +777,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                           title="Bonus de ataque"
                         />
                       </label>
-                      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+                      <label className="aq-atk-dano grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
                         <span className="text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">Dano</span>
                         <input
                           value={damageFormula}
@@ -787,7 +789,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                       </label>
                     </div>
 
-                    <label className="flex items-center justify-between gap-2 text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">
+                    <label className="aq-atk-crit flex items-center justify-between gap-2 text-[8px] font-black uppercase tracking-[0.16em] text-[#c0aa84]">
                       <span title="Margem de crítico / multiplicador">Crítico</span>
                       <input
                         value={attackCrit}
@@ -799,6 +801,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     </label>
                     <button
                       onClick={executarAtaqueCinematico}
+                      data-aq-atk-roll
                       disabled={loading || !cinematicTargetId || combatTargets.length === 0}
                       className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-gradient-to-r from-amber-400/18 to-red-500/12 px-3 py-2.5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-100 transition-all hover:border-amber-200/50 hover:from-amber-300/24 hover:to-red-400/18 disabled:opacity-40"
                     >

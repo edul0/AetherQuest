@@ -5786,3 +5786,18 @@ html[data-embed] .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-post
 }
 @media (prefers-reduced-motion: reduce) { .aq-mesa-footage-osd i { animation: none !important; } }
 .aq-tp-tabs { flex-shrink: 0; }
+
+/* ataque compacto: alvo | teste numa linha, bonus | dano | critico na outra, rolar preso embaixo */
+.aq-atk { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 8px 6px !important; }
+.aq-atk-row { display: contents !important; }
+.aq-atk-alvo, .aq-atk-teste { grid-column: span 3 !important; }
+.aq-atk-weapons { grid-column: 1 / -1; }
+.aq-atk-bonus { grid-column: span 1; }
+.aq-atk-dano { grid-column: span 3; }
+.aq-atk-crit { grid-column: span 2; display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 4px !important; align-items: stretch !important; }
+.aq-atk-crit input { width: 100% !important; }
+.aq-atk :is(select, input) { padding: 6px 6px !important; font-size: 11px !important; }
+.aq-atk-bonus span, .aq-atk-dano span { text-align: left !important; }
+.aq-atk [data-aq-atk-roll] { grid-column: 1 / -1; position: sticky; bottom: -12px; z-index: 2; background: #1a1012 !important; box-shadow: 0 -10px 14px -6px rgba(10, 7, 11, 0.95); }
+.aq-tp-panel .aq-scrollbar { padding: 12px !important; }
+.aq-tp-panel .aq-scrollbar > * + * { margin-top: 12px; }
