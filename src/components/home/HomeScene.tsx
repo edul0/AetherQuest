@@ -72,7 +72,7 @@ export default function HomeScene({ titleClass, osdClass, going, onGo }: HomeSce
   useEffect(() => {
     const cam = camRef.current;
     if (!cam || !window.matchMedia("(max-width: 640px)").matches) return;
-    cam.scrollLeft = cam.scrollWidth * 0.47 - cam.clientWidth / 2;
+    cam.scrollLeft = cam.scrollWidth * 0.44 - cam.clientWidth / 2;
   }, []);
 
   // timecode da gravacao (horas:min:seg:quadros desde que a pagina abriu)
