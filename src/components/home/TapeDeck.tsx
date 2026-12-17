@@ -54,7 +54,6 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
   const pointer = useRef<{ id: number; sx: number; sy: number; moved: boolean } | null>(null);
   const timers = useRef<number[]>([]);
   const stageRef = useRef<HTMLElement>(null);
-  const [clock, setClock] = useState({ tc: "00:00:00:00", date: "" });
 
   const reducedMotion = () =>
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -88,22 +87,6 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
       window.removeEventListener("pointermove", onMove);
       window.cancelAnimationFrame(raf);
     };
-  }, []);
-
-  // timecode da gravacao (horas:min:seg:quadros desde que a pagina abriu)
-  useEffect(() => {
-    const start = performance.now();
-    const months = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
-    const d = new Date();
-    const date = `${months[d.getMonth()]} ${String(d.getDate()).padStart(2, "0")} ${d.getFullYear()}`;
-    const p2 = (n: number) => String(n).padStart(2, "0");
-    const timer = window.setInterval(() => {
-      const ms = performance.now() - start;
-      const total = Math.floor(ms / 1000);
-      const frames = Math.floor((ms % 1000) / (1000 / 30));
-      setClock({ tc: `${p2(Math.floor(total / 3600))}:${p2(Math.floor(total / 60) % 60)}:${p2(total % 60)}:${p2(frames)}`, date });
-    }, 100);
-    return () => window.clearInterval(timer);
   }, []);
 
   // chiado na tela enquanto nao ha imagem
@@ -243,16 +226,6 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
         : {};
 
   return (
-    <>
-      <div className="aq-footage" data-state={state} aria-hidden="true">
-        <span className={`${osdClass} aq-footage-rec`}><i /> REC</span>
-        <span className={`${osdClass} aq-footage-tc`}>{clock.tc}</span>
-        <span className={`${osdClass} aq-footage-cam`}>CAM 02 · SP</span>
-        <span className={`${osdClass} aq-footage-date`}>{clock.date}</span>
-        <span className="aq-footage-track" />
-        <span className="aq-footage-vignette" />
-      </div>
-
     <section ref={stageRef} className="aq-deck" data-state={state} data-near={nearSlot} onKeyDown={onMenuKey}>
       <div className="aq-deck-glow" aria-hidden="true" />
 
@@ -312,6 +285,10 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
           <div className="aq-tv-glass" aria-hidden="true" />
           <div className="aq-tv-poweron" aria-hidden="true" />
         </div>
+        {/* gabinete renderizado no Blender; a tela e um recorte transparente por cima do menu */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="aq-tv-shell" src="/home/tv.webp" alt="" draggable={false} />
+        <span className="aq-tv-power-led" aria-hidden="true" />
         <div className="aq-tv-side" aria-hidden="true">
           <span className="aq-tv-knob" />
           <span className="aq-tv-knob aq-tv-knob-small" />
@@ -321,6 +298,8 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
       </div>
 
       <div className="aq-vcr">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="aq-vcr-shell" src="/home/vcr.webp" alt="" draggable={false} />
         <span className={`${osdClass} aq-vcr-clock`}>{state === "idle" ? "--:--" : state === "on" ? "PLAY" : "LOAD"}</span>
         <div ref={slotRef} className="aq-vcr-slot" aria-hidden="true"><span /></div>
         <button type="button" className={`${osdClass} aq-vcr-eject`} onClick={eject} disabled={state !== "on"}>
@@ -351,6 +330,8 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
         tabIndex={state === "idle" ? 0 : -1}
         aria-label="Fita AetherQuest: coloque no videocassete para abrir o menu"
       >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="aq-tape-shell" src="/home/tape.webp" alt="" draggable={false} />
         <span className="aq-tape-label">
           <Sigil detail="simple" className="aq-tape-label-sigil" />
           <span className={`${titleClass} aq-tape-label-title`}>AetherQuest</span>
@@ -369,6 +350,5 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
         Arraste a fita até o videocassete ou toque nela
       </p>
     </section>
-    </>
   );
 }

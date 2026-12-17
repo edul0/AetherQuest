@@ -5327,3 +5327,157 @@ html[data-embed] main { padding-top: 0.4rem; }
 .aq-tv::after { width: 46px; top: 26px; bottom: 26px; background: linear-gradient(90deg, #160f15 0%, #0a070b 70%, #050305 100%); border-color: transparent; border-radius: 0 22px 22px 0; }
 .aq-footage[data-state="loading"] .aq-footage-track { animation-duration: 0.6s; }
 @media (max-width: 640px) { .aq-tv { width: 86vw; } .aq-vcr { width: 78vw; } }
+
+/* =========================================================
+   MODELOS DO BLENDER (public/home/*.webp) no lugar do CSS
+   tv.webp 1200x903 · vcr.webp 1100x190 · tape.webp 700x395
+   ========================================================= */
+.aq-deck { --tvw: min(92vw, 820px); }
+.aq-tv { display: block; width: var(--tvw); aspect-ratio: 1200 / 903; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.aq-tv-side { display: none; }
+.aq-tv-shell { position: absolute; inset: 0; z-index: 2; height: 100%; width: 100%; pointer-events: none; filter: drop-shadow(0 30px 40px rgba(0, 0, 0, 0.7)); }
+/* tela: um pouco maior que o recorte para nao sobrar fresta */
+.aq-tv-screen { position: absolute; z-index: 1; left: 11.6%; top: 18.4%; width: 57.7%; height: 60.2%; aspect-ratio: auto; border-radius: 14% / 18%; box-shadow: none; }
+.aq-tv::before { content: none; }
+.aq-tv::after { top: 9%; bottom: 9%; right: 5.4%; width: 70px; border-radius: 0 26px 26px 0; background: linear-gradient(90deg, #1c0e08 0%, #0d0705 60%, #050302 100%); }
+.aq-tv-power-led { position: absolute; z-index: 3; left: 83.03%; top: 84.18%; width: 1.35%; aspect-ratio: 1; border-radius: 50%; background: transparent; transition: background 300ms ease-out, box-shadow 300ms ease-out; }
+.aq-deck:not([data-state="idle"]) .aq-tv-power-led { background: #ff4d4d; box-shadow: 0 0 10px 2px rgba(255, 77, 77, 0.8); }
+
+/* videocassete: mesma escala do mundo da TV (1.5 / 1.78 da largura) e encostado embaixo dela */
+.aq-vcr { display: block; width: calc(var(--tvw) * 0.8427); aspect-ratio: 1100 / 190; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; margin-top: calc(var(--tvw) * -0.0393 - var(--tvw) * 0.8427 * 0.1727 * 0.1145); }
+.aq-vcr-shell { position: absolute; inset: 0; height: 100%; width: 100%; pointer-events: none; filter: drop-shadow(0 20px 24px rgba(0, 0, 0, 0.7)); }
+.aq-vcr-clock { position: absolute; left: 6.67%; top: 26.87%; width: 17.33%; height: 30.84%; min-width: 0; display: grid; place-items: center; padding: 0; background: transparent; font-size: clamp(9px, 1.5vw, 15px); }
+.aq-vcr-slot { position: absolute; left: 29.6%; top: 27.5%; width: 40.8%; height: 25.8%; border-radius: 3px; background: transparent; box-shadow: none; }
+.aq-vcr-slot span { display: none; }
+.aq-vcr-eject { position: absolute; left: 80.33%; top: 54.82%; width: 8.67%; height: 13.49%; padding: 0; border: 0; border-radius: 3px; background: transparent; font-size: clamp(6px, 0.8vw, 9px); letter-spacing: 0.08em; display: grid; place-items: center; }
+.aq-vcr-eject:not(:disabled):hover { background: rgba(224, 177, 90, 0.12); }
+.aq-vcr-eject:focus-visible { outline: 2px solid var(--aq-gold, #e0b15a); outline-offset: 2px; }
+.aq-vcr-led { display: none; }
+.aq-deck[data-near="true"] .aq-vcr-slot { box-shadow: 0 0 0 2px var(--aq-gold, #e0b15a), 0 0 24px rgba(224, 177, 90, 0.55); }
+
+/* fita */
+.aq-tape { display: block; width: clamp(230px, 34vw, 320px); aspect-ratio: 700 / 395; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.aq-tape-shell { position: absolute; inset: 0; height: 100%; width: 100%; pointer-events: none; }
+.aq-tape-window { display: none; }
+.aq-tape-label { position: absolute; left: 12.5%; top: 12.33%; width: 75%; height: 27.47%; padding: 0 4%; background: none; box-shadow: none; transform: rotate(-0.8deg); }
+.aq-tape-label-sigil { height: 70%; width: auto; aspect-ratio: 1; }
+.aq-tape::before { left: 4%; right: 4%; bottom: 4.6%; height: 18px; border-radius: 0 0 6px 6px; }
+.aq-tape::after { top: 6%; bottom: 6%; right: 3.4%; width: 18px; }
+
+@media (max-width: 640px) {
+  .aq-deck { --tvw: 90vw; }
+  .aq-tv { width: var(--tvw); }
+  .aq-vcr { width: calc(var(--tvw) * 0.8427); }
+  .aq-tv-screen .aq-tv-option-hint { display: none; }
+}
+
+/* ---------- horror de PS1 ---------- */
+.aq-tv-shell, .aq-vcr-shell, .aq-tape-shell { image-rendering: pixelated; image-rendering: crisp-edges; }
+.aq-tv::after { background: linear-gradient(90deg, #0e0c0f 0%, #070608 60%, #020203 100%); }
+/* camera treme em degraus, como vertice sem precisao do PlayStation */
+.aq-deck-cam { animation: aq-handheld-ps1 6s steps(24) infinite; }
+@keyframes aq-handheld-ps1 {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateZ(0deg); }
+  20% { transform: translate3d(-3px, 2px, 0) rotateZ(-0.3deg); }
+  45% { transform: translate3d(2px, -2px, 0) rotateZ(0.2deg); }
+  70% { transform: translate3d(-2px, 3px, 0) rotateZ(0.35deg); }
+}
+/* nevoa baixa e escura subindo do chao */
+.aq-deck::after { content: ""; position: absolute; inset: auto 0 0 0; height: 45%; z-index: 4; pointer-events: none; background: linear-gradient(0deg, rgba(8, 5, 10, 0.92), rgba(12, 8, 16, 0.55) 45%, transparent); }
+/* a fita nunca fica atras da nevoa */
+.aq-tape { z-index: 6; }
+.aq-deck-hint { z-index: 7; }
+/* tela da TV com resolucao baixa: o menu ganha pontilhado e linhas grossas */
+.aq-tv-glass { background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.34) 0 2px, transparent 2px 4px), radial-gradient(120% 90% at calc(30% + var(--px) * 18%) calc(18% + var(--py) * 10%), rgba(255, 255, 255, 0.08), transparent 40%), radial-gradient(closest-side, transparent 60%, rgba(0, 0, 0, 0.75)); }
+@media (prefers-reduced-motion: reduce) { .aq-deck-cam { animation: none !important; } }
+
+/* =========================================================
+   CÔMODO: TV de frente, sala de investigacao a direita
+   ========================================================= */
+.aq-room { --R: 50vw; position: relative; height: 100svh; overflow: hidden; perspective: var(--R); perspective-origin: 50% 50%; }
+.aq-room-world { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(var(--R)) rotateY(0deg); transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1); }
+.aq-room[data-look="board"] .aq-room-world { transform: translateZ(var(--R)) rotateY(90deg); }
+.aq-room-face { position: absolute; inset: 0; backface-visibility: hidden; overflow: hidden; background: #0c090d; }
+.aq-room-face-tv { transform: translateZ(calc(var(--R) * -1)); }
+.aq-room-face-board { transform: rotateY(-90deg) translateZ(calc(var(--R) * -1)); }
+.aq-room-face .aq-deck { min-height: 100svh; }
+/* durante a virada a fita da camera "arrasta" */
+.aq-footage[data-look] .aq-footage-track { animation-duration: 9s; }
+
+/* botao de virar a cabeca, colado na borda */
+.aq-room-turn { position: fixed; z-index: 40; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 12px 14px; border: 1px solid rgba(224, 177, 90, 0.3); border-radius: 10px; background: rgba(12, 8, 14, 0.72); color: #efe6d4; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; transition: background 180ms ease-out, border-color 180ms ease-out; }
+.aq-room-turn[data-side="right"] { right: clamp(10px, 2vw, 28px); }
+.aq-room-turn[data-side="left"] { left: clamp(10px, 2vw, 28px); }
+.aq-room-turn:hover { background: rgba(40, 26, 44, 0.85); border-color: rgba(224, 177, 90, 0.6); }
+.aq-room-turn:focus-visible { outline: 2px solid var(--aq-gold, #e0b15a); outline-offset: 3px; }
+.aq-room-turn[data-side="right"] svg { animation: aq-turn-nudge 2.4s ease-in-out infinite; }
+@keyframes aq-turn-nudge { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(4px); } 90% { transform: translateX(0); } }
+
+/* quadro: foto do Blender cobrindo a parede, papeis por cima do retangulo de cortica */
+.aq-board { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.aq-board-photo { position: relative; width: max(100vw, 177.78svh); aspect-ratio: 16 / 9; flex: none; }
+.aq-board-bg { position: absolute; inset: 0; height: 100%; width: 100%; image-rendering: pixelated; }
+.aq-board-cork { position: absolute; left: 22.18%; top: 10.85%; width: 60.27%; height: 58.57%; }
+.aq-board-string { position: absolute; inset: 0; height: 100%; width: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+.aq-board-string path { fill: none; stroke: #9e1b1b; stroke-width: 0.35; vector-effect: non-scaling-stroke; stroke-width: 2px; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.6)); }
+
+.aq-paper { position: absolute; z-index: 2; left: var(--x); top: var(--y); width: 24%; min-height: 34%; display: grid; align-content: start; gap: 0.5em; padding: 1.4em 1.1em 1.2em; text-align: left; border: 0; border-radius: 1px; color: #2a2118; font-size: clamp(9px, 0.85vw, 14px); background: linear-gradient(175deg, rgba(255, 255, 255, 0.18), transparent 30%), repeating-linear-gradient(0deg, rgba(60, 40, 20, 0.05) 0 1px, transparent 1px 4px), #d9ccae; box-shadow: 0 10px 18px -6px rgba(0, 0, 0, 0.75), inset 0 0 30px rgba(110, 80, 40, 0.25); transform: rotate(var(--r)); transform-origin: 50% 6%; cursor: pointer; transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease-out; }
+.aq-paper:hover, .aq-paper:focus-visible { transform: rotate(0deg) translateY(-4px) scale(1.04); box-shadow: 0 18px 28px -8px rgba(0, 0, 0, 0.85), inset 0 0 30px rgba(110, 80, 40, 0.2); z-index: 3; }
+.aq-paper:focus-visible { outline: 2px solid var(--aq-gold, #e0b15a); outline-offset: 3px; }
+.aq-paper:disabled { cursor: progress; }
+.aq-paper[data-kind="arquivo"] { width: 22%; min-height: 26%; background: linear-gradient(175deg, rgba(255, 255, 255, 0.1), transparent 30%), #b89a63; }
+.aq-paper-pin { position: absolute; left: 50%; top: -0.5em; height: 1.3em; width: 1.3em; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff6a5a, #8f1414 70%); box-shadow: 0 3px 4px rgba(0, 0, 0, 0.6); }
+.aq-paper-kind { font-size: 0.8em; letter-spacing: 0.14em; text-transform: uppercase; color: #6b4f33; }
+.aq-paper-title { font-size: 1.55em; font-weight: 900; line-height: 1.05; color: #231a12; }
+.aq-paper-lines { display: grid; gap: 0.25em; font-size: 0.9em; color: #3d2f22; }
+.aq-paper-lines span::before { content: ""; display: inline-block; height: 0.4em; width: 0.4em; margin-right: 0.5em; vertical-align: 0.1em; background: #7a1d1d; }
+.aq-paper-stamp { justify-self: end; margin-top: 0.4em; padding: 0.2em 0.6em; border: 2px solid rgba(150, 24, 24, 0.75); color: rgba(150, 24, 24, 0.85); font-size: 0.85em; letter-spacing: 0.16em; text-transform: uppercase; transform: rotate(-6deg); }
+.aq-board-polaroid { position: absolute; z-index: 2; left: 74%; top: 58%; width: 15%; padding: 0.5em 0.5em 1.6em; background: #e9e3d6; box-shadow: 0 8px 14px -4px rgba(0, 0, 0, 0.7); transform: rotate(7deg); display: grid; gap: 0.4em; font-size: clamp(8px, 0.7vw, 12px); color: #3a2a1c; text-align: center; }
+.aq-board-polaroid-sigil { aspect-ratio: 1; width: 100%; background: #0d0a0f; padding: 10%; opacity: 0.9; }
+
+/* tamanho da TV: cabe na altura do PC tambem */
+.aq-deck { --tvw: min(92vw, 760px, calc((100svh - 300px) * 1.15)); }
+/* texto da tela medido pela propria tela */
+.aq-tv-screen { container-type: size; }
+.aq-tv-title { font-size: 9.5cqw; }
+.aq-tv-sub { font-size: 2.9cqw; margin: 1.2cqh 0 3cqh; }
+.aq-tv-options { gap: 1.2cqh; width: 82cqw; }
+.aq-tv-option { min-height: 11cqh; padding: 0 2.6cqw; gap: 2cqw; }
+.aq-tv-option-label { font-size: 3.9cqw; }
+.aq-tv-option-hint { font-size: 2.6cqw; }
+.aq-tv-osd { font-size: 2.4cqw; }
+.aq-tv-nosignal { font-size: 5cqw; }
+.aq-tv-insert { font-size: 2.8cqw; }
+.aq-tv-menu { padding: 6cqh 7cqw; }
+/* chegada da camera mais contida para a TV inteira caber */
+.aq-deck[data-state="booting"] .aq-deck-rig, .aq-deck[data-state="on"] .aq-deck-rig { transform: translate3d(0, 50px, 90px) rotateX(calc(3deg + var(--py) * -2deg)) rotateY(calc(var(--px) * 3deg)); }
+
+@media (max-width: 640px) {
+  .aq-room-turn { top: auto; bottom: 64px; transform: none; padding: 10px 12px; font-size: 11px; }
+  .aq-room-turn[data-side="right"] { right: 12px; }
+  .aq-room-turn[data-side="left"] { left: 12px; }
+  .aq-deck { --tvw: 90vw; }
+  .aq-tv-option-hint { display: none; }
+  .aq-tv-option-label { font-size: 5cqw; }
+  .aq-tv-title { font-size: 10cqw; }
+  .aq-tv-sub { display: none; }
+  /* no celular o quadro vira uma pilha de papeis sobre a parede */
+  .aq-board { align-items: start; }
+  .aq-board-photo { width: 100vw; height: 100svh; aspect-ratio: auto; }
+  .aq-board-bg { object-fit: cover; object-position: 52% 40%; }
+  .aq-board-cork { left: 6vw; right: 6vw; top: 74px; bottom: 120px; width: auto; height: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; align-content: start; }
+  .aq-board-string, .aq-board-polaroid { display: none; }
+  .aq-paper, .aq-paper[data-kind="arquivo"] { position: relative; left: auto; top: auto; width: auto; min-height: 0; font-size: 11px; padding: 1.3em 0.9em 1em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aq-room-world { transition: none; }
+  .aq-room-turn svg { animation: none !important; }
+}
+/* giro em torno da camera (que fica a R da tela), sem mover o mundo ate o plano da camera */
+.aq-room-world { transform: rotateY(0deg); transform-origin: 50% 50% var(--R); }
+.aq-room[data-look="board"] .aq-room-world { transform: rotateY(90deg); }
+.aq-room-face-tv { transform: none; }
+.aq-room-face-board { transform: translateZ(var(--R)) rotateY(-90deg) translateZ(calc(var(--R) * -1)); }
+.aq-home-deck { display: block; padding: 0; max-width: none; width: 100%; }
+.aq-room { width: 100%; }
+@media (max-width: 640px) { .aq-tv-title { margin-bottom: 5cqh; } .aq-tv-options { gap: 2cqh; } }

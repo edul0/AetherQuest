@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { displayFont as cinzel, bodyFont as inter, osdFont as osd } from "@/src/lib/fonts";
-import TapeDeck from "@/src/components/home/TapeDeck";
+import HomeScene from "@/src/components/home/HomeScene";
 import { getSessionWithTimeout } from "@/src/lib/supabase";
 
 
@@ -29,7 +29,7 @@ export default function HomePage() {
 
   return (
     <main className={`aq-page aq-home aq-home-deck ${inter.className}`}>
-      <TapeDeck titleClass={cinzel.className} osdClass={osd.className} going={going} onGo={(path) => void go(path)} />
+      <HomeScene titleClass={cinzel.className} osdClass={osd.className} going={going} onGo={(path) => void go(path)} />
 
     </main>
   );

@@ -1,7 +1,7 @@
 "use client";
 import { SigilLoader } from "@/src/components/ui/Sigil";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { displayFont as cinzel, bodyFont as inter } from "@/src/lib/fonts";
 import { Plus, Shield, Swords, Trash2 } from "lucide-react";
@@ -18,7 +18,8 @@ export default function FichasHubPage() {
   const [selectedPresetId, setSelectedPresetId] = useState("ordem_paranormal");
 
   const redirectToLogin = useCallback(() => {
-    router.replace(`/login?next=${encodeURIComponent("/fichas")}`);
+    // mantem o pedido de criar ficha (vindo da sala de investigacao) depois do login
+    router.replace(`/login?next=${encodeURIComponent(`/fichas${window.location.search}`)}`);
   }, [router]);
 
   useEffect(() => {
@@ -57,7 +58,19 @@ export default function FichasHubPage() {
     return () => window.clearTimeout(timer);
   }, [redirectToLogin]);
 
-  const criarNovaFicha = async () => {
+  // papel escolhido no quadro da sala de investigacao: cria a ficha direto naquele sistema
+  const autoCreated = useRef(false);
+  useEffect(() => {
+    if (autoCreated.current) return;
+    const novo = new URLSearchParams(window.location.search).get("novo");
+    if (!novo || !PRESETS[novo] || PRESETS[novo].hidden) return;
+    autoCreated.current = true;
+    setSelectedPresetId(novo);
+    void criarNovaFicha(novo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const criarNovaFicha = async (presetId: string = selectedPresetId) => {
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       let session = sessionData.session;
@@ -72,7 +85,7 @@ export default function FichasHubPage() {
         return;
       }
 
-      const preset = PRESETS[selectedPresetId] ?? PRESETS.ordem_paranormal;
+      const preset = PRESETS[presetId] ?? PRESETS.ordem_paranormal;
       const firstClass = preset.classes?.[0];
       const firstRace = preset.racas?.[0];
       const firstOrigin = preset.origens?.[0];
@@ -81,7 +94,7 @@ export default function FichasHubPage() {
 
       const novaFicha = {
         nome_personagem: "Novo Personagem",
-        sistema_preset: selectedPresetId,
+        sistema_preset: presetId,
         user_id: session.user.id,
         dados: {
           nex: progressValue,
@@ -102,7 +115,7 @@ export default function FichasHubPage() {
           token_images: { portrait: "", top: "", side: "" },
           atributos: { forca: 1, agilidade: 1, destreza: 1, vigor: 1, intelecto: 1, presenca: 1, sabedoria: 1, carisma: 1 },
           rolagens_status: Object.fromEntries((preset.statusRolls ?? []).map((entry) => [entry.key, 0])),
-          ...(selectedPresetId === OP2_PRESET_KEY ? { op2: defaultOp2() } : {}),
+          ...(presetId === OP2_PRESET_KEY ? { op2: defaultOp2() } : {}),
           status: {
             vida: { atual: 10, max: 10 },
             sanidade: { atual: 10, max: 10 },
@@ -181,7 +194,7 @@ export default function FichasHubPage() {
             <button onClick={() => router.push("/mesa")} className="aq-button-secondary">
               Abrir Mesa
             </button>
-            <button onClick={criarNovaFicha} className="aq-button-primary">
+            <button onClick={() => void criarNovaFicha()} className="aq-button-primary">
               <Plus size={14} />
               Criar Novo
             </button>
@@ -199,7 +212,7 @@ export default function FichasHubPage() {
                 A ficha já nasce com classe, origem, raça e caminho base do sistema escolhido. Depois você ainda pode trocar tudo ou usar opções personalizadas.
               </p>
             </div>
-            <button onClick={criarNovaFicha} className="aq-button-primary">
+            <button onClick={() => void criarNovaFicha()} className="aq-button-primary">
               <Plus size={14} />
               Criar no sistema atual
             </button>
