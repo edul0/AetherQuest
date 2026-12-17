@@ -112,6 +112,9 @@ export const CRIT_FAIL_TABLE: Array<{ nome: string; efeito: string }> = [
 
 export type Op2Habilidade = { id: string; nome: string; desc: string; origem: "perfil" | "ocupacao" | "nivel" | "outra" };
 
+export type Op2Item = { id: string; nome: string; qtd: number; desc: string };
+export type Op2Arma = { id: string; nome: string; pericia: "Luta" | "Pontaria"; dano: string; alcance: string; notas: string };
+
 export type Op2Data = {
   perfil: Op2Perfil;
   ocupacao: string;
@@ -128,6 +131,10 @@ export type Op2Data = {
   testesFerimento: number;
   testesTrauma: number;
   habilidades: Op2Habilidade[];
+  // o que o personagem carrega; a falha critica "Perda" tira um item ou um espaco de compra
+  itens: Op2Item[];
+  armas: Op2Arma[];
+  espacosCompra: number;
   notas: string;
 };
 
@@ -161,6 +168,9 @@ export function defaultOp2(): Op2Data {
     testesFerimento: 0,
     testesTrauma: 0,
     habilidades: [{ id: uid(), nome: executor.habilidade.nome, desc: executor.habilidade.desc, origem: "perfil" }],
+    itens: [],
+    armas: [],
+    espacosCompra: 0,
     notas: "",
   };
 }
@@ -201,9 +211,30 @@ export function normalizeOp2(raw: unknown): Op2Data {
           origem: ["perfil", "ocupacao", "nivel", "outra"].includes(h?.origem) ? h.origem : "outra",
         }))
       : base.habilidades,
+    itens: Array.isArray(r.itens)
+      ? r.itens.slice(0, 60).map((it: any) => ({
+          id: typeof it?.id === "string" ? it.id : uid(),
+          nome: String(it?.nome ?? "").slice(0, 60),
+          qtd: Math.max(0, Math.min(999, Number(it?.qtd ?? 1) || 0)),
+          desc: String(it?.desc ?? "").slice(0, 300),
+        }))
+      : [],
+    armas: Array.isArray(r.armas)
+      ? r.armas.slice(0, 20).map((a: any) => ({
+          id: typeof a?.id === "string" ? a.id : uid(),
+          nome: String(a?.nome ?? "").slice(0, 60),
+          pericia: a?.pericia === "Pontaria" ? "Pontaria" : "Luta",
+          dano: String(a?.dano ?? "").slice(0, 30),
+          alcance: String(a?.alcance ?? "").slice(0, 30),
+          notas: String(a?.notas ?? "").slice(0, 200),
+        }))
+      : [],
+    espacosCompra: Math.max(0, Math.min(20, Number(r.espacosCompra) || 0)),
     notas: typeof r.notas === "string" ? r.notas.slice(0, 4000) : "",
   };
 }
+
+export const newOp2Id = uid;
 
 export type Op2RolledDie = { sides: Die; value: number; counted: boolean; source: string };
 
