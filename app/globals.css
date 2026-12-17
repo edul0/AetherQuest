@@ -5665,3 +5665,76 @@ html:not([data-embed]) .aq-dossier-page > .aq-shell::after { content: ""; positi
   html:not([data-embed]) .aq-dossier-page > .aq-shell { margin-left: 6px; margin-right: 6px; padding: 8px; }
 }
 @media (max-width: 640px) { .aq-dossier-footage .aq-footage-cam { display: none; } }
+
+/* =========================================================
+   MIOLO DA FICHA EM PAPEL (so na pagina da ficha, fora da mesa)
+   folhas creme, tinta escura, titulos carimbados em vermelho
+   ========================================================= */
+html:not([data-embed]) .aq-dossier-page {
+  --paper: #e6d9bb;
+  --paper-2: #dccdab;
+  --ink: #23180d;
+  --ink-soft: #5a4630;
+  --ink-red: #8b1a1a;
+}
+html:not([data-embed]) .aq-dossier-page .op2-sheet,
+html:not([data-embed]) .aq-dossier-page .op2-poster {
+  --op2: var(--ink-red) !important;
+  --aq-title: var(--ink); --aq-text: var(--ink); --aq-text-muted: var(--ink-soft); --aq-text-subtle: var(--ink-soft);
+  --aq-border: rgba(60, 40, 20, 0.28); --aq-border-strong: rgba(60, 40, 20, 0.5); --aq-accent: var(--ink-red);
+  color: var(--ink);
+}
+/* folhas */
+html:not([data-embed]) .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-poster) {
+  background: linear-gradient(175deg, rgba(255, 255, 255, 0.22), transparent 28%), repeating-linear-gradient(0deg, rgba(70, 50, 25, 0.05) 0 1px, transparent 1px 26px), var(--paper) !important;
+  border: 1px solid rgba(60, 40, 20, 0.25) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 2px 0 #c9b893, 0 4px 0 #b8a67f, 0 14px 22px -10px rgba(0, 0, 0, 0.7) !important;
+  color: var(--ink);
+}
+html:not([data-embed]) .aq-dossier-page :is(.op2-hero, .op2-poster)::before,
+html:not([data-embed]) .aq-dossier-page :is(.op2-hero, .op2-poster)::after { opacity: 0.12; }
+/* texto claro vira tinta */
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) :is(.text-white, .text-amber-50, .text-amber-100, [class*="text-white"]) { color: var(--ink) !important; }
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) :is(h1, h2, h3, h4, label, p, span, div) { text-shadow: none !important; }
+/* nome do personagem: tinta vermelha, sem brilho */
+html:not([data-embed]) .aq-dossier-page :is(.op2-name, .op2-poster-name, .op1-hero input[aria-label="Nome do personagem"]) { color: var(--ink-red) !important; -webkit-text-fill-color: var(--ink-red) !important; background: none !important; text-shadow: none !important; filter: none !important; }
+/* titulos de secao: carimbo */
+html:not([data-embed]) .aq-dossier-page .op2-h span { background: none !important; color: var(--ink-red) !important; border: 2px solid var(--ink-red); padding: 0.1em 0.5em; transform: rotate(-1.5deg); box-shadow: none !important; font-family: var(--font-osd), monospace; letter-spacing: 0.16em; }
+/* campos: linha de formulario datilografada */
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) :is(input, select, textarea) {
+  background: rgba(255, 255, 255, 0.25) !important; border: 0 !important; border-bottom: 1px dashed rgba(60, 40, 20, 0.55) !important; border-radius: 0 !important;
+  color: var(--ink) !important; font-family: var(--font-osd), monospace; box-shadow: none !important;
+}
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) :is(input, textarea)::placeholder { color: rgba(60, 40, 20, 0.45) !important; }
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) :is(input, select, textarea):focus { outline: 2px solid var(--ink-red) !important; outline-offset: 1px; }
+/* caixas de numero (defesa, atributos, recursos) */
+html:not([data-embed]) .aq-dossier-page :is(.op2-box, .op2-attr, .op2-roll, .op2-mini, .op2-tag, .op1-chip, .op1-dice, .op1-bonus, .aq-pill, .aq-pill-muted) {
+  background: rgba(255, 255, 255, 0.35) !important; border-color: rgba(60, 40, 20, 0.35) !important; color: var(--ink) !important; box-shadow: none !important;
+}
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) [class*="bg-black"], html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) [class*="bg-[#"], html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) [class*="bg-[rgba"] { background-color: rgba(255, 255, 255, 0.3) !important; }
+/* botoes de rolar e abas: carimbos */
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) :is(.op2-rollbtn, .op2-perfil, .op2-level, .op1-tab button, [role="tab"]) { box-shadow: none !important; }
+html:not([data-embed]) .aq-dossier-page .op1-portrait { border-color: var(--ink) !important; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4) !important; background: #1a1418 !important; transform: rotate(-2deg); }
+html:not([data-embed]) .aq-dossier-page .op1-powers { background: rgba(255, 255, 255, 0.3) !important; border-color: var(--ink-red) !important; color: var(--ink) !important; }
+/* textos claros do tema escuro viram tinta no papel */
+html:not([data-embed]) .aq-dossier-page :is(.op2-ghost, .op2-h small, .op2-mini, .op2-hab-name, .op2-hab-desc, .op1-chip, .op1-chip span, .op1-powers, .op1-powers summary, .op1-dice, .op1-bonus, .op1-tab:not([data-active="true"]), .op2-poster-ocup, .op2-poster-attrname, .op2-poster-skillname, .op2-poster-habtext, .op2-poster-tag, .op2-ghost:not([data-active="true"])) { color: var(--ink) !important; text-shadow: none !important; }
+html:not([data-embed]) .aq-dossier-page .op2-poster-skillname[data-trained="true"] { color: var(--ink-red) !important; }
+html:not([data-embed]) .aq-dossier-page :is(.op1-chip span, .op2-h small) { color: var(--ink-soft) !important; }
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) .aq-kicker { color: var(--ink-soft) !important; }
+html:not([data-embed]) .aq-dossier-page .op2-danger { color: var(--ink-red) !important; }
+html:not([data-embed]) .aq-dossier-page :is(.op2-sheet, .op2-poster) .aq-button-secondary { background: rgba(255, 255, 255, 0.3) !important; border: 1px solid rgba(60, 40, 20, 0.45) !important; color: var(--ink) !important; box-shadow: none !important; }
+/* Ordem 2: nomes de atributo como carimbo grande, recursos em fichas de papel */
+html:not([data-embed]) .aq-dossier-page .op2-poster-attrname { -webkit-text-fill-color: var(--ink) !important; }
+html:not([data-embed]) .aq-dossier-page .op2-poster-res .op2-res { background: rgba(255, 255, 255, 0.4) !important; border: 1px solid rgba(60, 40, 20, 0.3); }
+html:not([data-embed]) .aq-dossier-page .op2-poster-res .op2-res * { color: var(--ink) !important; }
+html:not([data-embed]) .aq-dossier-page .op2-box { background: transparent !important; border: 1.5px solid var(--ink) !important; }
+html:not([data-embed]) .aq-dossier-page .op2-box[data-on="true"] { background: var(--ink) !important; }
+html:not([data-embed]) .aq-dossier-page .op2-poster-impeto button { background: rgba(60, 40, 20, 0.15) !important; }
+html:not([data-embed]) .aq-dossier-page .op2-poster-impeto button[data-on="true"] { background: var(--ink-red) !important; }
+html:not([data-embed]) .aq-dossier-page .op2-poster-frame { border-color: var(--ink-red) !important; }
+/* a figura do personagem no centro do poster: foto de arquivo em P&B */
+html:not([data-embed]) .aq-dossier-page .op2-poster-art img { filter: grayscale(0.5) sepia(0.35) contrast(1.05); }
+/* legenda da camera nao fica por cima da ficha no PC */
+.aq-dossier-footage .aq-footage-cam { display: none; }
+html:not([data-embed]) .aq-dossier-page .op2-poster-tag { color: #f3e9d2 !important; }
