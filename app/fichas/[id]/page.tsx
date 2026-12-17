@@ -430,6 +430,8 @@ export default function FichaPersonagemPage() {
       dados: {
         ...current.dados,
         op2: next,
+        // as armas do Ordem 2 tambem aparecem nos botoes de arma do ataque na mesa
+        armas: next.armas.map((arma) => ({ id: arma.id, nome: arma.nome, dano: arma.dano, habilidade: arma.pericia, alcance: arma.alcance, critico: "20/x2" })),
         // a mesa le status.vida/sanidade: PV e PD do Ordem 2
         status: { ...(current.dados?.status ?? {}), vida: { ...next.pv }, sanidade: { ...next.pd } },
       },

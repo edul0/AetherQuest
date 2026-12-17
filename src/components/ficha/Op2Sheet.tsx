@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Check, Dices, Minus, Pencil, Plus, RotateCcw, Sparkles, Trash2, Users, X } from "lucide-react";
+import { Backpack, Check, Dices, Minus, Pencil, Plus, RotateCcw, Sparkles, Swords, Trash2, Users, X } from "lucide-react";
 import { DiceRoll3D, type DiceRollEvent } from "@/src/components/vtt/DiceRoll3D";
 import {
   APTIDAO_FOCOS,
@@ -21,6 +21,9 @@ import {
   op2FromTemplate,
   perfilHabilidade,
   rollOp2Test,
+  newOp2Id,
+  type Op2Arma,
+  type Op2Item,
   stepDie,
   survivalDt,
 } from "@/src/lib/op2";
@@ -190,6 +193,8 @@ export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, d
   };
 
   const updateHab = (id: string, p: Partial<Op2Habilidade>) => patch({ habilidades: data.habilidades.map((h) => (h.id === id ? { ...h, ...p } : h)) });
+  const updateItem = (id: string, p: Partial<Op2Item>) => patch({ itens: data.itens.map((it) => (it.id === id ? { ...it, ...p } : it)) });
+  const updateArma = (id: string, p: Partial<Op2Arma>) => patch({ armas: data.armas.map((a) => (a.id === id ? { ...a, ...p } : a)) });
 
   const Boxes = ({ k, label }: { k: "pv" | "pd"; label: string }) => {
     const pool = data[k];
@@ -435,6 +440,62 @@ export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, d
           <span className="ml-auto hidden text-[10px] text-white/35 sm:inline">Toque num atributo ou perícia para rolar</span>
         </footer>
       </section>
+
+      <div className="op2-grid op2-gear">
+        <section className="op2-card">
+          <h3 className="op2-h"><span style={{ background: color }}>Armas</span><small>ataque: Físico + perícia</small></h3>
+          {data.armas.length === 0 ? <p className="op2-empty">Nenhuma arma. Socos usam Luta e causam dano igual à rolagem alta.</p> : null}
+          <div className="op2-list">
+            {data.armas.map((arma) => (
+              <div key={arma.id} className="op2-gear-row op2-gear-weapon">
+                <input value={arma.nome} onChange={(e) => updateArma(arma.id, { nome: e.target.value })} placeholder="Arma" aria-label="Nome da arma" className="op2-gear-name" />
+                <select value={arma.pericia} onChange={(e) => updateArma(arma.id, { pericia: e.target.value === "Pontaria" ? "Pontaria" : "Luta" })} aria-label="Perícia de ataque">
+                  <option value="Luta">Luta</option>
+                  <option value="Pontaria">Pontaria</option>
+                </select>
+                <input value={arma.dano} onChange={(e) => updateArma(arma.id, { dano: e.target.value })} placeholder="Dano (1d6+2)" aria-label="Dano" />
+                <input value={arma.alcance} onChange={(e) => updateArma(arma.id, { alcance: e.target.value })} placeholder="Alcance" aria-label="Alcance" />
+                <button type="button" className="op2-gear-roll" onClick={() => openRoll({ label: `Ataque · ${arma.nome || "arma"}`, attr: "fisico", skill: arma.pericia })} aria-label={`Atacar com ${arma.nome || "arma"}`} title="Rolar ataque">
+                  <Swords size={14} />
+                </button>
+                <button type="button" className="op2-gear-del" onClick={() => patch({ armas: data.armas.filter((a) => a.id !== arma.id) })} aria-label={`Remover ${arma.nome || "arma"}`}>
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button type="button" className="op2-ghost op2-gear-add" onClick={() => patch({ armas: [...data.armas, { id: newOp2Id(), nome: "", pericia: "Luta", dano: "", alcance: "Adjacente", notas: "" }] })}>
+            <Plus size={12} /> Arma
+          </button>
+        </section>
+
+        <section className="op2-card">
+          <h3 className="op2-h"><span style={{ background: color }}>Inventário</span><small>{data.itens.length} {data.itens.length === 1 ? "item" : "itens"}</small></h3>
+          <div className="op2-gear-slots">
+            <Backpack size={14} />
+            <span>Espaços de compra livres</span>
+            <button type="button" onClick={() => patch({ espacosCompra: Math.max(0, data.espacosCompra - 1) })} aria-label="Menos um espaço"><Minus size={12} /></button>
+            <strong>{data.espacosCompra}</strong>
+            <button type="button" onClick={() => patch({ espacosCompra: Math.min(20, data.espacosCompra + 1) })} aria-label="Mais um espaço"><Plus size={12} /></button>
+          </div>
+          {data.itens.length === 0 ? <p className="op2-empty">Nada carregado. Anote aqui o que o personagem leva consigo.</p> : null}
+          <div className="op2-list">
+            {data.itens.map((it) => (
+              <div key={it.id} className="op2-gear-row op2-gear-item">
+                <input value={it.nome} onChange={(e) => updateItem(it.id, { nome: e.target.value })} placeholder="Item" aria-label="Nome do item" className="op2-gear-name" />
+                <input type="number" min={0} value={it.qtd} onChange={(e) => updateItem(it.id, { qtd: Math.max(0, Number(e.target.value) || 0) })} aria-label="Quantidade" className="op2-gear-qtd" />
+                <input value={it.desc} onChange={(e) => updateItem(it.id, { desc: e.target.value })} placeholder="Nota (efeito, onde está...)" aria-label="Nota do item" />
+                <button type="button" className="op2-gear-del" onClick={() => patch({ itens: data.itens.filter((x) => x.id !== it.id) })} aria-label={`Remover ${it.nome || "item"}`}>
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button type="button" className="op2-ghost op2-gear-add" onClick={() => patch({ itens: [...data.itens, { id: newOp2Id(), nome: "", qtd: 1, desc: "" }] })}>
+            <Plus size={12} /> Item
+          </button>
+        </section>
+      </div>
 
       <div className="op2-grid">
         <section className="op2-card">

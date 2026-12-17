@@ -5801,3 +5801,39 @@ html[data-embed] .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-post
 .aq-atk [data-aq-atk-roll] { grid-column: 1 / -1; position: sticky; bottom: -12px; z-index: 2; background: #1a1012 !important; box-shadow: 0 -10px 14px -6px rgba(10, 7, 11, 0.95); }
 .aq-tp-panel .aq-scrollbar { padding: 12px !important; }
 .aq-tp-panel .aq-scrollbar > * + * { margin-top: 12px; }
+
+/* Ordem 2: armas e inventario */
+.op2-gear { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.op2-list { display: grid; gap: 6px; }
+.op2-gear-row { display: grid; align-items: center; gap: 6px; }
+.op2-gear-weapon { grid-template-columns: minmax(0, 1.4fr) 92px minmax(0, 1fr) minmax(0, 0.9fr) 32px 28px; }
+.op2-gear-item { grid-template-columns: minmax(0, 1.2fr) 56px minmax(0, 1.6fr) 28px; }
+.op2-gear-row :is(input, select) { min-width: 0; width: 100%; padding: 6px 8px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 12px; }
+.op2-gear-name { font-weight: 700; }
+.op2-gear-qtd { text-align: center; }
+.op2-gear-roll, .op2-gear-del { display: grid; place-items: center; height: 30px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.op2-gear-roll { border-color: color-mix(in srgb, var(--op2) 60%, transparent); color: var(--op2); }
+.op2-gear-roll:hover { background: color-mix(in srgb, var(--op2) 18%, transparent); }
+.op2-gear-del { color: rgba(255, 140, 140, 0.85); }
+.op2-gear-add { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; }
+.op2-gear-slots { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+.op2-gear-slots span { flex: 1; }
+.op2-gear-slots button { display: grid; place-items: center; height: 24px; width: 24px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.op2-gear-slots strong { min-width: 1.6em; text-align: center; font-size: 15px; }
+.op2-empty { margin: 0 0 8px; font-size: 12px; opacity: 0.6; }
+@media (max-width: 900px) {
+  .op2-gear { grid-template-columns: minmax(0, 1fr); }
+  .op2-gear-weapon { grid-template-columns: minmax(0, 1fr) 84px 32px 28px; }
+  .op2-gear-weapon > :nth-child(3), .op2-gear-weapon > :nth-child(4) { grid-row: 2; }
+  .op2-gear-weapon > :nth-child(3) { grid-column: 1; }
+  .op2-gear-weapon > :nth-child(4) { grid-column: 2 / span 3; }
+}
+/* no papel: tinta */
+.aq-dossier-page .op2-gear-row :is(input, select) { border-color: rgba(60, 40, 20, 0.35) !important; }
+.aq-dossier-page :is(.op2-gear-slots button, .op2-gear-roll, .op2-gear-del) { border-color: rgba(60, 40, 20, 0.4); }
+.aq-dossier-page .op2-gear-del { color: #8b1a1a; }
+.aq-dossier-page .op2-empty { color: #5a4630; opacity: 1; }
+/* janela de teste no papel: folha opaca sobre fundo escurecido */
+.aq-dossier-page :is(.op2-sheet, .op2-poster) .fixed.inset-0 { background-color: rgba(0, 0, 0, 0.6) !important; }
+.aq-dossier-page .op2-roll { background: linear-gradient(175deg, rgba(255, 255, 255, 0.22), transparent 28%), var(--paper, #e6d9bb) !important; border: 1px solid rgba(60, 40, 20, 0.4) !important; box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.9) !important; color: #23180d !important; }
+.aq-dossier-page .op2-roll :is(h3, label, span, p, div) { color: #23180d; }
