@@ -134,7 +134,18 @@ export default function HomeScene({ titleClass, osdClass, going, onGo }: HomeSce
                       data-kind={paper.key}
                       style={{ "--x": `${paper.x}%`, "--y": `${paper.y}%`, "--r": `${paper.r}deg`, "--i": index } as React.CSSProperties}
                       disabled={Boolean(going)}
-                      onClick={() => onGo(paper.path)}
+                      onClick={() => {
+                        // registra a intencao nesta aba: a pagina de fichas so cria sozinha com ela
+                        const preset = new URLSearchParams(paper.path.split("?")[1] ?? "").get("novo");
+                        if (preset) {
+                          try {
+                            window.sessionStorage.setItem("aq:novo-ficha", JSON.stringify({ preset, at: Date.now() }));
+                          } catch {
+                            /* sem storage: a pessoa cria pelo botao da pagina */
+                          }
+                        }
+                        onGo(paper.path);
+                      }}
                     >
                       <span className="aq-paper-pin" aria-hidden="true" />
                       <span className={`${osdClass} aq-paper-kind`}>{paper.kind}</span>
