@@ -2195,184 +2195,159 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       {activeMesa && shellOpen ? <button className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.28)]" onClick={() => setShellOpen(false)} aria-label="Fechar painel" /> : null}
 
       {!activeMesa ? (
-        <section className={`aq-session-lobby aq-lobby-ps1 ${osdFont.variable}`}>
-          {/* estante de fitas na sala PS1: cada mesa e uma fita VHS etiquetada */}
-          <div className="aq-lobby-room" aria-hidden="true" />
-          <div className="aq-session-hero aq-rise" style={{ "--i": 0 } as React.CSSProperties}>
-            <div className="min-w-0">
-              <p className="aq-lobby-osd" aria-hidden="true"><span className="aq-login-rec" />PLAY ▶ ARQUIVO DE FITAS</p>
-              <div className="aq-kicker">Diretório de Mesas</div>
-              <h1 className={`${cinzel.className} aq-title-glow mt-3 text-4xl font-black tracking-[0.06em] md:text-6xl`}>
-                Escolha sua mesa
-              </h1>
-              <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--aq-text-muted)] md:text-base">
-                Crie sessões como mestre, retorne a mesas em curso ou entre como jogador usando o código único da sala.
-              </p>
-            </div>
-            <div className="aq-session-role">
-              <button type="button" data-active={role === "mestre"} onClick={() => { setRole("mestre"); setJoinedAsPlayer(false); }}>
-                <Eye size={16} /> Mestre
+        <section className={`aq-session-lobby aq-cases ${osdFont.variable}`}>
+          {/* arquivo de casos: cada mesa e uma pasta de investigacao sobre a mesa PS1 */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="aq-archive-bg" src="/home/desk.webp" alt="" aria-hidden="true" />
+          <div className="aq-cases-vignette" aria-hidden="true" />
+
+          <header className="aq-cases-head">
+            <p className="aq-cases-osd" aria-hidden="true"><span className="aq-login-rec" />ARQUIVO · DEPARTAMENTO DE CASOS</p>
+            <h1 className={`${cinzel.className} aq-cases-title`}>Casos</h1>
+            <div className="aq-cases-role" role="tablist" aria-label="Entrar como">
+              <button type="button" role="tab" aria-selected={role !== "jogador"} data-active={role !== "jogador"} onClick={() => { setRole("mestre"); setJoinedAsPlayer(false); }}>
+                <Eye size={15} /> Mestre
               </button>
-              <button type="button" data-active={role === "jogador"} onClick={() => { setRole("jogador"); setSalaAtiva(null); setCenaAtiva(null); }}>
-                <Users size={16} /> Jogador
+              <button type="button" role="tab" aria-selected={role === "jogador"} data-active={role === "jogador"} onClick={() => { setRole("jogador"); setSalaAtiva(null); setCenaAtiva(null); }}>
+                <Users size={15} /> Jogador
               </button>
             </div>
-          </div>
+          </header>
 
           {mesaError ? <Alert variant="error" title="Erro na Mesa" description={mesaError} className="mb-5" /> : null}
 
           {role === "mestre" || !role ? (
-            <div className="aq-session-grid">
-              <div className="aq-session-create aq-rise" style={{ "--i": 1 } as React.CSSProperties}>
-                <div className="aq-kicker">Nova sessão</div>
-                <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Preparar campanha</h2>
-                <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">
-                  Cada sala nasce com ID próprio e uma cena inicial. Você entra no tabletop somente quando clicar em abrir.
-                </p>
-                <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
-                  <Input
-                    label="Nome da sala"
-                    value={newRoomNameDraft}
-                    onChange={(event) => setNewRoomNameDraft(event.target.value)}
-                    placeholder={`Sessão ${salas.length + 1}`}
-                  />
-                  <Button className="self-end" onClick={criarSala}>
-                    <Plus size={15} className="mr-1" /> Criar sala
-                  </Button>
-                </div>
-              </div>
-
-              <div className="aq-session-board aq-rise" style={{ "--i": 2 } as React.CSSProperties}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="aq-kicker">Em curso</div>
-                    <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Sessões ativas</h3>
+            <>
+              <h2 className="aq-cases-shelf">Em andamento <small>{mesasDisponiveis.length}</small></h2>
+              <div className="aq-cases-grid">
+                {/* pasta em branco: abrir um caso novo */}
+                <div className="aq-case aq-case-new" style={{ "--r": "-1.2deg", "--i": 0 } as React.CSSProperties}>
+                  <span className="aq-case-tab">Novo caso</span>
+                  <div className="aq-case-body">
+                    <label className="aq-case-field">
+                      <span>Nome do caso</span>
+                      <input
+                        value={newRoomNameDraft}
+                        onChange={(event) => setNewRoomNameDraft(event.target.value)}
+                        onKeyDown={(event) => { if (event.key === "Enter") void criarSala(); }}
+                        placeholder={`Caso ${salas.length + 1}`}
+                        maxLength={60}
+                      />
+                    </label>
+                    <button type="button" className="aq-case-stampbtn" onClick={() => void criarSala()}>
+                      <Plus size={15} /> Abrir caso
+                    </button>
                   </div>
-                  <Badge variant="info">{mesasDisponiveis.length} abertas</Badge>
                 </div>
-                <div className="mt-4 grid gap-3">
-                  {mesasDisponiveis.length ? (
-                    mesasDisponiveis.map((sala, index) => (
-                      <article key={sala.id} className="aq-room-card aq-rise" style={{ "--i": 3 + index } as React.CSSProperties}>
+
+                {mesasDisponiveis.map((sala, index) => {
+                  const numero = String(salas.indexOf(sala) + 1).padStart(2, "0");
+                  return (
+                    <article key={sala.id} className="aq-case" style={{ "--r": `${[1.6, -0.8, 2.2, -1.8, 0.9, -2.4][index % 6]}deg`, "--i": index + 1 } as React.CSSProperties}>
+                      <span className="aq-case-tab">Caso nº {numero}</span>
+                      <div className="aq-case-body">
                         {editingRoomId === sala.id ? (
-                          <div className="min-w-0 flex-1">
-                            <Input
-                              label="Novo nome"
-                              value={editingRoomName}
-                              onChange={(event) => setEditingRoomName(event.target.value)}
-                              placeholder={sala.nome}
-                            />
+                          <div className="aq-case-edit">
+                            <label className="aq-case-field">
+                              <span>Novo nome</span>
+                              <input value={editingRoomName} onChange={(event) => setEditingRoomName(event.target.value)} placeholder={sala.nome} autoFocus />
+                            </label>
+                            <div className="aq-case-actions">
+                              <button type="button" onClick={() => void salvarEdicaoSala(sala)}>Salvar</button>
+                              <button type="button" onClick={cancelarEdicaoSala} aria-label="Cancelar"><X size={13} /></button>
+                            </div>
                           </div>
                         ) : (
-                          <button type="button" className="min-w-0 flex-1 text-left" onClick={() => void abrirSalaComoMestre(sala)}>
-                            <span className="aq-room-status" data-status={roomStatusLabel(sala)}>{roomStatusLabel(sala)}</span>
-                            <span className="mt-2 block truncate text-lg font-black text-[var(--aq-title)]">{sala.nome}</span>
-                            <span className="mt-1 block font-mono text-xs font-black tracking-[0.24em] text-[var(--aq-accent)]">ID {roomCode(sala.id)}</span>
-                          </button>
+                          <>
+                            <button type="button" className="aq-case-open" onClick={() => void abrirSalaComoMestre(sala)} aria-label={`Abrir o caso ${sala.nome}`}>
+                              <span className="aq-case-name">{sala.nome}</span>
+                              <span className="aq-case-line">Código {roomCode(sala.id)}</span>
+                              <span className="aq-case-line">Responsável: você</span>
+                              <span className="aq-case-stamp" data-kind="open">Em andamento</span>
+                            </button>
+                            <div className="aq-case-actions">
+                              <button type="button" onClick={() => iniciarEdicaoSala(sala)} aria-label="Renomear caso" title="Renomear"><Pencil size={13} /></button>
+                              <button type="button" onClick={() => void finalizarSala(sala)} aria-label="Arquivar caso" title="Arquivar"><Archive size={13} /></button>
+                            </div>
+                          </>
                         )}
-                        <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                          {editingRoomId === sala.id ? (
-                            <>
-                              <Button size="sm" variant="primary" onClick={() => void salvarEdicaoSala(sala)}>
-                                Salvar
-                              </Button>
-                              <Button size="sm" variant="secondary" onClick={cancelarEdicaoSala}>
-                                <X size={13} />
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button size="sm" variant="secondary" onClick={() => iniciarEdicaoSala(sala)}>
-                                <Pencil size={13} />
-                              </Button>
-                              <Button size="sm" variant="danger" onClick={() => void finalizarSala(sala)}>
-                                <Archive size={13} />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </article>
-                    ))
-                  ) : (
-                    <div className="aq-empty-state">Nenhuma mesa em curso. Crie uma sala para abrir o tabuleiro.</div>
-                  )}
-                </div>
+                        <i className="aq-case-clip" aria-hidden="true" />
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-            </div>
+            </>
           ) : null}
 
           {role === "jogador" ? (
-            <div className="aq-session-grid aq-session-grid-player">
-              <div className="aq-session-create aq-rise" style={{ "--i": 1 } as React.CSSProperties}>
-                <div className="aq-kicker">Entrada do aventureiro</div>
-                <h2 className={`${cinzel.className} mt-2 text-2xl font-black tracking-[0.05em] text-[var(--aq-title)]`}>Entrar por código</h2>
-                <p className="mt-2 text-sm leading-6 text-[var(--aq-text-muted)]">Use o ID que o mestre compartilhou. Mesas finalizadas não aceitam entrada nova.</p>
-                <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
-                  <Input
-                    label="Codigo da sala"
-                    placeholder="EX: A1B2C3D4"
-                    icon={<KeyRound size={18} />}
-                    value={joinCode}
-                    onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
-                  />
-                  <Button className="self-end" onClick={entrarComoJogador}>
-                    <Users size={15} className="mr-1" /> Entrar
-                  </Button>
+            <>
+              <h2 className="aq-cases-shelf">Entrar num caso</h2>
+              <div className="aq-cases-grid">
+                <div className="aq-case aq-case-new" style={{ "--r": "-1deg", "--i": 0 } as React.CSSProperties}>
+                  <span className="aq-case-tab">Convocação</span>
+                  <div className="aq-case-body">
+                    <label className="aq-case-field">
+                      <span>Código que o mestre passou</span>
+                      <input
+                        placeholder="EX: A1B2C3D4"
+                        value={joinCode}
+                        onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+                        onKeyDown={(event) => { if (event.key === "Enter") void entrarComoJogador(); }}
+                        maxLength={16}
+                      />
+                    </label>
+                    <button type="button" className="aq-case-stampbtn" onClick={() => void entrarComoJogador()}>
+                      <KeyRound size={15} /> Entrar no caso
+                    </button>
+                    {joinError ? <p className="aq-case-error" role="alert">{joinError}</p> : null}
+                  </div>
                 </div>
-                {joinError ? <Alert variant="error" description={joinError} className="mt-4" /> : null}
-              </div>
-
-              <div className="aq-session-board aq-rise" style={{ "--i": 2 } as React.CSSProperties}>
-                <div className="aq-kicker">Recentes</div>
-                <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Retomar aventura</h3>
-                <div className="mt-4 grid gap-3">
-                  {recentSessions.length ? (
-                    recentSessions.map((session, index) => (
-                      <button key={session.id} type="button" className="aq-room-card aq-rise text-left" style={{ "--i": 3 + index } as React.CSSProperties} onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } else { setJoinError("Essa sessão recente não esta mais em curso."); } }}>
-                        <span className="min-w-0">
-                          <span className="block truncate text-base font-black text-[var(--aq-title)]">{session.nome_sala}</span>
-                          <span className="mt-1 block font-mono text-xs font-black tracking-[0.24em] text-[var(--aq-accent)]">ID {session.codigo}</span>
-                        </span>
-                        <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--aq-text-muted)]">Entrar</span>
+                {recentSessions.map((session, index) => (
+                  <article key={session.id} className="aq-case" style={{ "--r": `${[1.4, -1.6, 2][index % 3]}deg`, "--i": index + 1 } as React.CSSProperties}>
+                    <span className="aq-case-tab">Recente</span>
+                    <div className="aq-case-body">
+                      <button
+                        type="button"
+                        className="aq-case-open"
+                        onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } else { setJoinError("Essa sessão recente não esta mais em curso."); } }}
+                      >
+                        <span className="aq-case-name">{session.nome_sala}</span>
+                        <span className="aq-case-line">Código {session.codigo}</span>
+                        <span className="aq-case-stamp" data-kind="open">Voltar ao caso</span>
                       </button>
-                    ))
-                  ) : (
-                    <div className="aq-empty-state">Nenhuma sessão recente neste dispositivo.</div>
-                  )}
-                </div>
+                      <i className="aq-case-clip" aria-hidden="true" />
+                    </div>
+                  </article>
+                ))}
               </div>
-            </div>
+            </>
           ) : null}
 
-          <div className="aq-session-board aq-rise mt-6" style={{ "--i": 3 } as React.CSSProperties}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="aq-kicker">Histórico</div>
-                <h3 className="mt-1 text-lg font-black text-[var(--aq-title)]">Mesas finalizadas</h3>
-              </div>
-              <Badge variant="secondary">{mesasFinalizadas.length} fechadas</Badge>
-            </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              {mesasFinalizadas.length ? (
-                mesasFinalizadas.map((sala) => (
-                  <article key={sala.id} className="aq-room-card opacity-75">
-                    <div className="min-w-0">
-                      <span className="aq-room-status" data-status="finalizada">finalizada</span>
-                      <span className="mt-2 block truncate text-base font-black text-[var(--aq-title)]">{sala.nome}</span>
-                      <span className="mt-1 block font-mono text-[11px] font-black tracking-[0.2em] text-[var(--aq-text-muted)]">ID {roomCode(sala.id)}</span>
+          {mesasFinalizadas.length ? (
+            <>
+              <h2 className="aq-cases-shelf">Arquivados <small>{mesasFinalizadas.length}</small></h2>
+              <div className="aq-cases-grid aq-cases-closed">
+                {mesasFinalizadas.map((sala, index) => (
+                  <article key={sala.id} className="aq-case" data-closed="true" style={{ "--r": `${[-1.4, 1.2, -2, 0.6][index % 4]}deg`, "--i": index } as React.CSSProperties}>
+                    <span className="aq-case-tab">Caso nº {String(salas.indexOf(sala) + 1).padStart(2, "0")}</span>
+                    <div className="aq-case-body">
+                      <div className="aq-case-open" aria-disabled="true">
+                        <span className="aq-case-name">{sala.nome}</span>
+                        <span className="aq-case-line">Código {roomCode(sala.id)}</span>
+                        <span className="aq-case-stamp" data-kind="closed">Arquivado</span>
+                      </div>
+                      {role === "mestre" ? (
+                        <div className="aq-case-actions">
+                          <button type="button" onClick={() => void excluirSala(sala)} aria-label="Excluir caso" title="Excluir"><Trash2 size={13} /></button>
+                        </div>
+                      ) : null}
                     </div>
-                    {role === "mestre" ? (
-                      <Button size="sm" variant="danger" onClick={() => void excluirSala(sala)}>
-                        <Trash2 size={13} />
-                      </Button>
-                    ) : null}
                   </article>
-                ))
-              ) : (
-                <div className="aq-empty-state md:col-span-2">Ainda não há mesas finalizadas.</div>
-              )}
-            </div>
-          </div>
+                ))}
+              </div>
+            </>
+          ) : null}
         </section>
       ) : null}
 

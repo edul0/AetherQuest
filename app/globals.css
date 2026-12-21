@@ -6139,84 +6139,73 @@ body[data-aq-aiming] .aq-vtt-surface canvas { cursor: crosshair; }
 @media (max-width: 860px) { .aq-login-contract .aq-login-card { rotate: -0.6deg; } }
 @media (prefers-reduced-motion: reduce) { .aq-login-rec { animation: none; } }
 
-/* ---------- lobby das mesas: estante de fitas VHS na sala PS1 ---------- */
-.aq-lobby-ps1::before { display: none !important; }
-.aq-lobby-room {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.24) 0 1px, transparent 1px 3px),
-    radial-gradient(120% 90% at 50% 40%, transparent 30%, rgba(0, 0, 0, 0.82) 100%),
-    #07050a url("/home/tvroom.webp") center / cover no-repeat;
-  image-rendering: pixelated;
-  filter: brightness(0.42) saturate(0.85);
+/* ---------- lobby das mesas: arquivo de casos na mesa de investigacao ---------- */
+.aq-cases::before { display: none !important; }
+.aq-cases-vignette { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px), radial-gradient(110% 85% at 50% 40%, rgba(0, 0, 0, 0.15) 30%, rgba(0, 0, 0, 0.85) 100%); }
+.aq-cases .aq-archive-bg { filter: brightness(0.55) saturate(0.9); }
+.aq-cases-head { display: grid; justify-items: start; gap: 0.4rem; margin-bottom: 1.6rem; }
+.aq-cases-osd { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-family: var(--font-osd, monospace); font-size: 0.82rem; letter-spacing: 0.18em; color: #f1ece0; text-shadow: 0 0 6px rgba(255, 255, 255, 0.35); }
+.aq-cases-title { margin: 0; font-size: clamp(2.6rem, 7vw, 4.6rem); font-weight: 900; letter-spacing: 0.08em; color: #f3e6c8; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.6); }
+/* mestre / jogador: crachas presos no topo */
+.aq-cases-role { display: flex; gap: 0.6rem; margin-top: 0.4rem; }
+.aq-cases-role button {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.6rem; padding: 0 1rem; border-radius: 4px;
+  background: #e9dfc6; color: #2a2118; font-family: var(--font-osd, monospace); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.18em; text-transform: uppercase;
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.8); opacity: 0.55; rotate: -1deg; transition: opacity 160ms, rotate 160ms, transform 160ms;
 }
-.aq-lobby-osd {
-  display: flex; width: fit-content; align-items: center; gap: 0.5rem; margin: 0 0 0.8rem;
-  font-family: var(--font-osd, monospace); font-size: 0.85rem; letter-spacing: 0.18em; color: #f1ece0; text-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+.aq-cases-role button + button { rotate: 1.4deg; }
+.aq-cases-role button[data-active="true"] { opacity: 1; transform: translateY(-3px); box-shadow: 0 10px 18px -6px rgba(0, 0, 0, 0.9), inset 0 -3px 0 #7a1f19; }
+.aq-cases-shelf { display: flex; align-items: baseline; gap: 0.6rem; margin: 1.8rem 0 1rem; font-family: var(--font-osd, monospace); font-size: 0.85rem; font-weight: 900; letter-spacing: 0.24em; text-transform: uppercase; color: #f1ece0; }
+.aq-cases-shelf small { font-size: 0.75rem; color: #c9a86a; }
+.aq-cases-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1.6rem 1.4rem; }
+/* a pasta parda */
+.aq-case { position: relative; rotate: var(--r, 0deg); transition: rotate 220ms cubic-bezier(0.16, 1, 0.3, 1), translate 220ms cubic-bezier(0.16, 1, 0.3, 1); animation: aq-case-drop 480ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes aq-case-drop { from { opacity: 0; translate: 0 -16px; } to { opacity: 1; translate: 0 0; } }
+.aq-case:hover, .aq-case:focus-within { rotate: 0deg; translate: 0 -5px; z-index: 2; }
+.aq-case-tab {
+  display: inline-block; max-width: 75%; margin-left: 14px; padding: 6px 14px 4px; border-radius: 6px 6px 0 0;
+  background: #c9a86a; color: #2a1d10; font-family: var(--font-osd, monospace); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-/* paineis: prateleiras de madeira escura, cantos duros */
-.aq-lobby-ps1 :is(.aq-session-hero, .aq-session-create, .aq-session-board) {
-  border-radius: 6px !important;
-  border: 1px solid rgba(0, 0, 0, 0.6) !important;
-  background:
-    linear-gradient(180deg, rgba(255, 220, 170, 0.06), transparent 30%),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 9px),
-    linear-gradient(180deg, #2b1d14, #1b120c) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.12), 0 14px 0 -6px #120b07, 0 26px 50px -20px rgba(0, 0, 0, 0.95) !important;
-  backdrop-filter: none !important;
+.aq-case-body {
+  position: relative; display: grid; gap: 0.7rem; min-height: 9.5rem; padding: 1.1rem 1rem 1rem; border-radius: 2px 6px 6px 6px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), transparent 40%), #c9a86a; color: #2a1d10;
+  box-shadow: inset 0 0 30px rgba(90, 60, 20, 0.35), 0 16px 24px -10px rgba(0, 0, 0, 0.85);
 }
-.aq-lobby-ps1 .aq-session-hero::before, .aq-lobby-ps1 .aq-session-hero::after,
-.aq-lobby-ps1 .aq-session-board::before, .aq-lobby-ps1 .aq-session-board::after,
-.aq-lobby-ps1 .aq-session-create::before, .aq-lobby-ps1 .aq-session-create::after { display: none !important; }
-.aq-lobby-ps1 .aq-kicker { font-family: var(--font-osd, monospace); letter-spacing: 0.2em; }
-.aq-lobby-ps1 h3, .aq-lobby-ps1 .aq-session-create h2 { font-family: var(--font-osd, monospace) !important; letter-spacing: 0.1em; text-transform: uppercase; }
-/* mestre / jogador: teclas de videocassete */
-.aq-lobby-ps1 .aq-session-role { background: #0d0b0a !important; border: 1px solid #000 !important; border-radius: 4px !important; padding: 0.4rem !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8) !important; }
-.aq-lobby-ps1 .aq-session-role button {
-  border-radius: 3px !important; background: linear-gradient(180deg, #3a3633, #1f1c1a) !important; color: #cfc6b6 !important;
-  box-shadow: 0 3px 0 #000, inset 0 1px 0 rgba(255, 255, 255, 0.12) !important; font-family: var(--font-osd, monospace); letter-spacing: 0.16em;
+.aq-case-clip { position: absolute; top: -10px; right: 22px; width: 16px; height: 36px; border: 3px solid #9a968e; border-radius: 8px; box-shadow: inset 0 0 0 2px #c8c4bb; pointer-events: none; }
+.aq-case-open { display: grid; gap: 0.3rem; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; cursor: pointer; }
+div.aq-case-open { cursor: default; }
+.aq-case-name { padding-right: 2.2rem; font-family: var(--font-osd, monospace); font-size: 1.2rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.15; overflow-wrap: anywhere; }
+.aq-case-line { font-family: var(--font-osd, monospace); font-size: 0.74rem; letter-spacing: 0.12em; color: #5a4224; }
+.aq-case-stamp {
+  justify-self: start; margin-top: 0.35rem; rotate: -6deg; padding: 0.1rem 0.5rem; border: 3px double currentColor; border-radius: 4px;
+  font-family: var(--font-osd, monospace); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.22em; text-transform: uppercase; mix-blend-mode: multiply;
 }
-.aq-lobby-ps1 .aq-session-role button[data-active="true"] { transform: translateY(2px); box-shadow: 0 1px 0 #000, inset 0 2px 4px rgba(0, 0, 0, 0.6) !important; color: #ffd27a !important; }
-.aq-lobby-ps1 .aq-session-role button[data-active="true"]::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 0.45rem; border-radius: 999px; background: #e0352b; box-shadow: 0 0 6px #e0352b; vertical-align: middle; }
-/* cada mesa: fita VHS deitada, etiqueta de papel escrita a mao */
-.aq-lobby-ps1 .aq-room-card {
-  position: relative; border-radius: 4px !important; border: 0 !important; opacity: 1 !important;
-  background:
-    radial-gradient(circle at 72% 78%, #1a1a1a 0 9px, #3b3b3b 10px 12px, transparent 13px),
-    radial-gradient(circle at 88% 78%, #1a1a1a 0 9px, #3b3b3b 10px 12px, transparent 13px),
-    linear-gradient(180deg, #232120, #121110) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -3px 0 rgba(0, 0, 0, 0.6), 0 6px 0 -2px #050404, 0 14px 24px -12px rgba(0, 0, 0, 0.9) !important;
-  padding: 0.7rem 0.8rem 1.9rem !important;
+.aq-case-stamp[data-kind="open"] { color: #1f5f34; }
+.aq-case-stamp[data-kind="closed"] { color: #8d2a20; }
+.aq-case-actions { position: absolute; right: 0.6rem; bottom: 0.6rem; display: flex; gap: 0.35rem; }
+.aq-case-actions button { display: grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 0.5rem; border-radius: 4px; background: rgba(42, 29, 16, 0.12); color: #2a1d10; font-family: var(--font-osd, monospace); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; }
+.aq-case-actions button:hover { background: rgba(42, 29, 16, 0.24); }
+.aq-case-edit { display: grid; gap: 0.6rem; padding-bottom: 2.4rem; }
+/* campos escritos na pasta: linha pontilhada, caneta azul */
+.aq-case-field { display: grid; gap: 0.3rem; }
+.aq-case-field span { font-family: var(--font-osd, monospace); font-size: 0.66rem; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: #5a4224; }
+.aq-case-field input {
+  min-height: 2.5rem; width: 100%; border: 0; border-bottom: 2px dotted rgba(42, 29, 16, 0.6); background: rgba(255, 250, 235, 0.35); border-radius: 2px;
+  padding: 0 0.5rem; color: #1b2f6e; font-family: var(--font-osd, monospace); font-size: 1.05rem; letter-spacing: 0.06em; outline: none;
 }
-.aq-lobby-ps1 .aq-room-card::before, .aq-lobby-ps1 .aq-room-card::after { display: none !important; }
-.aq-lobby-ps1 .aq-room-card > button:first-child, .aq-lobby-ps1 .aq-room-card > div.min-w-0:first-child, .aq-lobby-ps1 .aq-room-card > span.min-w-0 {
-  rotate: -0.6deg;
-  background: linear-gradient(180deg, #efe6cf, #ddd0b0) !important; border-radius: 2px; padding: 0.45rem 0.7rem 0.5rem !important;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
-  background-image: repeating-linear-gradient(0deg, transparent 0 15px, rgba(90, 120, 160, 0.18) 15px 16px), linear-gradient(180deg, #efe6cf, #ddd0b0) !important;
+.aq-case-field input::placeholder { color: rgba(42, 29, 16, 0.35); }
+.aq-case-field input:focus { border-bottom: 2px solid #1b2f6e; background: rgba(255, 250, 235, 0.55); }
+.aq-case-stampbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 2.6rem; border-radius: 3px;
+  background: #7a1f19; color: #f6ead6; font-family: var(--font-osd, monospace); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase;
+  box-shadow: 3px 3px 0 rgba(42, 29, 16, 0.6);
 }
-.aq-lobby-ps1 button.aq-room-card { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; }
-.aq-lobby-ps1 button.aq-room-card > span:first-child { rotate: -0.6deg; background-image: repeating-linear-gradient(0deg, transparent 0 15px, rgba(90, 120, 160, 0.18) 15px 16px), linear-gradient(180deg, #efe6cf, #ddd0b0); border-radius: 2px; padding: 0.45rem 0.7rem 0.5rem; }
-.aq-lobby-ps1 .aq-room-card :is(.text-lg, .text-base) { color: #1d1a5c !important; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-weight: 700 !important; letter-spacing: 0.01em; }
-.aq-lobby-ps1 .aq-room-card .font-mono { color: #6b5a44 !important; font-family: var(--font-osd, monospace) !important; }
-.aq-lobby-ps1 .aq-room-card > .text-\[10px\] { color: #f1ece0 !important; font-family: var(--font-osd, monospace); }
-.aq-lobby-ps1 .aq-room-status {
-  display: inline-block; rotate: 2deg; border-radius: 2px !important; padding: 0.05rem 0.4rem !important;
-  font-family: var(--font-osd, monospace); font-size: 0.6rem; letter-spacing: 0.16em; text-transform: uppercase;
-  background: #2f8a4c !important; color: #f4ffe9 !important; border: 0 !important; box-shadow: none !important;
-}
-.aq-lobby-ps1 .aq-room-status[data-status="finalizada"] { background: #8d2a20 !important; }
-.aq-lobby-ps1 .aq-room-status::before { display: none !important; }
-.aq-lobby-ps1 .aq-room-card .aq-button, .aq-lobby-ps1 .aq-room-card button:not(:first-child) { border-radius: 3px !important; }
-/* nova fita: etiqueta em branco para escrever o nome */
-.aq-lobby-ps1 .aq-session-create .aq-field {
-  border: 0 !important; border-bottom: 2px dotted rgba(42, 33, 24, 0.55) !important; border-radius: 2px !important;
-  background: repeating-linear-gradient(0deg, transparent 0 15px, rgba(90, 120, 160, 0.18) 15px 16px), #e9dfc6 !important;
-  color: #1d1a5c !important; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-weight: 700;
-}
-.aq-lobby-ps1 .aq-session-create .aq-field::placeholder { color: rgba(29, 26, 92, 0.4) !important; }
-.aq-lobby-ps1 .aq-session-create button[class*="rounded"], .aq-lobby-ps1 .aq-session-create .aq-button {
-  border-radius: 3px !important; background: #e8dcc0 !important; color: #14100a !important; box-shadow: 3px 3px 0 #000 !important; font-family: var(--font-osd, monospace); letter-spacing: 0.16em;
-}
-.aq-lobby-ps1 .aq-empty-state { border-radius: 3px !important; border: 1px dashed rgba(241, 236, 224, 0.25) !important; background: rgba(0, 0, 0, 0.35) !important; font-family: var(--font-osd, monospace); letter-spacing: 0.06em; color: #cfc6b6 !important; }
-.aq-lobby-ps1 [class*="aq-badge"], .aq-lobby-ps1 .aq-session-board > div:first-child > span { font-family: var(--font-osd, monospace); border-radius: 2px !important; }
+.aq-case-stampbtn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(42, 29, 16, 0.6); }
+.aq-case-new .aq-case-body { background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), transparent 40%), #d8bd85; }
+.aq-case-new .aq-case-tab { background: #d8bd85; }
+.aq-case-error { margin: 0; font-family: var(--font-osd, monospace); font-size: 0.75rem; color: #8d2a20; }
+.aq-case[data-closed="true"] { filter: saturate(0.55) brightness(0.82); }
+.aq-case-open:focus-visible, .aq-case-actions button:focus-visible, .aq-cases-role button:focus-visible, .aq-case-stampbtn:focus-visible { outline: 2px solid #f3d58a; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .aq-case { animation: none; transition: none; } }
+@media (max-width: 640px) { .aq-case { rotate: calc(var(--r, 0deg) * 0.4); } }
