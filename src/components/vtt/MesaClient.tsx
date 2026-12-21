@@ -10,6 +10,8 @@ import { sanitizeCombatPayload, sanitizeDamageRequest, sanitizePing, type SafeDa
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import HandoutImg from "@/src/components/vtt/HandoutImg";
+import { HANDOUT_IMAGE_PREFIX } from "@/src/lib/handoutImage";
 import HandoutForm, { type HandoutDraft } from "@/src/components/vtt/HandoutForm";
 import { displayFont as cinzel, bodyFont as inter } from "@/src/lib/fonts";
 import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin } from "lucide-react";
@@ -1409,7 +1411,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       alert(`Não foi possível ${next ? "mostrar" : "esconder"} o arquivo: ${error.message}`);
       return;
     }
-    await runFresh(() => supabase.from("map_items").update({ visible_to_players: next }).filter("payload->>handout_id", "eq", handout.id)).catch(() => ({ data: null, error: null }));
+    // a leitura das pecas de arquivo ja segue o proprio arquivo; esta coluna e so para o mestre ver
+    const { error: itemsError } = await runFresh(() => supabase.from("map_items").update({ visible_to_players: next }).filter("payload->>handout_id", "eq", handout.id));
+    if (itemsError) console.error("[mesa] papel no mapa nao acompanhou a visibilidade:", itemsError.message);
   };
 
   const prenderHandoutNoMapa = (handout: { id: string; titulo: string; visible_to_players?: boolean | null }) => {
@@ -1430,10 +1434,11 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       let imageUrl: string | null = null;
       if (draft.image) {
         const ext = (draft.image.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-        const path = `handouts/${salaAtiva.id}/${crypto.randomUUID()}.${ext}`;
-        const { error: upError } = await supabase.storage.from("mapas").upload(path, draft.image, { contentType: draft.image.type || undefined });
+        // bucket privado: a pasta e a mesa; o arquivo guarda o caminho, e cada um pede um link assinado
+        const path = `${salaAtiva.id}/${crypto.randomUUID()}.${ext}`;
+        const { error: upError } = await supabase.storage.from("arquivos").upload(path, draft.image, { contentType: draft.image.type || undefined });
         if (upError) throw new Error(`imagem: ${upError.message}`);
-        imageUrl = supabase.storage.from("mapas").getPublicUrl(path).data.publicUrl;
+        imageUrl = `${HANDOUT_IMAGE_PREFIX}${path}`;
       }
       const { data, error } = await runFresh(() =>
         supabase
@@ -2671,7 +2676,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                 <div key={handout.id} className="aq-handout-card" data-hidden={role === "mestre" && !handout.visible_to_players}>
                   <button type="button" onClick={() => setSelectedHandout(handout)} className="aq-handout-open">
                     <div className="aq-handout-thumb">
-                      {handout.image_url ? <img src={handout.image_url} alt={handout.titulo} /> : <ScrollText size={18} />}
+                      {handout.image_url ? <HandoutImg src={handout.image_url} alt={handout.titulo} /> : <ScrollText size={18} />}
                     </div>
                     <div className="min-w-0 text-left">
                       <div className="truncate text-[10px] font-black uppercase tracking-[0.12em] text-[var(--aq-title)]">{handout.titulo}</div>
