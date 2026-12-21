@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, Trash2, X } from "lucide-react";
+import { Flashlight, RotateCcw, Sun, Trash2, X } from "lucide-react";
 import { Handout } from "@/src/lib/types";
 import HandoutImg from "./HandoutImg";
 
@@ -20,12 +20,19 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
   const [zoom, setZoom] = useState(1);
   const [ratio, setRatio] = useState(0.75);
   const drag = useRef<{ id: number; x: number; y: number; rx: number; ry: number } | null>(null);
+  // ferramentas de investigacao: brilho (fotos escuras) e lanterna UV (tinta invisivel)
+  const [brightness, setBrightness] = useState(1);
+  const [uv, setUv] = useState(false);
+  const [light, setLight] = useState({ x: 50, y: 40 });
+  const itemRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!handout) return;
     setRot({ x: -8, y: -14 });
     setZoom(1);
     setRatio(0.75);
+    setBrightness(1);
+    setUv(false);
   }, [handout]);
 
   useEffect(() => {
@@ -43,6 +50,29 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
   }, [handout, onClose]);
 
   if (!handout) return null;
+
+  // com a lanterna o documento fica de frente para a luz; arrastar move o feixe em vez de girar
+  const toggleUv = () => {
+    setUv((on) => {
+      if (!on) {
+        const side = Math.round((((rot.y % 360) + 360) % 360) / 180) % 2;
+        setRot({ x: 0, y: side ? 180 : 0 });
+      }
+      return !on;
+    });
+  };
+  const moveLight = (clientX: number, clientY: number) => {
+    const r = itemRef.current?.getBoundingClientRect();
+    if (!r || !r.width || !r.height) return;
+    setLight({ x: Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100)), y: Math.max(0, Math.min(100, ((clientY - r.top) / r.height) * 100)) });
+  };
+  const uvText = handout.uv_text?.trim() || "";
+  const UvLayer = () =>
+    uv ? (
+      <div className="aq-uv" style={{ "--mx": `${light.x}%`, "--my": `${light.y}%` } as React.CSSProperties} aria-hidden="true">
+        {uvText ? <p className="aq-uv-ink">{uvText}</p> : null}
+      </div>
+    ) : null;
 
   const front = handout.image_url || null;
   const back = handout.image_back_url || null;
@@ -67,11 +97,20 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
 
       <div
         className="aq-inspect-stage"
+        data-uv={uv}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
+          if (uv) {
+            moveLight(event.clientX, event.clientY);
+            return;
+          }
           drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rx: rot.x, ry: rot.y };
         }}
         onPointerMove={(event) => {
+          if (uv) {
+            moveLight(event.clientX, event.clientY);
+            return;
+          }
           const d = drag.current;
           if (!d || d.id !== event.pointerId) return;
           setRot({ x: Math.max(-70, Math.min(70, d.rx - (event.clientY - d.y) * 0.4)), y: d.ry + (event.clientX - d.x) * 0.5 });
@@ -81,10 +120,12 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
         onWheel={(event) => setZoom((z) => Math.max(0.6, Math.min(2.2, z - event.deltaY * 0.0012)))}
       >
         <div
+          ref={itemRef}
           className="aq-inspect-item"
-          style={{ transform: `scale(${zoom}) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`, aspectRatio: String(ratio) }}
+          style={{ transform: `scale(${zoom}) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`, aspectRatio: String(ratio), "--bright": brightness } as React.CSSProperties}
         >
           <div className="aq-inspect-face aq-inspect-front">
+            <UvLayer />
             {frontIsText ? (
               <TextFace />
             ) : (
@@ -100,6 +141,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
             )}
           </div>
           <div className="aq-inspect-face aq-inspect-back">
+            <UvLayer />
             {backKind === "image" ? (
               <HandoutImg src={back!} alt={`${handout.titulo} (verso)`} draggable={false} />
             ) : backKind === "text" ? (
@@ -114,6 +156,16 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
       <div className="aq-inspect-caption">
         <strong>{handout.titulo}</strong>
         <span>{handout.tipo || "documento"}</span>
+      </div>
+
+      <div className="aq-inspect-tools">
+        <label className="aq-inspect-bright" title="Brilho">
+          <Sun size={14} aria-hidden="true" />
+          <input type="range" min={0.5} max={2.6} step={0.05} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} aria-label="Brilho" />
+        </label>
+        <button type="button" className="aq-inspect-uv" data-on={uv} onClick={toggleUv} aria-pressed={uv}>
+          <Flashlight size={14} /> Lanterna UV
+        </button>
       </div>
 
       <div className="aq-inspect-controls">

@@ -157,6 +157,8 @@ export interface Handout {
   content?: string | null;
   image_url?: string | null;
   image_back_url?: string | null;
+  /** tinta invisivel: so aparece sob a lanterna UV na inspecao */
+  uv_text?: string | null;
   visible_to_players?: boolean | null;
   created_at?: string | null;
 }

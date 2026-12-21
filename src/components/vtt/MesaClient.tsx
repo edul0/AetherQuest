@@ -1431,19 +1431,21 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     setHandoutSaving(true);
     setHandoutFormError("");
     try {
-      let imageUrl: string | null = null;
-      if (draft.image) {
-        const ext = (draft.image.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-        // bucket privado: a pasta e a mesa; o arquivo guarda o caminho, e cada um pede um link assinado
+      // bucket privado: a pasta e a mesa; o arquivo guarda o caminho, e cada um pede um link assinado
+      const upload = async (file: File | null, label: string) => {
+        if (!file) return null;
+        const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
         const path = `${salaAtiva.id}/${crypto.randomUUID()}.${ext}`;
-        const { error: upError } = await supabase.storage.from("arquivos").upload(path, draft.image, { contentType: draft.image.type || undefined });
-        if (upError) throw new Error(`imagem: ${upError.message}`);
-        imageUrl = `${HANDOUT_IMAGE_PREFIX}${path}`;
-      }
+        const { error: upError } = await supabase.storage.from("arquivos").upload(path, file, { contentType: file.type || undefined });
+        if (upError) throw new Error(`${label}: ${upError.message}`);
+        return `${HANDOUT_IMAGE_PREFIX}${path}`;
+      };
+      const imageUrl = await upload(draft.image, "imagem da frente");
+      const imageBackUrl = await upload(draft.imageBack, "imagem do verso");
       const { data, error } = await runFresh(() =>
         supabase
           .from("handouts")
-          .insert({ sala_id: salaAtiva.id, cena_id: null, titulo: draft.titulo.trim().slice(0, 80), tipo: draft.tipo, content: draft.content.trim() || null, image_url: imageUrl, visible_to_players: draft.visible })
+          .insert({ sala_id: salaAtiva.id, cena_id: null, titulo: draft.titulo.trim().slice(0, 80), tipo: draft.tipo, content: draft.content.trim() || null, image_url: imageUrl, image_back_url: imageBackUrl, uv_text: draft.uvText.trim() || null, visible_to_players: draft.visible })
           .select()
           .single(),
       );
