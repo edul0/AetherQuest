@@ -17,7 +17,9 @@ import HandoutImg from "@/src/components/vtt/HandoutImg";
 import { HANDOUT_IMAGE_PREFIX } from "@/src/lib/handoutImage";
 import HandoutForm, { type HandoutDraft } from "@/src/components/vtt/HandoutForm";
 import { displayFont as cinzel, bodyFont as inter } from "@/src/lib/fonts";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin, Dices } from "lucide-react";
+import { TestComposer, TestPrompt } from "@/src/components/vtt/TestRequest";
+import { rollSkillTest, sanitizeTestRequest, sanitizeTestResult, skillsForSystems, type TestRequest, type TestResult } from "@/src/lib/skillTest";
 import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
 import { FichaVTTSnapshot, Handout, SceneViewPreferences, Token } from "@/src/lib/types";
 import type { CinematicCombatPayload, CombatTargetOption } from "@/src/components/vtt/Tokenpanel";
@@ -419,6 +421,14 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const handledEndRequestRef = useRef<string | null>(null);
   combatRef.current = combat;
   const roleRef = useRef<MesaRole>(role);
+  // pedido de teste do mestre: o mestre acompanha o pedido ativo; o jogador recebe o cartao
+  const [testOpen, setTestOpen] = useState(false);
+  const [testActive, setTestActive] = useState<TestRequest | null>(null);
+  const [testResults, setTestResults] = useState<TestResult[]>([]);
+  const [testPrompt, setTestPrompt] = useState<TestRequest | null>(null);
+  const testActiveRef = useRef<TestRequest | null>(null);
+  testActiveRef.current = testActive;
+  const myFichaIdRef = useRef<string | null>(null);
   roleRef.current = role;
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -561,6 +571,20 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       })
       .on("broadcast", { event: "token_move" }, ({ payload }) => {
         window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: payload }));
+      })
+      .on("broadcast", { event: "test_request" }, ({ payload }) => {
+        if (roleRef.current === "mestre") return;
+        const req = sanitizeTestRequest(payload);
+        const mine = myFichaIdRef.current;
+        if (!req || !mine) return;
+        if (req.fichaIds && !req.fichaIds.includes(mine)) return;
+        setTestPrompt(req);
+      })
+      .on("broadcast", { event: "test_result" }, ({ payload }) => {
+        if (roleRef.current !== "mestre") return;
+        const res = sanitizeTestResult(payload);
+        if (!res || res.requestId !== testActiveRef.current?.id) return;
+        setTestResults((cur) => [...cur.filter((r) => r.fichaId !== res.fichaId), res]);
       })
       .on("broadcast", { event: "ficha_request" }, ({ payload }) => {
         if (roleRef.current !== "mestre") return;
@@ -943,7 +967,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }, []);
 
   // barra do celular: abrir um painel fecha os outros (nada empilhado)
-  const closeOtherPanels = (keep: "chat" | "ficha" | "turno" | "cena" | "menu") => {
+  const closeOtherPanels = (keep: "chat" | "ficha" | "turno" | "cena" | "menu" | "teste") => {
+    if (keep !== "teste") setTestOpen(false);
     window.dispatchEvent(new CustomEvent("aq:close-panels", { detail: { keep } }));
     if (keep !== "turno") setInitiativeOpen(false);
     if (keep !== "menu") setShellOpen(false);
@@ -1146,6 +1171,49 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     const own = roster.find(({ ficha }) => currentUserId && ficha?.user_id === currentUserId);
     return own?.token.ficha_id ?? null;
   }, [currentUserId, fichaEscolhidaId, role, roster]);
+  myFichaIdRef.current = myFichaId;
+
+  const testPlayers = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Array<{ fichaId: string; nome: string; sistema: string }> = [];
+    for (const { token, ficha } of roster) {
+      if (!ficha || !token.ficha_id || ficha.dados?.tipo_entidade === "monstro" || seen.has(token.ficha_id)) continue;
+      seen.add(token.ficha_id);
+      out.push({ fichaId: token.ficha_id, nome: ficha.nome_personagem || token.nome, sistema: ficha.sistema_preset });
+    }
+    return out;
+  }, [roster]);
+  const testSkills = useMemo(() => skillsForSystems(Array.from(new Set(testPlayers.map((p) => p.sistema)))), [testPlayers]);
+
+  const sendTestRequest = (req: { skill: string; dt: number | null; fichaIds: string[] | null; note: string }) => {
+    const full: TestRequest = { id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `t${Date.now()}`, ...req };
+    setTestActive(full);
+    setTestResults([]);
+    void combatChannelRef.current?.send({ type: "broadcast", event: "test_request", payload: full });
+  };
+
+  const rollTestPrompt = () => {
+    const req = testPrompt;
+    const fichaId = myFichaId;
+    setTestPrompt(null);
+    if (!req || !fichaId || !salaAtiva?.id) return;
+    const ficha = fichasMap[fichaId] ?? null;
+    const nome = ficha?.nome_personagem || chatAuthor || "Personagem";
+    const r = rollSkillTest(ficha, req.skill, req.dt);
+    const verdict = r.crit ? "crítico" : r.fumble ? "desastre" : r.success === null ? "" : r.success ? "passou" : "falhou";
+    const result: TestResult = { requestId: req.id, fichaId, nome, total: r.total, success: r.success, crit: r.crit, fumble: r.fumble };
+    void combatChannelRef.current?.send({ type: "broadcast", event: "test_result", payload: result });
+    const content = `Teste pedido · ${req.skill}${req.dt !== null ? ` (DT ${req.dt})` : ""}: ${r.total}${verdict ? ` — ${verdict}` : ""} [${r.detail}]`;
+    const salaId = salaAtiva.id;
+    void (async () => {
+      const { data } = await supabase.auth.getUser();
+      const payload: Record<string, unknown> = { content, sala_id: salaId, type: "roll", author_name: nome };
+      if (data?.user?.id) payload.user_id = data.user.id;
+      const { error } = await supabase.from("messages").insert([payload]);
+      if (error) console.warn("[teste] nao gravou no chat", error.message);
+    })();
+  };
+
 
   const ensureSession = async () => {
     const { session: current, timedOut } = await getSessionWithTimeout(5000);
@@ -1976,7 +2044,11 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           <VTTCanvas salaId={salaAtiva?.id} handouts={handouts} cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={selectOrTarget} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
           <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} canEdit={role === "mestre"} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
-          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} gridSize={scenePreferences.gridSize} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} />
+          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} gridSize={scenePreferences.gridSize} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} isMaster={role === "mestre"} />
+          {role === "mestre" && testOpen ? (
+            <TestComposer skills={testSkills} players={testPlayers} active={testActive} results={testResults} onSend={sendTestRequest} onClose={() => setTestOpen(false)} />
+          ) : null}
+          {role !== "mestre" && testPrompt ? <TestPrompt request={testPrompt} onRoll={rollTestPrompt} onDismiss={() => setTestPrompt(null)} /> : null}
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
           <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} />
           <TurnStrip
@@ -2746,6 +2818,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           ) : null}
           {role === "mestre" ? (
             <button type="button" onClick={() => { closeOtherPanels("cena"); window.dispatchEvent(new CustomEvent("aq:open-tools")); }}><SlidersHorizontal size={19} /><span>Cena</span></button>
+          ) : null}
+          {role === "mestre" ? (
+            <button type="button" data-active={testOpen} onClick={() => { closeOtherPanels("teste"); setTestOpen((current) => !current); }}><Dices size={19} /><span>Teste</span></button>
           ) : null}
           <button type="button" data-active={shellOpen} onClick={() => { closeOtherPanels("menu"); setShellOpen((current) => !current); }}><Menu size={19} /><span>Menu</span></button>
         </nav>
