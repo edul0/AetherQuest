@@ -8,6 +8,8 @@ export type HandoutDraft = {
   tipo: string;
   content: string;
   image: File | null;
+  imageBack: File | null;
+  uvText: string;
   visible: boolean;
   placeOnMap: boolean;
 };
@@ -30,18 +32,20 @@ type Props = {
 
 /** Formulario do mestre para criar um arquivo da mesa (handout). */
 export default function HandoutForm({ saving, error, onCancel, onSave }: Props) {
-  const [draft, setDraft] = useState<HandoutDraft>({ titulo: "", tipo: "documento", content: "", image: null, visible: false, placeOnMap: true });
+  const [draft, setDraft] = useState<HandoutDraft>({ titulo: "", tipo: "documento", content: "", image: null, imageBack: null, uvText: "", visible: false, placeOnMap: true });
   const [preview, setPreview] = useState<string | null>(null);
+  const [previewBack, setPreviewBack] = useState<string | null>(null);
 
-  const pickImage = (file: File | null) => {
-    setDraft((d) => ({ ...d, image: file }));
-    setPreview((old) => {
+  const pickImage = (file: File | null, side: "front" | "back" = "front") => {
+    setDraft((d) => (side === "front" ? { ...d, image: file } : { ...d, imageBack: file }));
+    const set = side === "front" ? setPreview : setPreviewBack;
+    set((old) => {
       if (old) URL.revokeObjectURL(old);
       return file ? URL.createObjectURL(file) : null;
     });
   };
 
-  const canSave = draft.titulo.trim().length > 0 && (draft.content.trim().length > 0 || draft.image) && !saving;
+  const canSave = draft.titulo.trim().length > 0 && (draft.content.trim().length > 0 || draft.image || draft.imageBack) && !saving;
 
   return (
     <div className="aq-handout-form-backdrop" onClick={onCancel}>
@@ -76,17 +80,36 @@ export default function HandoutForm({ saving, error, onCancel, onSave }: Props) 
           <textarea rows={5} value={draft.content} onChange={(e) => setDraft((d) => ({ ...d, content: e.target.value.slice(0, 6000) }))} placeholder="O que está escrito, o que os jogadores descobrem ao ler…" />
         </label>
 
-        <label className="aq-handout-form-image">
-          <span>Imagem (opcional)</span>
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => pickImage(e.target.files?.[0] ?? null)} />
-          <span className="aq-handout-form-drop">
-            {preview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview} alt="" />
-            ) : (
-              <><ImagePlus size={18} /> Escolher imagem</>
-            )}
-          </span>
+        <div className="aq-handout-form-images">
+          <label className="aq-handout-form-image">
+            <span>Frente (opcional)</span>
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => pickImage(e.target.files?.[0] ?? null, "front")} />
+            <span className="aq-handout-form-drop">
+              {preview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt="" />
+              ) : (
+                <><ImagePlus size={18} /> Imagem da frente</>
+              )}
+            </span>
+          </label>
+          <label className="aq-handout-form-image">
+            <span>Verso (opcional)</span>
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => pickImage(e.target.files?.[0] ?? null, "back")} />
+            <span className="aq-handout-form-drop">
+              {previewBack ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={previewBack} alt="" />
+              ) : (
+                <><ImagePlus size={18} /> Imagem do verso</>
+              )}
+            </span>
+          </label>
+        </div>
+
+        <label>
+          <span>Tinta invisível (só aparece com a lanterna UV)</span>
+          <textarea rows={2} value={draft.uvText} onChange={(e) => setDraft((d) => ({ ...d, uvText: e.target.value.slice(0, 600) }))} placeholder="O número do quarto escrito por baixo da foto…" />
         </label>
 
         <label className="aq-handout-form-check">
