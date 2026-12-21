@@ -5,6 +5,7 @@ import { ChevronRight, Dices, KeyRound, Mail, Map, Shield, Sparkles, Swords } fr
 import { supabase } from "@/src/lib/supabase";
 import { Button, Input, Alert } from "@/src/components/ui";
 import { Sigil } from "@/src/components/ui/Sigil";
+import { osdFont } from "@/src/lib/fonts";
 
 type AuthMode = "signin" | "signup" | "recovery";
 
@@ -416,8 +417,12 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
   const feedbackIsSuccess = !feedbackIsError && SUCCESS_FEEDBACK.test(feedback);
 
   return (
-    <main className="aq-login">
+    <main className={`aq-login aq-login-contract ${osdFont.variable}`}>
+      {/* a mesa PS1 da investigacao: o login e um termo em papel para preencher */}
+      <div className="aq-login-room" aria-hidden="true" />
+      <div className="aq-login-scan" aria-hidden="true" />
       <section className="aq-login-brand">
+        <p className="aq-login-osd" aria-hidden="true"><span className="aq-login-rec" />REC · CANAL 3</p>
         <div className="aq-login-sigil" aria-hidden="true">
           <Sigil />
         </div>
@@ -447,16 +452,18 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
       </section>
 
       <section className="aq-login-card aq-surface aq-rise" style={{ "--i": 2 } as React.CSSProperties}>
+        <span className="aq-login-stamp" aria-hidden="true">Confidencial</span>
+        <p className="aq-login-docno" aria-hidden="true">Doc. nº 0047 · via do agente</p>
         <div className="mb-6 flex items-center gap-3">
           <span className="aq-login-badge">
             <Shield size={16} />
           </span>
           <div>
             <h2 className="aq-login-card-title">
-              {mode === "recovery" ? "Nova senha" : mode === "signin" ? "Bem-vindo de volta" : "Crie sua conta"}
+              {mode === "recovery" ? "Nova assinatura" : mode === "signin" ? "Termo de retorno" : "Termo de admissão"}
             </h2>
-            <p className="text-xs text-[var(--aq-text-muted)]">
-              {mode === "recovery" ? "Defina uma senha nova para sua conta." : mode === "signin" ? "Entre com seu email e senha." : "Leva menos de um minuto."}
+            <p className="aq-login-card-sub">
+              {mode === "recovery" ? "Defina a nova senha da sua conta." : mode === "signin" ? "Agente já registrado: preencha e assine." : "Preencha os campos e assine para entrar na equipe."}
             </p>
           </div>
         </div>
@@ -493,7 +500,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
         >
           {mode !== "recovery" && (
             <Input
-              label="Email"
+              label="E-mail do agente"
               type="email"
               autoComplete="email"
               icon={<Mail size={17} />}
@@ -505,7 +512,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
           )}
 
           <Input
-            label={mode === "recovery" ? "Nova senha" : "Senha"}
+            label={mode === "recovery" ? "Nova assinatura (senha)" : "Assinatura (senha)"}
             type="password"
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
             icon={<KeyRound size={17} />}
@@ -517,7 +524,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
 
           {mode !== "signin" && (
             <Input
-              label="Confirmar senha"
+              label="Repita a assinatura"
               type="password"
               autoComplete="new-password"
               icon={<KeyRound size={17} />}
@@ -529,7 +536,7 @@ export default function LoginScreen({ nextPath = DEFAULT_AFTER_LOGIN_PATH, recov
           )}
 
           <Button type="submit" variant="primary" size="lg" className="mt-2 w-full" loading={sending}>
-            {sending ? "Processando..." : mode === "signin" ? "Entrar" : mode === "signup" ? "Criar conta" : "Salvar senha"}
+            {sending ? "Carimbando..." : mode === "signin" ? "Assinar e entrar" : mode === "signup" ? "Assinar o termo" : "Salvar assinatura"}
             {!sending ? <ChevronRight size={16} /> : null}
           </Button>
         </form>
