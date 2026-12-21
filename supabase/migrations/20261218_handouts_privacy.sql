@@ -67,6 +67,8 @@ create policy "aq_arquivos_read"
         from public.handouts h
         join public.sala_membros sm on sm.sala_id = h.sala_id and sm.user_id = (select auth.uid())
         where h.visible_to_players is true
+          -- a imagem precisa estar na pasta da propria mesa do arquivo (nada de apontar para outra mesa)
+          and (storage.foldername(storage.objects.name))[1] = h.sala_id::text
           and (h.image_url = 'arquivos:' || storage.objects.name or h.image_back_url = 'arquivos:' || storage.objects.name)
       )
     )

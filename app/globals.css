@@ -5921,3 +5921,4 @@ html[data-embed] .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-post
 .aq-inspect-controls button:focus-visible { outline: 2px solid #e0b15a; outline-offset: 2px; }
 .aq-inspect-danger { color: #ff9b9b !important; border-color: rgba(255, 120, 120, 0.35) !important; }
 @media (prefers-reduced-motion: reduce) { .aq-inspect-item { animation: none; transition: none; } }
+.aq-inspect-stage { height: min(62svh, 620px) !important; margin-bottom: 6svh; }
