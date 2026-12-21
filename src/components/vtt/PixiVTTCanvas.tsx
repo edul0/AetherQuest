@@ -8,6 +8,7 @@ import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@/src/lib/types";
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
 import type { BoardHandout } from "./VTTCanvas";
+import HandoutImg from "./HandoutImg";
 
 type Point = { x: number; y: number };
 type Camera = { x: number; y: number; zoom: number };
@@ -2409,8 +2410,7 @@ export default function PixiVTTCanvas({
         >
           <span className="aq-board-paper-pin" aria-hidden="true" />
           {paper.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={paper.imageUrl} alt="" draggable={false} />
+            <HandoutImg src={paper.imageUrl} alt="" draggable={false} />
           ) : (
             <ScrollText size={18} aria-hidden="true" />
           )}
