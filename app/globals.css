@@ -5987,3 +5987,5 @@ html[data-embed] .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-post
 @media (prefers-reduced-motion: reduce) { .aq-turnhud-bleed { animation: none; } }
 /* mirando: o mapa vira mira enquanto os ataques estao abertos */
 body[data-aq-aiming] .aq-vtt-surface canvas { cursor: crosshair; }
+.aq-atk-range { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.04em; color: #8fd19e; }
+.aq-atk-range[data-out] { color: #ff8a7a; }

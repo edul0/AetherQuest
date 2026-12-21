@@ -1,5 +1,6 @@
 "use client";
-import React, { useEffect, useState, useCallback } from "react";
+import { rangeMeters, tokenDistanceMeters } from "@/src/lib/combatConditions";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
@@ -202,6 +203,8 @@ interface TokenPanelProps {
   fichaData: FichaVTTSnapshot | null;
   salaId?: string | null;
   combatTargets?: CombatTargetOption[];
+  /** tamanho do quadrado da cena, para medir a distancia ate o alvo */
+  gridSize?: number;
   onClose: () => void;
   onTokenUpdate: (updated: Token) => void;
   onCinematicCombat?: (event: CinematicCombatPayload) => void;
@@ -214,7 +217,7 @@ function getFichaDefense(ficha: FichaVTTSnapshot | null | undefined) {
   return Math.max(1, Number(value) || 10);
 }
 
-export default function TokenPanel({ token, fichaData, salaId, combatTargets = [], onClose, onTokenUpdate, onCinematicCombat, onDamageRequest }: TokenPanelProps) {
+export default function TokenPanel({ token, fichaData, salaId, combatTargets = [], gridSize = 80, onClose, onTokenUpdate, onCinematicCombat, onDamageRequest }: TokenPanelProps) {
   const router = useRouter();
   const [fichasList, setFichasList] = useState<any[]>([]);
   const [showVincular, setShowVincular] = useState(false);
@@ -261,6 +264,21 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   const [fichaLoadError, setFichaLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const fichaEfetiva = fichaData ?? fallbackFicha;
+  // distancia ate o alvo e se a arma escolhida alcanca
+  const rangeInfo = useMemo(() => {
+    if (!token || !cinematicTargetId) return null;
+    const target = combatTargets.find((entry) => entry.token.id === cinematicTargetId);
+    if (!target) return null;
+    const dist = tokenDistanceMeters(token, target.token, gridSize);
+    const armas = Array.isArray(fichaEfetiva?.dados?.armas) ? (fichaEfetiva!.dados.armas as Array<Record<string, any>>) : [];
+    const arma = armas.find((a, i) => String(a.id ?? i) === selectedWeapon);
+    const reach = arma ? rangeMeters(arma.alcance) : attackSkill === "Luta" ? 1.5 : null;
+    const fmt = (m: number) => `${String(m).replace(".", ",")} m`;
+    if (reach === null) return { text: `Distância ${fmt(dist)}`, out: false };
+    const out = dist > reach;
+    return { text: out ? `Fora do alcance: ${fmt(dist)} (alcança ${fmt(reach)})` : `${fmt(dist)} · no alcance (${fmt(reach)})`, out };
+  }, [attackSkill, cinematicTargetId, combatTargets, fichaEfetiva, gridSize, selectedWeapon, token]);
+
   const mesaQuery = salaId ? `?mesa=${encodeURIComponent(salaId)}&from=mesa` : "";
   const tokenImagesHref = (fichaId: string) => `/fichas/${fichaId}/tokens${mesaQuery}`;
 
@@ -718,6 +736,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                           </option>
                         ))}
                       </select>
+                      {rangeInfo ? (
+                        <span className="aq-atk-range" data-out={rangeInfo.out || undefined}>
+                          {rangeInfo.text}
+                        </span>
+                      ) : null}
                     </label>
 
                     {Array.isArray(fichaEfetiva?.dados?.armas) && fichaEfetiva.dados.armas.length ? (
