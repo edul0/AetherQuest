@@ -5948,3 +5948,42 @@ html[data-embed] .aq-dossier-page :is(.op2-hero, .op2-card, .aq-panel, .op2-post
 /* lanterna so com o icone: botao quadrado; acesa, o icone brilha roxo */
 .aq-inspect-uv { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
 .aq-inspect-uv[data-on="true"] svg { color: #dcc2ff; filter: drop-shadow(0 0 6px #a35cff); }
+
+/* ---------- turno guiado: acoes e condicoes do personagem da vez ---------- */
+.aq-turnhud {
+  position: absolute; left: 50%; top: calc(100% + 0.4rem); transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 0.3rem; width: max-content; max-width: calc(100vw - 1.5rem);
+  pointer-events: auto;
+}
+.aq-turnhud-actions, .aq-turnhud-conds { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
+.aq-turnhud-action, .aq-turnhud-attack {
+  min-height: 1.9rem; border: 1px solid rgba(224, 177, 90, 0.4); border-radius: 999px;
+  background: rgba(14, 9, 16, 0.9); color: #f3d58a; padding: 0 0.7rem;
+  font-size: 0.62rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase;
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.9); transition: transform 120ms, background 160ms, color 160ms;
+}
+.aq-turnhud-action:not(:disabled):active, .aq-turnhud-attack:active { transform: scale(0.94); }
+.aq-turnhud-action[data-spent] { background: rgba(14, 9, 16, 0.72); color: rgba(243, 223, 178, 0.38); border-color: rgba(224, 177, 90, 0.14); text-decoration: line-through; }
+.aq-turnhud-action:disabled { cursor: default; }
+.aq-turnhud-attack { display: inline-flex; align-items: center; gap: 0.3rem; background: linear-gradient(135deg, #b3261e, #6e130e); color: #fff1e6; border-color: rgba(255, 120, 100, 0.5); }
+.aq-turnhud-cond {
+  display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 999px; padding: 0.15rem 0.5rem;
+  background: color-mix(in srgb, var(--tone) 78%, #000); color: #fff; font-size: 0.6rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.aq-turnhud-cond em { font-style: normal; border-radius: 999px; background: rgba(0, 0, 0, 0.35); padding: 0 0.32rem; font-size: 0.56rem; }
+.aq-turnhud-cond button, .aq-turnhud-add { display: grid; place-items: center; border-radius: 999px; color: inherit; }
+.aq-turnhud-add { width: 1.6rem; height: 1.6rem; border: 1px dashed rgba(224, 177, 90, 0.45); background: rgba(14, 9, 16, 0.85); color: #f3d58a; }
+.aq-turnhud-form { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 999px; background: rgba(14, 9, 16, 0.95); border: 1px solid rgba(224, 177, 90, 0.35); padding: 0.15rem 0.3rem; }
+.aq-turnhud-form select, .aq-turnhud-form input { height: 1.6rem; border-radius: 8px; background: #1a1218; color: #f3dfb2; border: 1px solid rgba(224, 177, 90, 0.25); font-size: 0.7rem; padding: 0 0.3rem; }
+.aq-turnhud-form input { width: 2.8rem; }
+.aq-turnhud-form button { min-height: 1.6rem; padding: 0 0.5rem; border-radius: 999px; background: rgba(224, 177, 90, 0.18); color: #f3d58a; font-size: 0.62rem; font-weight: 900; text-transform: uppercase; }
+.aq-turnhud-bleed {
+  display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; padding: 0.2rem 0.3rem 0.2rem 0.6rem;
+  background: rgba(110, 19, 14, 0.94); border: 1px solid rgba(255, 110, 90, 0.5); color: #ffe4dc; font-size: 0.66rem; font-weight: 800;
+  animation: aq-bleed-pulse 1.6s ease-in-out infinite;
+}
+.aq-turnhud-bleed button { min-height: 1.6rem; padding: 0 0.55rem; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 0.6rem; font-weight: 900; text-transform: uppercase; }
+@keyframes aq-bleed-pulse { 50% { box-shadow: 0 0 18px rgba(255, 60, 40, 0.45); } }
+@media (prefers-reduced-motion: reduce) { .aq-turnhud-bleed { animation: none; } }
+/* mirando: o mapa vira mira enquanto os ataques estao abertos */
+body[data-aq-aiming] .aq-vtt-surface canvas { cursor: crosshair; }

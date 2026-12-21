@@ -248,6 +248,14 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     window.addEventListener("aq:combat-target", onTarget);
     return () => window.removeEventListener("aq:combat-target", onTarget);
   }, [token?.id]);
+  // avisa a mesa: com os ataques abertos, tocar num token no mapa vira mira
+  useEffect(() => {
+    const open = Boolean(token && showAttackBuilder);
+    window.dispatchEvent(new CustomEvent("aq:attack-builder", { detail: { open } }));
+    return () => {
+      if (open) window.dispatchEvent(new CustomEvent("aq:attack-builder", { detail: { open: false } }));
+    };
+  }, [token, showAttackBuilder]);
   const [loading, setLoading] = useState(false);
   const [fallbackFicha, setFallbackFicha] = useState<FichaVTTSnapshot | null>(null);
   const [fichaLoadError, setFichaLoadError] = useState("");
@@ -703,7 +711,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                         onChange={(event) => setCinematicTargetId(event.target.value)}
                         className="w-full min-w-0 rounded-lg border border-[#35223c] bg-[#110c13] px-3 py-2 text-xs font-bold text-white outline-none"
                       >
-                        <option value="">Escolha o alvo</option>
+                        <option value="">Toque no alvo no mapa</option>
                         {combatTargets.map((entry) => (
                           <option key={entry.token.id} value={entry.token.id}>
                             {entry.ficha.nome_personagem || entry.token.nome} - DEF {getFichaDefense(entry.ficha)}

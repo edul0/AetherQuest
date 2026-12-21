@@ -1,5 +1,6 @@
 "use client";
 
+import { conditionName } from "@/src/lib/combatConditions";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X, ScrollText, Swords } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
@@ -414,7 +415,7 @@ export default function PixiVTTCanvas({
         dead,
         // so deita quando derrubado de proposito (menu/condicao); PV 0 sozinho
         // nao deita: ficha nova costuma vir com vida 0 e o boneco ficaria no chao
-        downed: dead || DOWN_CONDITIONS.some((c) => conds.includes(c)),
+        downed: dead || conds.some((c) => DOWN_CONDITIONS.includes(conditionName(c))),
         zeroHp: hp !== null && hp <= 0 && (vida?.max ?? token?.max_hp ?? 0) > 0,
         standee: overlay.mode === "standee",
         hidden: token?.visible_to_players === false,
@@ -2291,7 +2292,7 @@ export default function PixiVTTCanvas({
             const token = tokens.find((entry) => entry.id === radial.tokenId);
             if (!token || (token.visible_to_players === false && !canEditScene)) return null;
             const conds = tokenConditions(token);
-            const downed = conds.some((c) => DOWN_CONDITIONS.includes(c.toLowerCase()));
+            const downed = conds.some((c) => DOWN_CONDITIONS.includes(conditionName(c)));
             const lightTag = conds.find((c) => c.startsWith("luz:"));
             const lightCycle: Array<number | null> = [null, 0, 4, 7];
             const lightNow = lightTag ? Number(lightTag.slice(4)) : null;
@@ -2330,7 +2331,7 @@ export default function PixiVTTCanvas({
                       label: downed ? "Levantar" : "Derrubar",
                       icon: <Skull size={17} />,
                       run: () => {
-                        const base = conds.filter((c) => !DOWN_CONDITIONS.includes(c.toLowerCase()));
+                        const base = conds.filter((c) => !DOWN_CONDITIONS.includes(conditionName(c)));
                         void patchToken(token.id, { conditions: downed ? base : [...base, "caido"] });
                       },
                     },

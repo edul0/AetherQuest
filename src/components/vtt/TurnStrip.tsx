@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import { ChevronLeft, ChevronRight, Hourglass, ListOrdered, Square } from "lucide-react";
 import { entryName, type CombatState, type OrderEntry } from "@/src/lib/turnOrder";
 
@@ -14,6 +15,8 @@ interface TurnStripProps {
   onOpenEditor: () => void;
   onEndMyTurn: () => void;
   onFocus: (tokenId: string) => void;
+  /** faixa de acoes/condicoes do turno, presa logo abaixo da ordem */
+  children?: React.ReactNode;
 }
 
 const MAX_CARDS = 6;
@@ -24,7 +27,7 @@ function portrait(entry: OrderEntry) {
 }
 
 // faixa de turnos estilo jogo: quem esta agindo em destaque, os proximos em fila
-export default function TurnStrip({ combat, order, isMaster, isMine, onNext, onPrev, onEnd, onOpenEditor, onEndMyTurn, onFocus }: TurnStripProps) {
+export default function TurnStrip({ combat, order, isMaster, isMine, onNext, onPrev, onEnd, onOpenEditor, onEndMyTurn, onFocus, children }: TurnStripProps) {
   if (!combat.active) return null;
 
   const index = order.findIndex((entry) => entry.token.id === combat.turnTokenId);
@@ -37,6 +40,7 @@ export default function TurnStrip({ combat, order, isMaster, isMine, onNext, onP
 
   return (
     <div className="aq-turnstrip" role="region" aria-label="Ordem de turnos">
+      {children}
       <div className="aq-turnstrip-round">
         <span>Rodada</span>
         <strong key={combat.round}>{combat.round}</strong>
