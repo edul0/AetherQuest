@@ -163,8 +163,8 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
           <Sun size={14} aria-hidden="true" />
           <input type="range" min={0.5} max={2.6} step={0.05} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} aria-label="Brilho" />
         </label>
-        <button type="button" className="aq-inspect-uv" data-on={uv} onClick={toggleUv} aria-pressed={uv}>
-          <Flashlight size={14} /> Lanterna UV
+        <button type="button" className="aq-inspect-uv" data-on={uv} onClick={toggleUv} aria-pressed={uv} aria-label="Lanterna UV" title="Lanterna UV">
+          <Flashlight size={18} />
         </button>
       </div>
 
