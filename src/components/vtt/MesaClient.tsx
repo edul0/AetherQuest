@@ -2196,14 +2196,14 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
 
       {!activeMesa ? (
         <section className={`aq-session-lobby aq-cases ${osdFont.variable}`}>
-          {/* arquivo de casos: cada mesa e uma pasta de investigacao sobre a mesa PS1 */}
+          {/* arquivo de sessoes: cada mesa e uma pasta de investigacao sobre a mesa PS1 */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="aq-archive-bg" src="/home/desk.webp" alt="" aria-hidden="true" />
           <div className="aq-cases-vignette" aria-hidden="true" />
 
           <header className="aq-cases-head">
-            <p className="aq-cases-osd" aria-hidden="true"><span className="aq-login-rec" />ARQUIVO · DEPARTAMENTO DE CASOS</p>
-            <h1 className={`${cinzel.className} aq-cases-title`}>Casos</h1>
+            <p className="aq-cases-osd" aria-hidden="true"><span className="aq-login-rec" />ARQUIVO DE SESSÕES</p>
+            <h1 className={`${cinzel.className} aq-cases-title`}>Sessões</h1>
             <div className="aq-cases-role" role="tablist" aria-label="Entrar como">
               <button type="button" role="tab" aria-selected={role !== "jogador"} data-active={role !== "jogador"} onClick={() => { setRole("mestre"); setJoinedAsPlayer(false); }}>
                 <Eye size={15} /> Mestre
@@ -2220,22 +2220,22 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             <>
               <h2 className="aq-cases-shelf">Em andamento <small>{mesasDisponiveis.length}</small></h2>
               <div className="aq-cases-grid">
-                {/* pasta em branco: abrir um caso novo */}
+                {/* pasta em branco: abrir uma sessao nova */}
                 <div className="aq-case aq-case-new" style={{ "--r": "-1.2deg", "--i": 0 } as React.CSSProperties}>
-                  <span className="aq-case-tab">Novo caso</span>
+                  <span className="aq-case-tab">Nova sessão</span>
                   <div className="aq-case-body">
                     <label className="aq-case-field">
-                      <span>Nome do caso</span>
+                      <span>Nome da sessão</span>
                       <input
                         value={newRoomNameDraft}
                         onChange={(event) => setNewRoomNameDraft(event.target.value)}
                         onKeyDown={(event) => { if (event.key === "Enter") void criarSala(); }}
-                        placeholder={`Caso ${salas.length + 1}`}
+                        placeholder={`Sessão ${salas.length + 1}`}
                         maxLength={60}
                       />
                     </label>
                     <button type="button" className="aq-case-stampbtn" onClick={() => void criarSala()}>
-                      <Plus size={15} /> Abrir caso
+                      <Plus size={15} /> Abrir sessão
                     </button>
                   </div>
                 </div>
@@ -2244,7 +2244,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                   const numero = String(salas.indexOf(sala) + 1).padStart(2, "0");
                   return (
                     <article key={sala.id} className="aq-case" style={{ "--r": `${[1.6, -0.8, 2.2, -1.8, 0.9, -2.4][index % 6]}deg`, "--i": index + 1 } as React.CSSProperties}>
-                      <span className="aq-case-tab">Caso nº {numero}</span>
+                      <span className="aq-case-tab">Sessão nº {numero}</span>
                       <div className="aq-case-body">
                         {editingRoomId === sala.id ? (
                           <div className="aq-case-edit">
@@ -2259,15 +2259,15 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                           </div>
                         ) : (
                           <>
-                            <button type="button" className="aq-case-open" onClick={() => void abrirSalaComoMestre(sala)} aria-label={`Abrir o caso ${sala.nome}`}>
+                            <button type="button" className="aq-case-open" onClick={() => void abrirSalaComoMestre(sala)} aria-label={`Abrir a sessão ${sala.nome}`}>
                               <span className="aq-case-name">{sala.nome}</span>
                               <span className="aq-case-line">Código {roomCode(sala.id)}</span>
                               <span className="aq-case-line">Responsável: você</span>
                               <span className="aq-case-stamp" data-kind="open">Em andamento</span>
                             </button>
                             <div className="aq-case-actions">
-                              <button type="button" onClick={() => iniciarEdicaoSala(sala)} aria-label="Renomear caso" title="Renomear"><Pencil size={13} /></button>
-                              <button type="button" onClick={() => void finalizarSala(sala)} aria-label="Arquivar caso" title="Arquivar"><Archive size={13} /></button>
+                              <button type="button" onClick={() => iniciarEdicaoSala(sala)} aria-label="Renomear sessão" title="Renomear"><Pencil size={13} /></button>
+                              <button type="button" onClick={() => void finalizarSala(sala)} aria-label="Arquivar sessão" title="Arquivar"><Archive size={13} /></button>
                             </div>
                           </>
                         )}
@@ -2282,7 +2282,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
 
           {role === "jogador" ? (
             <>
-              <h2 className="aq-cases-shelf">Entrar num caso</h2>
+              <h2 className="aq-cases-shelf">Entrar numa sessão</h2>
               <div className="aq-cases-grid">
                 <div className="aq-case aq-case-new" style={{ "--r": "-1deg", "--i": 0 } as React.CSSProperties}>
                   <span className="aq-case-tab">Convocação</span>
@@ -2298,7 +2298,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                       />
                     </label>
                     <button type="button" className="aq-case-stampbtn" onClick={() => void entrarComoJogador()}>
-                      <KeyRound size={15} /> Entrar no caso
+                      <KeyRound size={15} /> Entrar na sessão
                     </button>
                     {joinError ? <p className="aq-case-error" role="alert">{joinError}</p> : null}
                   </div>
@@ -2314,7 +2314,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                       >
                         <span className="aq-case-name">{session.nome_sala}</span>
                         <span className="aq-case-line">Código {session.codigo}</span>
-                        <span className="aq-case-stamp" data-kind="open">Voltar ao caso</span>
+                        <span className="aq-case-stamp" data-kind="open">Voltar à sessão</span>
                       </button>
                       <i className="aq-case-clip" aria-hidden="true" />
                     </div>
@@ -2330,7 +2330,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               <div className="aq-cases-grid aq-cases-closed">
                 {mesasFinalizadas.map((sala, index) => (
                   <article key={sala.id} className="aq-case" data-closed="true" style={{ "--r": `${[-1.4, 1.2, -2, 0.6][index % 4]}deg`, "--i": index } as React.CSSProperties}>
-                    <span className="aq-case-tab">Caso nº {String(salas.indexOf(sala) + 1).padStart(2, "0")}</span>
+                    <span className="aq-case-tab">Sessão nº {String(salas.indexOf(sala) + 1).padStart(2, "0")}</span>
                     <div className="aq-case-body">
                       <div className="aq-case-open" aria-disabled="true">
                         <span className="aq-case-name">{sala.nome}</span>
@@ -2339,7 +2339,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                       </div>
                       {role === "mestre" ? (
                         <div className="aq-case-actions">
-                          <button type="button" onClick={() => void excluirSala(sala)} aria-label="Excluir caso" title="Excluir"><Trash2 size={13} /></button>
+                          <button type="button" onClick={() => void excluirSala(sala)} aria-label="Excluir sessão" title="Excluir"><Trash2 size={13} /></button>
                         </div>
                       ) : null}
                     </div>
