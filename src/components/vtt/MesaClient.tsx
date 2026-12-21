@@ -890,8 +890,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     if (turnSeenRef.current === key) return;
     const joining = turnSeenRef.current === "";
     turnSeenRef.current = key;
-    // no celular a lista de iniciativa cobre a faixa do turno: fecha ao comecar
-    if (joining && typeof window !== "undefined" && window.innerWidth < 768) setInitiativeOpen(false);
+    // a lista de iniciativa cobre o painel do token: a faixa do turno assume ao comecar
+    if (joining) setInitiativeOpen(false);
     const prevId = prevTurnRef.current;
     prevTurnRef.current = combat.turnTokenId;
 
@@ -1976,7 +1976,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           <VTTCanvas salaId={salaAtiva?.id} handouts={handouts} cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={selectOrTarget} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
           <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} canEdit={role === "mestre"} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
-          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} />
+          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} gridSize={scenePreferences.gridSize} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} />
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
           <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} />
           <TurnStrip
@@ -2008,7 +2008,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               tokens={tokens}
               fichasMap={fichasMap}
               salaId={salaAtiva.id}
-              onSelectToken={setSelectedToken}
+              onSelectToken={selectOrTarget}
               selectedTokenId={selectedToken?.id ?? null}
               onClose={() => setInitiativeOpen(false)}
               combat={combat}

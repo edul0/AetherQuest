@@ -127,3 +127,31 @@ export function sameTags(a: string[] | null | undefined, b: string[]) {
   const left = conditionTags(a);
   return left.length === b.length && left.every((c, i) => c === b[i]);
 }
+
+// ---- alcance: distancia no mapa contra o alcance da arma ----
+// 1 quadrado = 1,5 m (Ordem e D&D); diagonal conta como 1 quadrado.
+export const METERS_PER_CELL = 1.5;
+
+const NAMED_RANGES: Array<[RegExp, number]> = [
+  [/adjacente|corpo a corpo|toque|melee/i, 1.5],
+  [/curto|curta/i, 9],
+  [/m[eé]dio|m[eé]dia/i, 18],
+  [/longo|longa/i, 36],
+  [/extremo|extrema/i, 90],
+];
+
+/** Alcance em metros a partir do texto da arma ("Curto", "9m", "Adjacente"). null = desconhecido. */
+export function rangeMeters(alcance: string | null | undefined): number | null {
+  const text = String(alcance ?? "").trim();
+  if (!text) return null;
+  const metric = text.match(/(\d+(?:[.,]\d+)?)\s*m\b/i);
+  if (metric) return Number(metric[1].replace(",", "."));
+  for (const [re, m] of NAMED_RANGES) if (re.test(text)) return m;
+  return null;
+}
+
+export function tokenDistanceMeters(a: { x?: number | null; y?: number | null }, b: { x?: number | null; y?: number | null }, gridSize: number) {
+  const g = gridSize > 0 ? gridSize : 80;
+  const cells = Math.max(Math.abs((a.x ?? 0) - (b.x ?? 0)), Math.abs((a.y ?? 0) - (b.y ?? 0))) / g;
+  return Math.max(METERS_PER_CELL, Math.round(cells) * METERS_PER_CELL);
+}
