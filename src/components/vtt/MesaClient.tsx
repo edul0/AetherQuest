@@ -583,7 +583,10 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       .on("broadcast", { event: "test_result" }, ({ payload }) => {
         if (roleRef.current !== "mestre") return;
         const res = sanitizeTestResult(payload);
-        if (!res || res.requestId !== testActiveRef.current?.id) return;
+        const active = testActiveRef.current;
+        // broadcast nao prova quem enviou: so aceita resposta do pedido ativo e de quem foi chamado
+        if (!res || !active || res.requestId !== active.id) return;
+        if (active.fichaIds && !active.fichaIds.includes(res.fichaId)) return;
         setTestResults((cur) => [...cur.filter((r) => r.fichaId !== res.fichaId), res]);
       })
       .on("broadcast", { event: "ficha_request" }, ({ payload }) => {
