@@ -9,7 +9,7 @@ export type TurnAction = { key: string; label: string };
 const SYSTEM_TAG = /^(luz|visual|cutout|usou):/;
 
 export function actionsForSystem(sistema: string | null | undefined): TurnAction[] {
-  if (sistema === "dnd") {
+  if (sistema === "dnd" || sistema === "dnd5e") {
     return [
       { key: "acao", label: "Ação" },
       { key: "bonus", label: "Bônus" },

@@ -209,6 +209,8 @@ interface TokenPanelProps {
   onTokenUpdate: (updated: Token) => void;
   onCinematicCombat?: (event: CinematicCombatPayload) => void;
   onDamageRequest?: (request: DamageRequest) => void;
+  /** mestre pode atacar fora do alcance (decide na mesa); jogador precisa avancar */
+  isMaster?: boolean;
 }
 
 function getFichaDefense(ficha: FichaVTTSnapshot | null | undefined) {
@@ -217,7 +219,7 @@ function getFichaDefense(ficha: FichaVTTSnapshot | null | undefined) {
   return Math.max(1, Number(value) || 10);
 }
 
-export default function TokenPanel({ token, fichaData, salaId, combatTargets = [], gridSize = 80, onClose, onTokenUpdate, onCinematicCombat, onDamageRequest }: TokenPanelProps) {
+export default function TokenPanel({ token, fichaData, salaId, combatTargets = [], gridSize = 80, onClose, onTokenUpdate, onCinematicCombat, onDamageRequest, isMaster = false }: TokenPanelProps) {
   const router = useRouter();
   const [fichasList, setFichasList] = useState<any[]>([]);
   const [showVincular, setShowVincular] = useState(false);
@@ -274,10 +276,49 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     const arma = armas.find((a, i) => String(a.id ?? i) === selectedWeapon);
     const reach = arma ? rangeMeters(arma.alcance) : attackSkill === "Luta" ? 1.5 : null;
     const fmt = (m: number) => `${String(m).replace(".", ",")} m`;
-    if (reach === null) return { text: `Distância ${fmt(dist)}`, out: false };
+    if (reach === null) return { text: `Distância ${fmt(dist)}`, out: false, dist, reach: null as number | null };
     const out = dist > reach;
-    return { text: out ? `Fora do alcance: ${fmt(dist)} (alcança ${fmt(reach)})` : `${fmt(dist)} · no alcance (${fmt(reach)})`, out };
+    return { text: out ? `Fora do alcance: ${fmt(dist)} (alcança ${fmt(reach)})` : `${fmt(dist)} · no alcance (${fmt(reach)})`, out, dist, reach: reach as number | null };
   }, [attackSkill, cinematicTargetId, combatTargets, fichaEfetiva, gridSize, selectedWeapon, token]);
+
+  // deslocamento da ficha ("9m", 9 ou "6 quadrados"); sem dado, 9 m
+  const moveMeters = useMemo(() => {
+    const raw = fichaEfetiva?.dados?.deslocamento ?? (fichaEfetiva?.dados?.status as Record<string, unknown> | undefined)?.deslocamento;
+    const text = String(raw ?? "").trim();
+    const cells = text.match(/(\d+)\s*(q|quadrad)/i);
+    if (cells) return Number(cells[1]) * 1.5;
+    const m = Number(text.replace(",", ".").replace(/[^\d.]/g, ""));
+    return Number.isFinite(m) && m > 0 ? m : 9;
+  }, [fichaEfetiva]);
+
+  // anda em direcao ao alvo ate o alcance da arma, no maximo o deslocamento; gasta o Movimento
+  const advanceToTarget = async () => {
+    if (!token || !rangeInfo?.out || rangeInfo.reach === null) return;
+    const target = combatTargets.find((entry) => entry.token.id === cinematicTargetId);
+    if (!target) return;
+    const g = gridSize > 0 ? gridSize : 80;
+    const cdx = Math.round(((target.token.x ?? 0) - (token.x ?? 0)) / g);
+    const cdy = Math.round(((target.token.y ?? 0) - (token.y ?? 0)) / g);
+    const distCells = Math.max(Math.abs(cdx), Math.abs(cdy));
+    const reachCells = Math.max(1, Math.round(rangeInfo.reach / 1.5));
+    const step = Math.min(Math.max(0, distCells - reachCells), Math.max(1, Math.floor(moveMeters / 1.5)));
+    if (step <= 0) return;
+    const nx = (token.x ?? 0) + Math.sign(cdx) * Math.min(step, Math.abs(cdx)) * g;
+    const ny = (token.y ?? 0) + Math.sign(cdy) * Math.min(step, Math.abs(cdy)) * g;
+    const tags = Array.isArray(token.conditions) ? token.conditions : [];
+    const conditions = tags.includes("usou:movimento") ? tags : [...tags, "usou:movimento"];
+    setLoading(true);
+    const { error } = await withFreshSession(() => supabase.from("tokens").update({ x: nx, y: ny, conditions }).eq("id", token.id));
+    setLoading(false);
+    if (error) {
+      setActionError(`Não foi possível avançar: ${error.message}`);
+      return;
+    }
+    onTokenUpdate({ ...token, x: nx, y: ny, conditions });
+    const detail = { cenaId: token.cena_id, tokenId: token.id };
+    window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail }));
+    window.dispatchEvent(new CustomEvent("aq:token-moved", { detail }));
+  };
 
   const mesaQuery = salaId ? `?mesa=${encodeURIComponent(salaId)}&from=mesa` : "";
   const tokenImagesHref = (fichaId: string) => `/fichas/${fichaId}/tokens${mesaQuery}`;
@@ -739,6 +780,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                       {rangeInfo ? (
                         <span className="aq-atk-range" data-out={rangeInfo.out || undefined}>
                           {rangeInfo.text}
+                          {rangeInfo.out ? (
+                            <button type="button" className="aq-atk-advance" onClick={() => void advanceToTarget()} disabled={loading}>
+                              Avançar {String(moveMeters).replace(".", ",")} m
+                            </button>
+                          ) : null}
                         </span>
                       ) : null}
                     </label>
@@ -833,7 +879,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                     <button
                       onClick={executarAtaqueCinematico}
                       data-aq-atk-roll
-                      disabled={loading || !cinematicTargetId || combatTargets.length === 0}
+                      disabled={loading || !cinematicTargetId || combatTargets.length === 0 || (!isMaster && Boolean(rangeInfo?.out))}
+                      title={!isMaster && rangeInfo?.out ? "Fora do alcance: avance antes de atacar" : undefined}
                       className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300/30 bg-gradient-to-r from-amber-400/18 to-red-500/12 px-3 py-2.5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-100 transition-all hover:border-amber-200/50 hover:from-amber-300/24 hover:to-red-400/18 disabled:opacity-40"
                     >
                       <Swords size={12} />
