@@ -2,6 +2,9 @@
 
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
+import CombatHud from "@/src/components/vtt/CombatHud";
+import { withFreshSession } from "@/src/lib/supabase";
+import { endTurnTags, gameConditions, sameTags, startTurnTags } from "@/src/lib/combatConditions";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
 import { applyCombatResourceChange } from "@/src/lib/combat";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
@@ -809,6 +812,123 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const isMyEntry = useCallback(
     (entry: OrderEntry) => Boolean(entry.token.ficha_id && (entry.token.ficha_id === fichaEscolhidaId || (currentUserId && entry.ficha?.user_id === currentUserId))),
     [currentUserId, fichaEscolhidaId],
+  );
+
+  // ---- turno guiado: acoes gastas, condicoes com prazo, vez dos monstros ----
+  const tokensRef = useRef<Token[]>(tokens);
+  tokensRef.current = tokens;
+  const turnOrderRef = useRef(turnOrder);
+  turnOrderRef.current = turnOrder;
+  const turnSeenRef = useRef("");
+  const prevTurnRef = useRef<string | null>(null);
+  const [bleedingFor, setBleedingFor] = useState<string | null>(null);
+
+  const patchTokenConditions = useCallback((tokenId: string, conditions: string[]) => {
+    setTokens((list) => list.map((t) => (t.id === tokenId ? { ...t, conditions } : t)));
+    setSelectedToken((sel) => (sel && sel.id === tokenId ? { ...sel, conditions } : sel));
+    void (async () => {
+      const { error } = await withFreshSession(() => supabase.from("tokens").update({ conditions }).eq("id", tokenId));
+      if (error) console.warn("[combate] nao salvou as condicoes do token", error.message);
+    })();
+  }, []);
+
+  // com os ataques abertos, tocar noutro token no mapa escolhe o alvo (nao troca a selecao)
+  const attackArmedRef = useRef(false);
+  useEffect(() => {
+    const onArmed = (event: Event) => {
+      const open = Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open);
+      attackArmedRef.current = open;
+      if (open) document.body.dataset.aqAiming = "true";
+      else delete document.body.dataset.aqAiming;
+    };
+    window.addEventListener("aq:attack-builder", onArmed);
+    return () => {
+      window.removeEventListener("aq:attack-builder", onArmed);
+      delete document.body.dataset.aqAiming;
+    };
+  }, []);
+  const selectedRef = useRef<Token | null>(null);
+  selectedRef.current = selectedToken;
+  const selectOrTarget = useCallback((token: Token | null) => {
+    const sel = selectedRef.current;
+    if (token && attackArmedRef.current && token.ficha_id && sel && sel.id !== token.id) {
+      window.dispatchEvent(new CustomEvent("aq:combat-target", { detail: { tokenId: token.id } }));
+      return;
+    }
+    setSelectedToken(token);
+  }, []);
+
+  const isMonsterEntry = useCallback((entry: OrderEntry | null | undefined) => entry?.ficha?.dados?.tipo_entidade === "monstro", []);
+
+  // abre os ataques da criatura ja mirando no personagem mais perto
+  const startMonsterAttack = useCallback((entry: OrderEntry) => {
+    setSelectedToken(entry.token);
+    const from = entry.token;
+    let best: Token | null = null;
+    let bestD = Infinity;
+    for (const t of tokensRef.current) {
+      if (t.id === from.id || !t.ficha_id) continue;
+      const f = fichasMap[t.ficha_id];
+      if (!f || f.dados?.tipo_entidade === "monstro") continue;
+      const d = Math.hypot((t.x ?? 0) - (from.x ?? 0), (t.y ?? 0) - (from.y ?? 0));
+      if (d < bestD) { bestD = d; best = t; }
+    }
+    if (!best) return;
+    const targetId = best.id;
+    // espera o painel montar com o token novo (ele zera o alvo ao trocar)
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent("aq:combat-target", { detail: { tokenId: targetId } })), 260);
+  }, [fichasMap]);
+
+  useEffect(() => {
+    if (!combat.active || !combat.turnTokenId) {
+      turnSeenRef.current = "";
+      prevTurnRef.current = null;
+      setBleedingFor(null);
+      return;
+    }
+    const key = `${combat.round}:${combat.turnTokenId}`;
+    if (turnSeenRef.current === key) return;
+    const joining = turnSeenRef.current === "";
+    turnSeenRef.current = key;
+    // no celular a lista de iniciativa cobre a faixa do turno: fecha ao comecar
+    if (joining && typeof window !== "undefined" && window.innerWidth < 768) setInitiativeOpen(false);
+    const prevId = prevTurnRef.current;
+    prevTurnRef.current = combat.turnTokenId;
+
+    const order = turnOrderRef.current;
+    const entry = order.find((e) => e.token.id === combat.turnTokenId) ?? null;
+    if (!entry) return;
+    window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [entry.token.id], reason: "turn", force: true } }));
+
+    if (role !== "mestre") {
+      if (isMyEntry(entry)) setSelectedToken(entry.token);
+      return;
+    }
+
+    // so o mestre grava, e so quando a vez anda para a frente (voltar nao conta rodada)
+    const prevIdx = prevId ? order.findIndex((e) => e.token.id === prevId) : -1;
+    const idx = order.findIndex((e) => e.token.id === entry.token.id);
+    const forward = !joining && prevIdx >= 0 && order.length > 0 && (prevIdx + 1) % order.length === idx;
+    if (forward && prevId) {
+      const prevTok = tokensRef.current.find((t) => t.id === prevId);
+      if (prevTok) {
+        const { next } = endTurnTags(prevTok.conditions);
+        if (!sameTags(prevTok.conditions, next)) patchTokenConditions(prevId, next);
+      }
+    }
+    if (!joining) {
+      const fresh = startTurnTags(entry.token.conditions);
+      if (!sameTags(entry.token.conditions, fresh)) patchTokenConditions(entry.token.id, fresh);
+      setBleedingFor(gameConditions(entry.token.conditions).some((c) => c.name.toLowerCase() === "sangrando") ? entry.token.id : null);
+    }
+    if (isMonsterEntry(entry)) startMonsterAttack(entry);
+    else setSelectedToken(entry.token);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [combat.active, combat.round, combat.turnTokenId, role]);
+
+  const turnEntry = useMemo(
+    () => (combat.active && combat.turnTokenId ? turnOrder.find((e) => e.token.id === combat.turnTokenId) ?? null : null),
+    [combat.active, combat.turnTokenId, turnOrder],
   );
 
   // o banco confere se o token da vez e de uma ficha deste jogador antes de aceitar
@@ -1853,7 +1973,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     <main className={`aq-page overflow-x-hidden ${inter.className}`}>
       {activeMesa && cenaAtiva && salaAtiva ? (
         <>
-          <VTTCanvas salaId={salaAtiva?.id} handouts={handouts} cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={setSelectedToken} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
+          <VTTCanvas salaId={salaAtiva?.id} handouts={handouts} cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={selectOrTarget} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
           <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} canEdit={role === "mestre"} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
           <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} />
@@ -1870,7 +1990,19 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             onOpenEditor={() => setInitiativeOpen(true)}
             onEndMyTurn={endMyTurn}
             onFocus={(tokenId) => window.dispatchEvent(new CustomEvent("aq-camera-focus", { detail: { tokenIds: [tokenId], reason: "turn", force: true } }))}
-          />
+          >
+            <CombatHud
+              entry={turnEntry}
+              canAct={role === "mestre" || Boolean(turnEntry && isMyEntry(turnEntry))}
+              isMaster={role === "mestre"}
+              bleeding={Boolean(turnEntry && bleedingFor === turnEntry.token.id)}
+              isMonster={isMonsterEntry(turnEntry)}
+              onPatch={patchTokenConditions}
+              onBleedDone={() => setBleedingFor(null)}
+              onOpenToken={(e) => setSelectedToken(e.token)}
+              onMonsterAttack={startMonsterAttack}
+            />
+          </TurnStrip>
           {initiativeOpen && role === "mestre" ? (
             <InitiativeTracker
               tokens={tokens}
@@ -1954,7 +2086,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             </button>
           ) : null}
           {turnBanner ? (
-            <div className="pointer-events-none fixed inset-x-0 top-[18vh] z-[78] flex justify-center px-4">
+            <div className="pointer-events-none fixed inset-x-0 top-[34vh] z-[78] flex justify-center px-4">
               <div className="aq-turn-banner">
                 <span className="aq-kicker">Ordem de combate</span>
                 <span className={`${cinzel.className} aq-turn-name`}>Turno de {turnBanner}</span>

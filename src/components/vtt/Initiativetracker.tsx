@@ -1,5 +1,6 @@
 "use client";
 
+import { conditionName, conditionTone, parseCondition } from "@/src/lib/combatConditions";
 import React, { useCallback, useMemo, useState } from "react";
 import { ChevronRight, Dices, Minus, Play, Plus, SkipForward, Square, Swords, X } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
@@ -40,7 +41,7 @@ const CONDITION_COLORS: Record<string, string> = {
 
 function getConditions(token: Token): string[] {
   return (Array.isArray(token.conditions) ? token.conditions : []).filter(
-    (c) => !c.startsWith("visual:") && !c.startsWith("cutout:") && !c.startsWith("luz:")
+    (c) => !c.startsWith("visual:") && !c.startsWith("cutout:") && !c.startsWith("luz:") && !c.startsWith("usou:")
   );
 }
 
@@ -221,9 +222,11 @@ export default function InitiativeTracker({
                       <span
                         key={cond}
                         className="rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-white"
-                        style={{ backgroundColor: CONDITION_COLORS[cond.toLowerCase()] ?? "#8e7c5d" }}
+                        style={{ backgroundColor: CONDITION_COLORS[conditionName(cond)] ?? conditionTone(conditionName(cond)) }}
+                        title={cond.replace("@", " · ")}
                       >
-                        {cond.slice(0, 3)}
+                        {conditionName(cond).slice(0, 3)}
+                        {parseCondition(cond).rounds !== null ? parseCondition(cond).rounds : ""}
                       </span>
                     ))}
                   </div>
