@@ -16,7 +16,7 @@ import dynamic from "next/dynamic";
 import HandoutImg from "@/src/components/vtt/HandoutImg";
 import { HANDOUT_IMAGE_PREFIX } from "@/src/lib/handoutImage";
 import HandoutForm, { type HandoutDraft } from "@/src/components/vtt/HandoutForm";
-import { displayFont as cinzel, bodyFont as inter } from "@/src/lib/fonts";
+import { displayFont as cinzel, bodyFont as inter, osdFont } from "@/src/lib/fonts";
 import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin, Dices } from "lucide-react";
 import { TestComposer, TestPrompt } from "@/src/components/vtt/TestRequest";
 import { rollSkillTest, sanitizeTestRequest, sanitizeTestResult, skillsForSystems, type TestRequest, type TestResult } from "@/src/lib/skillTest";
@@ -2195,9 +2195,12 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       {activeMesa && shellOpen ? <button className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.28)]" onClick={() => setShellOpen(false)} aria-label="Fechar painel" /> : null}
 
       {!activeMesa ? (
-        <section className="aq-session-lobby">
+        <section className={`aq-session-lobby aq-lobby-ps1 ${osdFont.variable}`}>
+          {/* estante de fitas na sala PS1: cada mesa e uma fita VHS etiquetada */}
+          <div className="aq-lobby-room" aria-hidden="true" />
           <div className="aq-session-hero aq-rise" style={{ "--i": 0 } as React.CSSProperties}>
             <div className="min-w-0">
+              <p className="aq-lobby-osd" aria-hidden="true"><span className="aq-login-rec" />PLAY ▶ ARQUIVO DE FITAS</p>
               <div className="aq-kicker">Diretório de Mesas</div>
               <h1 className={`${cinzel.className} aq-title-glow mt-3 text-4xl font-black tracking-[0.06em] md:text-6xl`}>
                 Escolha sua mesa
