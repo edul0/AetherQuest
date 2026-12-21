@@ -6138,3 +6138,85 @@ body[data-aq-aiming] .aq-vtt-surface canvas { cursor: crosshair; }
 .aq-login-contract .aq-login-card [role="alert"] *, .aq-login-contract .aq-login-card [role="status"] * { color: var(--ink) !important; }
 @media (max-width: 860px) { .aq-login-contract .aq-login-card { rotate: -0.6deg; } }
 @media (prefers-reduced-motion: reduce) { .aq-login-rec { animation: none; } }
+
+/* ---------- lobby das mesas: estante de fitas VHS na sala PS1 ---------- */
+.aq-lobby-ps1::before { display: none !important; }
+.aq-lobby-room {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.24) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 50% 40%, transparent 30%, rgba(0, 0, 0, 0.82) 100%),
+    #07050a url("/home/tvroom.webp") center / cover no-repeat;
+  image-rendering: pixelated;
+  filter: brightness(0.42) saturate(0.85);
+}
+.aq-lobby-osd {
+  display: flex; width: fit-content; align-items: center; gap: 0.5rem; margin: 0 0 0.8rem;
+  font-family: var(--font-osd, monospace); font-size: 0.85rem; letter-spacing: 0.18em; color: #f1ece0; text-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+}
+/* paineis: prateleiras de madeira escura, cantos duros */
+.aq-lobby-ps1 :is(.aq-session-hero, .aq-session-create, .aq-session-board) {
+  border-radius: 6px !important;
+  border: 1px solid rgba(0, 0, 0, 0.6) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 220, 170, 0.06), transparent 30%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #2b1d14, #1b120c) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.12), 0 14px 0 -6px #120b07, 0 26px 50px -20px rgba(0, 0, 0, 0.95) !important;
+  backdrop-filter: none !important;
+}
+.aq-lobby-ps1 .aq-session-hero::before, .aq-lobby-ps1 .aq-session-hero::after,
+.aq-lobby-ps1 .aq-session-board::before, .aq-lobby-ps1 .aq-session-board::after,
+.aq-lobby-ps1 .aq-session-create::before, .aq-lobby-ps1 .aq-session-create::after { display: none !important; }
+.aq-lobby-ps1 .aq-kicker { font-family: var(--font-osd, monospace); letter-spacing: 0.2em; }
+.aq-lobby-ps1 h3, .aq-lobby-ps1 .aq-session-create h2 { font-family: var(--font-osd, monospace) !important; letter-spacing: 0.1em; text-transform: uppercase; }
+/* mestre / jogador: teclas de videocassete */
+.aq-lobby-ps1 .aq-session-role { background: #0d0b0a !important; border: 1px solid #000 !important; border-radius: 4px !important; padding: 0.4rem !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8) !important; }
+.aq-lobby-ps1 .aq-session-role button {
+  border-radius: 3px !important; background: linear-gradient(180deg, #3a3633, #1f1c1a) !important; color: #cfc6b6 !important;
+  box-shadow: 0 3px 0 #000, inset 0 1px 0 rgba(255, 255, 255, 0.12) !important; font-family: var(--font-osd, monospace); letter-spacing: 0.16em;
+}
+.aq-lobby-ps1 .aq-session-role button[data-active="true"] { transform: translateY(2px); box-shadow: 0 1px 0 #000, inset 0 2px 4px rgba(0, 0, 0, 0.6) !important; color: #ffd27a !important; }
+.aq-lobby-ps1 .aq-session-role button[data-active="true"]::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 0.45rem; border-radius: 999px; background: #e0352b; box-shadow: 0 0 6px #e0352b; vertical-align: middle; }
+/* cada mesa: fita VHS deitada, etiqueta de papel escrita a mao */
+.aq-lobby-ps1 .aq-room-card {
+  position: relative; border-radius: 4px !important; border: 0 !important; opacity: 1 !important;
+  background:
+    radial-gradient(circle at 72% 78%, #1a1a1a 0 9px, #3b3b3b 10px 12px, transparent 13px),
+    radial-gradient(circle at 88% 78%, #1a1a1a 0 9px, #3b3b3b 10px 12px, transparent 13px),
+    linear-gradient(180deg, #232120, #121110) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -3px 0 rgba(0, 0, 0, 0.6), 0 6px 0 -2px #050404, 0 14px 24px -12px rgba(0, 0, 0, 0.9) !important;
+  padding: 0.7rem 0.8rem 1.9rem !important;
+}
+.aq-lobby-ps1 .aq-room-card::before, .aq-lobby-ps1 .aq-room-card::after { display: none !important; }
+.aq-lobby-ps1 .aq-room-card > button:first-child, .aq-lobby-ps1 .aq-room-card > div.min-w-0:first-child, .aq-lobby-ps1 .aq-room-card > span.min-w-0 {
+  rotate: -0.6deg;
+  background: linear-gradient(180deg, #efe6cf, #ddd0b0) !important; border-radius: 2px; padding: 0.45rem 0.7rem 0.5rem !important;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  background-image: repeating-linear-gradient(0deg, transparent 0 15px, rgba(90, 120, 160, 0.18) 15px 16px), linear-gradient(180deg, #efe6cf, #ddd0b0) !important;
+}
+.aq-lobby-ps1 button.aq-room-card { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; }
+.aq-lobby-ps1 button.aq-room-card > span:first-child { rotate: -0.6deg; background-image: repeating-linear-gradient(0deg, transparent 0 15px, rgba(90, 120, 160, 0.18) 15px 16px), linear-gradient(180deg, #efe6cf, #ddd0b0); border-radius: 2px; padding: 0.45rem 0.7rem 0.5rem; }
+.aq-lobby-ps1 .aq-room-card :is(.text-lg, .text-base) { color: #1d1a5c !important; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-weight: 700 !important; letter-spacing: 0.01em; }
+.aq-lobby-ps1 .aq-room-card .font-mono { color: #6b5a44 !important; font-family: var(--font-osd, monospace) !important; }
+.aq-lobby-ps1 .aq-room-card > .text-\[10px\] { color: #f1ece0 !important; font-family: var(--font-osd, monospace); }
+.aq-lobby-ps1 .aq-room-status {
+  display: inline-block; rotate: 2deg; border-radius: 2px !important; padding: 0.05rem 0.4rem !important;
+  font-family: var(--font-osd, monospace); font-size: 0.6rem; letter-spacing: 0.16em; text-transform: uppercase;
+  background: #2f8a4c !important; color: #f4ffe9 !important; border: 0 !important; box-shadow: none !important;
+}
+.aq-lobby-ps1 .aq-room-status[data-status="finalizada"] { background: #8d2a20 !important; }
+.aq-lobby-ps1 .aq-room-status::before { display: none !important; }
+.aq-lobby-ps1 .aq-room-card .aq-button, .aq-lobby-ps1 .aq-room-card button:not(:first-child) { border-radius: 3px !important; }
+/* nova fita: etiqueta em branco para escrever o nome */
+.aq-lobby-ps1 .aq-session-create .aq-field {
+  border: 0 !important; border-bottom: 2px dotted rgba(42, 33, 24, 0.55) !important; border-radius: 2px !important;
+  background: repeating-linear-gradient(0deg, transparent 0 15px, rgba(90, 120, 160, 0.18) 15px 16px), #e9dfc6 !important;
+  color: #1d1a5c !important; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-weight: 700;
+}
+.aq-lobby-ps1 .aq-session-create .aq-field::placeholder { color: rgba(29, 26, 92, 0.4) !important; }
+.aq-lobby-ps1 .aq-session-create button[class*="rounded"], .aq-lobby-ps1 .aq-session-create .aq-button {
+  border-radius: 3px !important; background: #e8dcc0 !important; color: #14100a !important; box-shadow: 3px 3px 0 #000 !important; font-family: var(--font-osd, monospace); letter-spacing: 0.16em;
+}
+.aq-lobby-ps1 .aq-empty-state { border-radius: 3px !important; border: 1px dashed rgba(241, 236, 224, 0.25) !important; background: rgba(0, 0, 0, 0.35) !important; font-family: var(--font-osd, monospace); letter-spacing: 0.06em; color: #cfc6b6 !important; }
+.aq-lobby-ps1 [class*="aq-badge"], .aq-lobby-ps1 .aq-session-board > div:first-child > span { font-family: var(--font-osd, monospace); border-radius: 2px !important; }
