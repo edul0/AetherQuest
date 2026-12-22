@@ -553,7 +553,10 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     let afterHp: number | undefined;
 
     if (hit) {
-      const result = applyCombatResourceChange(target.ficha.dados, {
+      // le a vida atual no banco: a copia da mesa pode estar atras (golpes seguidos)
+      const { data: fresh } = await supabase.from("fichas").select("dados").eq("id", target.token.ficha_id).maybeSingle();
+      const targetDados = (fresh as { dados?: Record<string, any> } | null)?.dados ?? target.ficha.dados;
+      const result = applyCombatResourceChange(targetDados, {
         target: "vida",
         operation: "damage",
         amount: typed.amount,
