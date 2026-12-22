@@ -2041,7 +2041,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }
 
   return (
-    <main className={`aq-page overflow-x-hidden ${inter.className}`}>
+    <main className={`aq-page overflow-x-hidden ${inter.className} ${osdFont.variable}`}>
       {activeMesa && cenaAtiva && salaAtiva ? (
         <>
           <VTTCanvas salaId={salaAtiva?.id} handouts={handouts} cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={selectOrTarget} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
@@ -2053,7 +2053,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           ) : null}
           {role !== "mestre" && testPrompt ? <TestPrompt request={testPrompt} onRoll={rollTestPrompt} onDismiss={() => setTestPrompt(null)} /> : null}
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
-          <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} />
+          <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} canRollSecret={role === "mestre"} onSecretRoll={playDiceFx} />
           <TurnStrip
             combat={combat}
             order={turnOrder}
