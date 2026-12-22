@@ -1,6 +1,8 @@
 "use client";
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { rollDiceExpression as rollFormula } from "@/src/lib/combat";
+import SpellFx from "@/src/components/fx/SpellFx";
+import { detectElement, type SpellCast } from "@/src/lib/elements";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -1025,7 +1027,8 @@ export default function FichaPersonagemPage() {
   // usar habilidade/ritual: gasta o PE do custo ("1 PE", "2 PE"), rola o primeiro
   // dado da descricao (ex.: 2d8+2), salva a ficha e avisa no chat da mesa
   const [usoMsg, setUsoMsg] = useState<{ id: number; text: string; erro?: boolean } | null>(null);
-  const usarHabilidade = async (habilidade: { id: number; nome?: string; dado?: string; desc?: string }) => {
+  const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
+  const usarHabilidade = async (habilidade: { id: number; nome?: string; dado?: string; desc?: string; subcat?: string }) => {
     if (!ficha || !id) return;
     const custoMatch = String(habilidade.dado ?? "").match(/(\d+)\s*PE/i);
     const custo = custoMatch ? Number(custoMatch[1]) : 0;
@@ -1050,6 +1053,15 @@ export default function FichaPersonagemPage() {
     const partes = [custo > 0 ? `${custo} PE (PE ${nextPe.atual}/${pe.max})` : "", roll ? `${formula} = ${roll.total}` : ""].filter(Boolean).join(" · ");
     setUsoMsg({ id: habilidade.id, text: partes ? `Usou: ${partes}` : "Usou." });
     void publishToMesa(`${ficha.nome_personagem || "Agente"} usou ${nome}${partes ? `: ${partes}` : ""}.`);
+    // circulo ritual na cor do elemento; dentro da mesa, ela mostra para todos
+    const spell: SpellCast = {
+      id: `sp-${Date.now()}`,
+      element: detectElement(`${nome} ${habilidade.subcat ?? ""} ${habilidade.desc ?? ""}`),
+      name: nome,
+      caster: ficha.nome_personagem || "",
+    };
+    if (embedded) window.parent.postMessage({ type: "aq:spell", spell }, window.location.origin);
+    else setSpellFx(spell);
   };
 
   // Ordem 1: rola d20 igual ao atributo e fica com o maior (atributo 0: 2d20, pior); soma treino/outros
@@ -1894,7 +1906,8 @@ export default function FichaPersonagemPage() {
 
       <DiceRoll3D event={diceFx} />
 
-      {rollToast ? (
+      {spellFx ? <SpellFx key={spellFx.id} spell={spellFx} onDone={() => setSpellFx(null)} /> : null}
+            {rollToast ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-8 z-[90] flex justify-center px-4">
           <div className="aq-roll-toast" data-tone={rollToast.die === 20 ? "crit" : rollToast.die === 1 ? "fumble" : "normal"}>
             <div className="aq-roll-toast-die">{rollToast.total}</div>

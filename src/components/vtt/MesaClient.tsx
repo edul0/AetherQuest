@@ -3,6 +3,8 @@
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import CombatHud from "@/src/components/vtt/CombatHud";
+import SpellFx from "@/src/components/fx/SpellFx";
+import { sanitizeSpellCast, type SpellCast } from "@/src/lib/elements";
 import { withFreshSession } from "@/src/lib/supabase";
 import { endTurnTags, gameConditions, sameTags, startTurnTags } from "@/src/lib/combatConditions";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
@@ -454,6 +456,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const [threatReveal, setThreatReveal] = useState<{ key: number; name: string; img: string } | null>(null);
   const showThreatRef = useRef<(tokenId: string) => void>(() => {});
   const lastRevealAtRef = useRef(0);
+  const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
+  const lastSpellAtRef = useRef(0);
   roleRef.current = role;
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -601,6 +605,13 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       })
       .on("broadcast", { event: "token_move" }, ({ payload }) => {
         window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: payload }));
+      })
+      .on("broadcast", { event: "spell_cast" }, ({ payload }) => {
+        const spell = sanitizeSpellCast(payload);
+        const now = Date.now();
+        if (!spell || now - lastSpellAtRef.current < 1500) return;
+        lastSpellAtRef.current = now;
+        setSpellFx(spell);
       })
       .on("broadcast", { event: "threat_reveal" }, ({ payload }) => {
         // o canal nao prova quem mandou: o mestre ignora e cada aparelho aceita
@@ -1235,6 +1246,12 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       if (data.type === "aq:dice") {
         const safe = sanitizeDiceEvent(data.event);
         if (safe) publishDiceFx(safe);
+      } else if (data.type === "aq:spell") {
+        const spell = sanitizeSpellCast((data as { spell?: unknown }).spell);
+        if (spell) {
+          setSpellFx(spell);
+          void combatChannelRef.current?.send({ type: "broadcast", event: "spell_cast", payload: spell });
+        }
       } else if (data.type === "aq:close-ficha") {
         setFichaDrawerId(null);
       }
@@ -2293,6 +2310,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               <ScrollText size={16} /> <span>Ficha</span>
             </button>
           ) : null}
+          {spellFx ? <SpellFx key={spellFx.id} spell={spellFx} onDone={() => setSpellFx(null)} /> : null}
           {threatReveal ? (
             <button type="button" key={threatReveal.key} className="aq-reveal" onClick={() => setThreatReveal(null)} aria-label={`Aparição: ${threatReveal.name}. Toque para fechar`}>
               <span className="aq-reveal-osd" aria-hidden="true"><span className="aq-login-rec" />REC · SINAL INSTÁVEL</span>
