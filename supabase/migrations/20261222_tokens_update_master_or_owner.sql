@@ -90,6 +90,27 @@ begin
   ) then
     raise exception 'So o mestre da sala pode mudar a ficha, a cena, a visibilidade, a camada ou a iniciativa de um token';
   end if;
+
+  -- mover de sala/cena: o destino tambem precisa ser do mestre (vale para o mestre)
+  if new.sala::text is distinct from old.sala::text or new.cena_id::text is distinct from old.cena_id::text then
+    if new.sala is not null and not exists (
+      select 1 from public.salas s where s.id::text = new.sala::text and s.user_id = auth.uid()
+    ) then
+      raise exception 'A sala de destino nao pertence a este mestre';
+    end if;
+    if new.cena_id is not null and not exists (
+      select 1 from public.cenas c
+      join public.salas s on s.id::text = c.sala_id::text
+      where c.id::text = new.cena_id::text
+        and s.user_id = auth.uid()
+        and (new.sala is null or c.sala_id::text = new.sala::text)
+    ) then
+      raise exception 'A cena de destino nao pertence a este mestre';
+    end if;
+    if new.sala is null and new.cena_id is null then
+      raise exception 'O token precisa de uma sala ou cena';
+    end if;
+  end if;
   return new;
 end;
 $$;
