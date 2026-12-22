@@ -6301,3 +6301,8 @@ div.aq-case-open { cursor: default; }
 }
 @keyframes aq-reveal-name { 0%, 12% { opacity: 0; letter-spacing: 0.4em; } 30% { opacity: 1; letter-spacing: 0.06em; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .aq-reveal, .aq-reveal-img, .aq-reveal-name { animation: aq-reveal-fade 4.6s ease both; } }
+/* usar habilidade/ritual na ficha: gasta PE e rola */
+.aq-hab-use { min-height: 2rem; padding: 0 0.8rem; border-radius: 3px; background: #7a1f19; color: #f6ead6; font-size: 0.66rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; box-shadow: 2px 2px 0 rgba(42, 33, 24, 0.5); }
+.aq-hab-use:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 rgba(42, 33, 24, 0.5); }
+.aq-hab-use-msg { max-width: 12rem; text-align: right; font-size: 0.7rem; font-weight: 800; color: #1f5f34; }
+.aq-hab-use-msg[data-erro] { color: #8d2a20; }

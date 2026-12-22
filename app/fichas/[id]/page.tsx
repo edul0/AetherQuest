@@ -1,5 +1,6 @@
 "use client";
 import { SigilLoader } from "@/src/components/ui/Sigil";
+import { rollDiceExpression as rollFormula } from "@/src/lib/combat";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -1021,6 +1022,36 @@ export default function FichaPersonagemPage() {
     }
   };
 
+  // usar habilidade/ritual: gasta o PE do custo ("1 PE", "2 PE"), rola o primeiro
+  // dado da descricao (ex.: 2d8+2), salva a ficha e avisa no chat da mesa
+  const [usoMsg, setUsoMsg] = useState<{ id: number; text: string; erro?: boolean } | null>(null);
+  const usarHabilidade = async (habilidade: { id: number; nome?: string; dado?: string; desc?: string }) => {
+    if (!ficha || !id) return;
+    const custoMatch = String(habilidade.dado ?? "").match(/(\d+)\s*PE/i);
+    const custo = custoMatch ? Number(custoMatch[1]) : 0;
+    const pe = ficha.dados?.status?.pe ?? { atual: 0, max: 0 };
+    if (custo > 0 && Number(pe.atual) < custo) {
+      setUsoMsg({ id: habilidade.id, text: `Faltam PE: precisa de ${custo}, tem ${pe.atual}.`, erro: true });
+      return;
+    }
+    const formula = String(habilidade.desc ?? "").match(/\d+d\d+(?:\s*[+-]\s*\d+)?/i)?.[0]?.replace(/\s+/g, "");
+    const roll = formula ? rollFormula(formula) : null;
+    const nextPe = { ...pe, atual: Math.max(0, Number(pe.atual) - custo) };
+    const nextDados = custo > 0 ? { ...ficha.dados, status: { ...ficha.dados.status, pe: nextPe } } : ficha.dados;
+    if (custo > 0) {
+      setFicha((current: any) => (current ? { ...current, dados: nextDados } : current));
+      const { error } = await supabase.from("fichas").update({ dados: nextDados }).eq("id", id);
+      if (error) {
+        setUsoMsg({ id: habilidade.id, text: `Não salvou o PE: ${error.message}`, erro: true });
+        return;
+      }
+    }
+    const nome = habilidade.nome || "Habilidade";
+    const partes = [custo > 0 ? `${custo} PE (PE ${nextPe.atual}/${pe.max})` : "", roll ? `${formula} = ${roll.total}` : ""].filter(Boolean).join(" · ");
+    setUsoMsg({ id: habilidade.id, text: partes ? `Usou: ${partes}` : "Usou." });
+    void publishToMesa(`${ficha.nome_personagem || "Agente"} usou ${nome}${partes ? `: ${partes}` : ""}.`);
+  };
+
   // Ordem 1: rola d20 igual ao atributo e fica com o maior (atributo 0: 2d20, pior); soma treino/outros
   const rolarOrdem1 = (label: string, attrValue: number, bonus: number) => {
     const n = Math.max(0, Math.min(10, Math.floor(attrValue)));
@@ -1616,12 +1647,23 @@ export default function FichaPersonagemPage() {
                                 placeholder="Descreva a habilidade manualmente"
                               />
                             </div>
+                            <div className="flex shrink-0 flex-col items-end gap-2">
+                            <button
+                              type="button"
+                              className="aq-hab-use"
+                              onClick={() => void usarHabilidade(habilidade)}
+                              title={/\d+\s*PE/i.test(String(habilidade.dado ?? "")) ? `Usar e gastar ${habilidade.dado}` : "Usar"}
+                            >
+                              Usar{/\d+\s*PE/i.test(String(habilidade.dado ?? "")) ? ` · ${habilidade.dado}` : ""}
+                            </button>
+                            {usoMsg?.id === habilidade.id ? <span className="aq-hab-use-msg" data-erro={usoMsg.erro || undefined} role="status">{usoMsg.text}</span> : null}
                             <button
                               onClick={() => removeItem("habilidades", habilidade.id)}
                               className="rounded-full border border-[var(--aq-border)] p-2 text-[var(--aq-text-subtle)] transition-colors hover:border-red-400 hover:text-red-400"
                             >
                               <Trash2 size={14} />
                             </button>
+                            </div>
                           </div>
                         </article>
                       ))}
