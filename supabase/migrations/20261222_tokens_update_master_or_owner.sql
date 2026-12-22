@@ -209,8 +209,14 @@ security definer
 set search_path = public
 as $$
 begin
+  -- owner_id: coluna antiga que alguns bancos tem (criada fora destas migracoes);
+  -- comparada via jsonb para funcionar mesmo onde ela nao existe
   if old.user_id is distinct from auth.uid()
-     and (new.user_id is distinct from old.user_id or new.sala_id::text is distinct from old.sala_id::text)
+     and (
+       new.user_id is distinct from old.user_id
+       or new.sala_id::text is distinct from old.sala_id::text
+       or (to_jsonb(new) ->> 'owner_id') is distinct from (to_jsonb(old) ->> 'owner_id')
+     )
   then
     raise exception 'So o dono pode mudar o dono ou a sala da ficha';
   end if;
