@@ -6256,3 +6256,7 @@ div.aq-case-open { cursor: default; }
 .aq-test-results li span { color: var(--ink-soft) !important; }
 .aq-test-results li[data-ok="true"] { background: rgba(60, 140, 80, 0.18) !important; } .aq-test-results li[data-ok="true"] span { color: #1f5f34 !important; }
 .aq-test-results li[data-ok="false"] { background: rgba(160, 40, 30, 0.14) !important; } .aq-test-results li[data-ok="false"] span { color: #8d2a20 !important; }
+.aq-damage-auto { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.72rem; font-weight: 800; color: #f3dfb2; cursor: pointer; }
+.aq-damage-auto input { margin-top: 0.1rem; width: 1rem; height: 1rem; accent-color: #e0b15a; flex-shrink: 0; }
+.aq-damage-auto-menu { margin: 0.6rem 0; padding: 0.6rem 0.7rem; border: 1px solid rgba(224, 177, 90, 0.25); border-radius: 10px; background: rgba(0, 0, 0, 0.2); }
+.aq-damage-auto-menu small { display: block; margin-top: 0.15rem; font-size: 0.66rem; font-weight: 600; color: #c0aa84; }
