@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Dice5, MessageSquareText, Send, X } from "lucide-react";
+import { Dice5, MessageSquareText, Send, X, EyeOff } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 
 function formatTimestamp(value?: string) {
@@ -84,15 +84,20 @@ type ChatMessage = {
   author_name?: string | null;
   type?: string | null;
   created_at?: string;
+  /** rolagem oculta do mestre: so existe neste aparelho, nunca vai para o banco */
+  secret?: boolean;
 };
 
 type ChatProps = {
   salaId: string;
   authorName?: string;
   onCinematicRoll?: (payload: DiceRollEvent) => void;
+  /** mestre: rola escondido; os dados aparecem so na tela dele */
+  canRollSecret?: boolean;
+  onSecretRoll?: (payload: DiceRollEvent) => void;
 };
 
-export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps) {
+export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecret = false, onSecretRoll }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [manualMessage, setManualMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -116,6 +121,17 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
   const [dieMod, setDieMod] = useState(0);
   const [dieMode, setDieMode] = useState<"sum" | "max" | "min" | "op2">("sum");
   const [op2Dt, setOp2Dt] = useState(7);
+  const [secretRoll, setSecretRoll] = useState(false);
+  const hidden = canRollSecret && secretRoll;
+  // rolagem: publica para a mesa ou, oculta, fica so aqui
+  const showRoll = (payload: DiceRollEvent) => (hidden ? onSecretRoll?.(payload) : onCinematicRoll?.(payload));
+  const recordRoll = async (content: string) => {
+    if (hidden) {
+      setMessages((prev) => [{ id: `secret-${Date.now()}`, content, author_name: "Mestre · oculta", type: "roll", created_at: new Date().toISOString(), secret: true }, ...prev].slice(0, 40));
+      return;
+    }
+    await publishMessage(content, "roll");
+  };
   const panelOpenRef = useRef(panelOpen);
   panelOpenRef.current = panelOpen;
 
@@ -197,7 +213,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     const counted = result.dice.filter((d) => d.counted).map((d) => d.value);
     const verdict = result.fumble ? "fumble" : result.crit ? "crit" : result.success ? "success" : "fail";
     setPanelOpen(false);
-    onCinematicRoll?.({
+    showRoll({
       id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       author: authorName?.trim() || "Aventureiro",
       formula: `${poolFormula.replace(modLabel, "")} · DT ${op2Dt}`,
@@ -211,7 +227,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     const verdictText = { fumble: "FALHA CRÍTICA", crit: "SUCESSO CRÍTICO", success: "sucesso", fail: "falha" }[verdict];
     const diceText = result.dice.map((d) => `d${d.sides}:${d.value}${d.counted ? "" : "×"}`).join(" ");
     const effect = result.fumbleEffect ? ` · d8 ${result.fumbleEffect.roll}: ${result.fumbleEffect.nome}` : "";
-    await publishMessage(`Teste Ordem 2 (DT ${op2Dt}): ${result.total} — ${verdictText} [${diceText}]${effect}`, "roll");
+    await recordRoll(`Teste Ordem 2 (DT ${op2Dt}): ${result.total} — ${verdictText} [${diceText}]${effect}`);
   };
 
   const rollStructured = async () => {
@@ -230,7 +246,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     const natural = chosen?.sides === 20 ? chosen.value : null;
 
     setPanelOpen(false); // abre o palco para os dados
-    onCinematicRoll?.({
+    showRoll({
       id: `roll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       author: authorName?.trim() || "Aventureiro",
       formula: `${poolFormula}${modeLabel}`,
@@ -242,7 +258,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
     const detail = poolEntries
       .map((entry) => `${entry.qty}d${entry.sides} [${dice.filter((die) => die.sides === entry.sides).map((die) => die.value).join(", ")}]`)
       .join(" + ");
-    await publishMessage(`Rolou ${poolFormula}${modeLabel}: ${total} (${detail}${modLabel ? ` ${modLabel}` : ""})`, "roll");
+    await recordRoll(`Rolou ${poolFormula}${modeLabel}: ${total} (${detail}${modLabel ? ` ${modLabel}` : ""})`);
   };
 
   const sendManualMessage = async () => {
@@ -363,9 +379,15 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
             ))}
           </div>
 
-          <button onClick={rollStructured} className="aq-dice-roll" disabled={sending || !poolCount || op2Invalid}>
-            <Dice5 size={16} />
-            {poolCount ? `Rolar ${poolFormula}${modeLabel}` : "Escolha os dados"}
+          {canRollSecret ? (
+            <label className="aq-dice-secret" title="Só você vê os dados e o resultado">
+              <input type="checkbox" checked={secretRoll} onChange={(event) => setSecretRoll(event.target.checked)} />
+              <EyeOff size={14} /> Rolagem oculta
+            </label>
+          ) : null}
+          <button onClick={rollStructured} className="aq-dice-roll" data-secret={hidden || undefined} disabled={sending || !poolCount || op2Invalid}>
+            {hidden ? <EyeOff size={16} /> : <Dice5 size={16} />}
+            {poolCount ? `${hidden ? "Rolar oculto" : "Rolar"} ${poolFormula}${modeLabel}` : "Escolha os dados"}
           </button>
 
         </div>
@@ -401,6 +423,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll }: ChatProps)
                 <div
                   key={`${message.id ?? "msg"}-${index}`}
                   data-roll={isRoll}
+                  data-secret={message.secret || undefined}
                   className={`aq-chat-msg rounded-[0.75rem] border px-3 py-2 text-sm text-[var(--aq-title)] ${
                     isRoll
                       ? "border-[rgba(224,177,90,0.35)] bg-[rgba(224,177,90,0.08)]"

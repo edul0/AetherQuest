@@ -1,5 +1,6 @@
 "use client";
 import { rangeMeters, tokenDistanceMeters } from "@/src/lib/combatConditions";
+import { stepTowards } from "@/src/lib/visibility";
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
@@ -297,14 +298,24 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     const target = combatTargets.find((entry) => entry.token.id === cinematicTargetId);
     if (!target) return;
     const g = gridSize > 0 ? gridSize : 80;
-    const cdx = Math.round(((target.token.x ?? 0) - (token.x ?? 0)) / g);
-    const cdy = Math.round(((target.token.y ?? 0) - (token.y ?? 0)) / g);
-    const distCells = Math.max(Math.abs(cdx), Math.abs(cdy));
     const reachCells = Math.max(1, Math.round(rangeInfo.reach / 1.5));
-    const step = Math.min(Math.max(0, distCells - reachCells), Math.max(1, Math.floor(moveMeters / 1.5)));
-    if (step <= 0) return;
-    const nx = (token.x ?? 0) + Math.sign(cdx) * Math.min(step, Math.abs(cdx)) * g;
-    const ny = (token.y ?? 0) + Math.sign(cdy) * Math.min(step, Math.abs(cdy)) * g;
+    const others = combatTargets.filter((entry) => entry.token.id !== target.token.id).map((entry) => entry.token);
+    const occupied = (p: { x: number; y: number }) => others.some((o) => Math.abs((o.x ?? 0) - p.x) < g / 2 && Math.abs((o.y ?? 0) - p.y) < g / 2);
+    const path = stepTowards(
+      { x: token.x ?? 0, y: token.y ?? 0 },
+      { x: target.token.x ?? 0, y: target.token.y ?? 0 },
+      g,
+      Math.max(1, Math.floor(moveMeters / 1.5)),
+      reachCells,
+      [],
+      occupied,
+    );
+    if (!path) {
+      setActionError("Não há para onde avançar: o caminho está ocupado.");
+      return;
+    }
+    const nx = path.point.x;
+    const ny = path.point.y;
     const tags = Array.isArray(token.conditions) ? token.conditions : [];
     const conditions = tags.includes("usou:movimento") ? tags : [...tags, "usou:movimento"];
     setLoading(true);

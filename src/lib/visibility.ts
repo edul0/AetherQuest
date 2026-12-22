@@ -104,3 +104,78 @@ export function pointInPolygon(p: Point, poly: Point[]) {
   }
   return inside;
 }
+
+// ---- movimento: o caminho nao atravessa parede (porta aberta deixa passar) ----
+
+function cross(ax: number, ay: number, bx: number, by: number) {
+  return ax * by - ay * bx;
+}
+
+/** O segmento a-b cruza alguma parede que bloqueia passagem? */
+export function crossesWall(a: Point, b: Point, walls: Wall[]) {
+  const rx = b.x - a.x;
+  const ry = b.y - a.y;
+  for (const w of walls) {
+    if (w.door && w.open) continue;
+    const sx = w.x2 - w.x1;
+    const sy = w.y2 - w.y1;
+    const denom = cross(rx, ry, sx, sy);
+    if (Math.abs(denom) < 1e-9) continue;
+    const qx = w.x1 - a.x;
+    const qy = w.y1 - a.y;
+    const t = cross(qx, qy, sx, sy) / denom;
+    const u = cross(qx, qy, rx, ry) / denom;
+    if (t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) return true;
+  }
+  return false;
+}
+
+/**
+ * Busca em largura por quadrados (8 direcoes) a partir de `from`, gastando
+ * no maximo `maxSteps`, sem cruzar parede. Devolve o quadrado alcancavel
+ * mais perto de `target` (distancia em quadrados, diagonal = 1), parando
+ * assim que chega a `reach` quadrados dele. null = nao da para se mexer.
+ */
+export function stepTowards(
+  from: Point,
+  target: Point,
+  grid: number,
+  maxSteps: number,
+  reach: number,
+  walls: Wall[],
+  blocked: (p: Point) => boolean = () => false,
+): { point: Point; steps: number; distance: number } | null {
+  const g = grid > 0 ? grid : 80;
+  const cellDist = (p: Point) => Math.max(Math.abs(Math.round((target.x - p.x) / g)), Math.abs(Math.round((target.y - p.y) / g)));
+  const key = (p: Point) => `${Math.round(p.x)}:${Math.round(p.y)}`;
+  const seen = new Map<string, number>([[key(from), 0]]);
+  let frontier: Point[] = [from];
+  let best: { point: Point; steps: number; distance: number } = { point: from, steps: 0, distance: cellDist(from) };
+  for (let step = 1; step <= maxSteps && frontier.length && best.distance > reach; step += 1) {
+    const next: Point[] = [];
+    for (const p of frontier) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        for (let dy = -1; dy <= 1; dy += 1) {
+          if (!dx && !dy) continue;
+          const q = { x: p.x + dx * g, y: p.y + dy * g };
+          const k = key(q);
+          if (seen.has(k) || crossesWall(p, q, walls)) continue;
+          seen.set(k, step);
+          if (cellDist(q) === 0) continue; // o quadrado do alvo esta ocupado por ele
+          next.push(q);
+          if (blocked(q)) continue; // da para passar, mas nao para parar ali
+          const d = cellDist(q);
+          const better =
+            d < best.distance ||
+            (d === best.distance && step < best.steps) ||
+            (d === best.distance && step === best.steps && Math.hypot(target.x - q.x, target.y - q.y) < Math.hypot(target.x - best.point.x, target.y - best.point.y));
+          if (better) best = { point: q, steps: step, distance: d };
+        }
+      }
+    }
+    frontier = next;
+    if (seen.size > 20000) break;
+  }
+  return best.steps > 0 ? best : null;
+}
+
