@@ -147,7 +147,7 @@ with check (
 
 -- Ligar token a ficha: algumas regras de fichas dao ao mestre acesso a toda
 -- ficha ligada a um token da sala dele. Entao so vale ligar uma ficha que e de
--- quem liga, que ja esta nesta sala ou cujo dono e membro desta sala.
+-- quem liga ou que o dono ja marcou com esta sala.
 create or replace function public.tokens_guard_ficha_target()
 returns trigger
 language plpgsql
@@ -174,14 +174,12 @@ begin
     where f.id::text = new.ficha_id::text
       and (
         f.user_id = auth.uid()
+        -- o jogador marca a propria ficha com a sala ao pedir para entrar;
+        -- so o dono faz isso (ser membro nao basta: o mestre pode adicionar membros)
         or (room is not null and f.sala_id::text = room)
-        or (room is not null and exists (
-          select 1 from public.sala_membros sm
-          where sm.sala_id::text = room and sm.user_id = f.user_id
-        ))
       )
   ) then
-    raise exception 'Esta ficha nao pertence a esta sala nem a um membro dela';
+    raise exception 'Esta ficha nao e sua e o dono nao a trouxe para esta sala';
   end if;
   return new;
 end;
