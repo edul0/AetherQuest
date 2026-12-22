@@ -41,6 +41,8 @@ export type DamageRequest = {
   attackerName: string;
   targetName: string;
   note: string;
+  /** recurso atingido: vida, ou sanidade (PD no Ordem 2) no dano mental */
+  resource?: "vida" | "sanidade";
 };
 
 export type CinematicCombatPayload = {
@@ -235,6 +237,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   const [attackSkill, setAttackSkill] = useState<"Luta" | "Pontaria">("Luta");
   // margem e multiplicador de critico da arma escolhida (ex.: "19/x2")
   const [attackCrit, setAttackCrit] = useState("20/x2");
+  // dano fisico tira Vida; dano mental (Medo, presenca perturbadora) tira Sanidade/PD
+  const [damageResource, setDamageResource] = useState<"vida" | "sanidade">("vida");
   const [selectedWeapon, setSelectedWeapon] = useState<string | null>(null);
   const [op2Dt, setOp2Dt] = useState(7);
   const [damageFormula, setDamageFormula] = useState("");
@@ -289,6 +293,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     setAttackSkill(/luta|for/i.test(skill) ? "Luta" : /pontaria|agi/i.test(skill) ? "Pontaria" : /adjacente/i.test(String(arma.alcance ?? "")) ? "Luta" : "Pontaria");
     if (arma.dano) setDamageFormula(String(arma.dano));
     setAttackCrit(String(arma.critico ?? "20/x2"));
+    setDamageResource(/mental|sanidade|medo/i.test(`${arma.nome ?? ""} ${arma.dano ?? ""} ${arma.notas ?? ""}`) ? "sanidade" : "vida");
   }, []);
 
   // ao abrir o ataque sem arma escolhida, ja pega a primeira da ficha:
@@ -362,6 +367,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     // arma e dano sao do atacante: trocar de token comeca do zero
     setSelectedWeapon(null);
     setDamageFormula("");
+    setDamageResource("vida");
   }, [token?.id]);
 
   useEffect(() => {
@@ -577,7 +583,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       const { data: fresh } = await supabase.from("fichas").select("dados").eq("id", target.token.ficha_id).maybeSingle();
       const targetDados = (fresh as { dados?: Record<string, any> } | null)?.dados ?? target.ficha.dados;
       const result = applyCombatResourceChange(targetDados, {
-        target: "vida",
+        target: damageResource,
         operation: "damage",
         amount: typed.amount,
         mitigation: damageReduction,
@@ -606,6 +612,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
           attackerName: fichaEfetiva.nome_personagem || token.nome || "Atacante",
           targetName: target.ficha.nome_personagem || target.token.nome || "Alvo",
           note: [isCrit ? "crítico" : "", typed.note].filter(Boolean).join(", "),
+          resource: damageResource,
         });
       }
     }
@@ -613,7 +620,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     // golpe que zera a vida: o alvo cai no mapa e o chat lembra o teste de sobrevivencia
     let downNote = "";
     // so quando o dano entrou de fato: pedido ao mestre ainda nao mudou a vida
-    if (hit && !damageRequested && typeof beforeHp === "number" && beforeHp > 0 && afterHp === 0) {
+    if (hit && !damageRequested && damageResource === "vida" && typeof beforeHp === "number" && beforeHp > 0 && afterHp === 0) {
       const tags = Array.isArray(target.token.conditions) ? target.token.conditions : [];
       if (!tags.some((c) => c.toLowerCase().startsWith("caido"))) {
         void supabase.from("tokens").update({ conditions: [...tags, "caido"] }).eq("id", target.token.id).then(({ error }) => {
@@ -624,6 +631,13 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       downNote = target.ficha.sistema_preset === OP2_PRESET_KEY
         ? ` ${alvo} caiu a 0 PV: teste de Ferimento (Vigor) DT ${survivalDt(Number(target.ficha.dados?.op2?.testesFerimento) || 0)}.`
         : ` ${alvo} caiu a 0 de vida.`;
+    }
+    // mente a zero: Ordem 2 pede o teste de Trauma; nos outros sistemas, so o aviso
+    if (hit && !damageRequested && damageResource === "sanidade" && typeof beforeHp === "number" && beforeHp > 0 && afterHp === 0) {
+      const alvo = target.ficha.nome_personagem || target.token.nome || "O alvo";
+      downNote = target.ficha.sistema_preset === OP2_PRESET_KEY
+        ? ` ${alvo} chegou a 0 PD: teste de Trauma (Disciplina) DT ${survivalDt(Number(target.ficha.dados?.op2?.testesTrauma) || 0)}.`
+        : ` ${alvo} chegou a 0 de Sanidade.`;
     }
 
     const payload: CinematicCombatPayload = {
@@ -666,7 +680,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         {
           sala_id: salaId,
           content: hit
-            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${typed.note ? ` (${typed.note})` : ""}.${downNote}`
+            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${damageResource === "sanidade" ? (target.ficha.sistema_preset === OP2_PRESET_KEY ? " em PD" : " na Sanidade") : ""}${typed.note ? ` (${typed.note})` : ""}.${downNote}`
             : `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}. Errou.`,
         },
       ]),
@@ -859,6 +873,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                         })}
                       </div>
                     ) : null}
+                    <div className="aq-atk-resource" role="group" aria-label="O dano tira">
+                      <span>Dano em</span>
+                      <button type="button" data-on={damageResource === "vida" || undefined} onClick={() => setDamageResource("vida")}>Vida</button>
+                      <button type="button" data-on={damageResource === "sanidade" || undefined} onClick={() => setDamageResource("sanidade")} title="Dano mental: tira Sanidade (PD no Ordem 2)">Mente</button>
+                    </div>
                     <div className="aq-atk-row grid grid-cols-[64px_minmax(0,1fr)] gap-2">
                       {fichaEfetiva?.sistema_preset === ORDEM1_PRESET_KEY || fichaEfetiva?.sistema_preset === OP2_PRESET_KEY ? (
                         <label className="aq-atk-teste col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">

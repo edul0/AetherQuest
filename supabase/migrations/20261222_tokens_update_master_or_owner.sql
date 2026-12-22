@@ -18,11 +18,14 @@ using (
       and s.user_id = (select auth.uid())
   )
   -- tokens antigos sem a coluna sala preenchida: mestre pela cena
-  or exists (
-    select 1 from public.cenas c
-    join public.salas s on s.id::text = c.sala_id::text
-    where c.id::text = tokens.cena_id::text
-      and s.user_id = (select auth.uid())
+  or (
+    tokens.sala is null
+    and exists (
+      select 1 from public.cenas c
+      join public.salas s on s.id::text = c.sala_id::text
+      where c.id::text = tokens.cena_id::text
+        and s.user_id = (select auth.uid())
+    )
   )
   or exists (
     select 1 from public.fichas f
@@ -37,11 +40,14 @@ with check (
       and s.user_id = (select auth.uid())
   )
   -- tokens antigos sem a coluna sala preenchida: mestre pela cena
-  or exists (
-    select 1 from public.cenas c
-    join public.salas s on s.id::text = c.sala_id::text
-    where c.id::text = tokens.cena_id::text
-      and s.user_id = (select auth.uid())
+  or (
+    tokens.sala is null
+    and exists (
+      select 1 from public.cenas c
+      join public.salas s on s.id::text = c.sala_id::text
+      where c.id::text = tokens.cena_id::text
+        and s.user_id = (select auth.uid())
+    )
   )
   or exists (
     select 1 from public.fichas f
@@ -49,3 +55,46 @@ with check (
       and f.user_id = (select auth.uid())
   )
 );
+
+-- O dono da ficha pode mover o proprio token e marcar acoes/condicoes, mas os
+-- campos de mestre ficam com o mestre: ficha, sala, cena, visibilidade,
+-- camada, iniciativa e vida maxima do token.
+create or replace function public.tokens_guard_ficha_link()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  is_master boolean;
+begin
+  select exists (
+    select 1 from public.salas s
+    where s.id::text = old.sala::text and s.user_id = auth.uid()
+  ) or (
+    old.sala is null and exists (
+      select 1 from public.cenas c
+      join public.salas s on s.id::text = c.sala_id::text
+      where c.id::text = old.cena_id::text and s.user_id = auth.uid()
+    )
+  ) into is_master;
+
+  if not is_master and (
+    new.ficha_id is distinct from old.ficha_id
+    or new.sala::text is distinct from old.sala::text
+    or new.cena_id::text is distinct from old.cena_id::text
+    or new.visible_to_players is distinct from old.visible_to_players
+    or new.layer is distinct from old.layer
+    or new.initiative is distinct from old.initiative
+    or new.max_hp is distinct from old.max_hp
+  ) then
+    raise exception 'So o mestre da sala pode mudar a ficha, a cena, a visibilidade, a camada ou a iniciativa de um token';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists tokens_guard_ficha_link on public.tokens;
+create trigger tokens_guard_ficha_link
+before update on public.tokens
+for each row execute function public.tokens_guard_ficha_link();

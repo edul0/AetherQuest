@@ -1025,7 +1025,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       alert(`Não foi possível aplicar o dano: ${error?.message ?? "ficha não encontrada"}`);
       return;
     }
-    const result = applyCombatResourceChange((data as { dados: Record<string, any> }).dados, { target: "vida", operation: "damage", amount: request.amount, mitigation: request.mitigation });
+    const result = applyCombatResourceChange((data as { dados: Record<string, any> }).dados, { target: request.resource, operation: "damage", amount: request.amount, mitigation: request.mitigation });
     const { error: upError } = await supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.fichaId);
     if (upError) {
       alert(`Não foi possível aplicar o dano: ${upError.message}`);
@@ -1033,7 +1033,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     }
     window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: target.token.id, text: `-${result.entry.applied}`, tone: "damage" } }));
     // zerou a vida: o alvo cai no mapa
-    if (result.entry.before > 0 && result.entry.after === 0) {
+    if (request.resource === "vida" && result.entry.before > 0 && result.entry.after === 0) {
       const tags = Array.isArray(target.token.conditions) ? target.token.conditions : [];
       if (!tags.some((c) => c.toLowerCase().startsWith("caido"))) patchTokenConditionsRef.current?.(target.token.id, [...tags, "caido"]);
     }
@@ -2158,7 +2158,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                 <div key={request.id} className="aq-damage-request">
                   <span>
                     {/* nome do atacante e so o que o jogador declarou; o alvo vem da cena */}
-                    <b>{request.attackerName}</b> (jogador) acertou <b>{target ? target.name : "token fora da cena"}</b>: <strong>{request.amount}</strong> de dano{request.note ? ` (${request.note})` : ""}
+                    <b>{request.attackerName}</b> (jogador) acertou <b>{target ? target.name : "token fora da cena"}</b>: <strong>{request.amount}</strong> de dano{request.resource === "sanidade" ? " mental" : ""}{request.note ? ` (${request.note})` : ""}
                   </span>
                   <div>
                     <button type="button" className="aq-damage-apply" disabled={!target} onClick={() => void resolveDamageRequest(request, true)}>Aplicar</button>
