@@ -612,7 +612,8 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
 
     // golpe que zera a vida: o alvo cai no mapa e o chat lembra o teste de sobrevivencia
     let downNote = "";
-    if (hit && typeof beforeHp === "number" && beforeHp > 0 && afterHp === 0) {
+    // so quando o dano entrou de fato: pedido ao mestre ainda nao mudou a vida
+    if (hit && !damageRequested && typeof beforeHp === "number" && beforeHp > 0 && afterHp === 0) {
       const tags = Array.isArray(target.token.conditions) ? target.token.conditions : [];
       if (!tags.some((c) => c.toLowerCase().startsWith("caido"))) {
         void supabase.from("tokens").update({ conditions: [...tags, "caido"] }).eq("id", target.token.id).then(({ error }) => {
