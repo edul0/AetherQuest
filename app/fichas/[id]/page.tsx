@@ -406,6 +406,35 @@ export default function FichaPersonagemPage() {
     carregarFicha();
   }, [id]);
 
+  // dano e cura aplicados na mesa chegam aqui na hora; so os recursos vitais
+  // sao trocados, para nao apagar o que o jogador esta digitando
+  useEffect(() => {
+    if (!id) return;
+    const channel = supabase
+      .channel(`ficha_vital_${id}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "fichas", filter: `id=eq.${id}` }, (payload) => {
+        const remote = (payload.new as { dados?: Record<string, any> } | null)?.dados;
+        if (!remote || typeof remote !== "object") return;
+        setFicha((current: any) => {
+          if (!current) return current;
+          const cur = current.dados ?? {};
+          const next: Record<string, any> = { ...cur };
+          if (remote.status && JSON.stringify(remote.status) !== JSON.stringify(cur.status)) next.status = remote.status;
+          if (remote.combat_state !== undefined) next.combat_state = remote.combat_state;
+          if (Array.isArray(remote.combat_log)) next.combat_log = remote.combat_log;
+          if (remote.op2 && cur.op2) {
+            const r = remote.op2 as Record<string, any>;
+            next.op2 = { ...cur.op2, ...(r.pv ? { pv: r.pv } : {}), ...(r.pd ? { pd: r.pd } : {}) };
+          }
+          return JSON.stringify(next) === JSON.stringify(cur) ? current : { ...current, dados: next };
+        });
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [id]);
+
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && (modalOpenRef.current || selectionMenuRef.current)) {
