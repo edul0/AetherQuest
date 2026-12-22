@@ -6306,3 +6306,52 @@ div.aq-case-open { cursor: default; }
 .aq-hab-use:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 rgba(42, 33, 24, 0.5); }
 .aq-hab-use-msg { max-width: 12rem; text-align: right; font-size: 0.7rem; font-weight: 800; color: #1f5f34; }
 .aq-hab-use-msg[data-erro] { color: #8d2a20; }
+
+/* ---------- animacao de ritual na cor do elemento ---------- */
+.aq-spell {
+  position: fixed; inset: 0; z-index: 92; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(45% 45% at 50% 50%, color-mix(in srgb, var(--spell) 22%, transparent), transparent 70%);
+  animation: aq-spell-life 2600ms ease both;
+}
+.aq-spell-circle { grid-area: 1 / 1; width: min(70vmin, 26rem); overflow: visible; filter: drop-shadow(0 0 10px var(--spell-glow)) drop-shadow(0 0 28px var(--spell-glow)); animation: aq-spell-spin 2600ms cubic-bezier(0.3, 0, 0.2, 1) both; }
+.aq-spell-ring, .aq-spell-tri, .aq-spell-tick { fill: none; stroke: var(--spell); stroke-width: 2; stroke-linecap: round; }
+.aq-spell-ring { stroke-dasharray: 600; stroke-dashoffset: 600; animation: aq-spell-draw 900ms ease-out forwards; }
+.aq-spell-ring-thin { stroke-width: 1; animation-delay: 120ms; }
+.aq-spell-core { stroke-width: 3; animation-delay: 420ms; }
+.aq-spell-tri { stroke-width: 1.5; stroke-dasharray: 420; stroke-dashoffset: 420; animation: aq-spell-draw 800ms ease-out 260ms forwards; }
+.aq-spell-tri-b { animation-delay: 380ms; }
+.aq-spell-tick { stroke-width: 2.5; opacity: 0; animation: aq-spell-pop 300ms ease-out 700ms forwards; }
+.aq-spell-sparks { grid-area: 1 / 1; position: relative; width: 0; height: 0; }
+.aq-spell-sparks i {
+  position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 999px; background: var(--spell);
+  box-shadow: 0 0 10px var(--spell-glow), 0 0 20px var(--spell-glow); opacity: 0;
+  animation: aq-spell-burst 900ms cubic-bezier(0.1, 0.8, 0.3, 1) calc(1050ms + var(--d)) forwards;
+}
+.aq-spell-text { grid-area: 1 / 1; display: grid; justify-items: center; gap: 0.15rem; text-align: center; opacity: 0; animation: aq-spell-text 2600ms ease both; }
+.aq-spell-el { font-family: var(--font-osd, monospace); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.45em; text-transform: uppercase; color: var(--spell); text-shadow: 0 0 12px var(--spell-glow); }
+.aq-spell-text strong { font-family: var(--font-cinzel, serif); font-size: clamp(1.4rem, 5vw, 2.4rem); color: #fff6e6; text-shadow: 0 0 18px var(--spell-glow), 0 4px 18px rgba(0, 0, 0, 0.9); }
+.aq-spell-text small { font-family: var(--font-osd, monospace); font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255, 246, 230, 0.75); }
+@keyframes aq-spell-life { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes aq-spell-spin { 0% { transform: scale(0.6) rotate(-40deg); } 45% { transform: scale(1) rotate(0deg); } 100% { transform: scale(1.12) rotate(25deg); } }
+@keyframes aq-spell-draw { to { stroke-dashoffset: 0; } }
+@keyframes aq-spell-pop { from { opacity: 0; } to { opacity: 1; } }
+@keyframes aq-spell-burst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-34vmin) scale(0.3); } }
+@keyframes aq-spell-text { 0%, 30% { opacity: 0; transform: translateY(8px); } 45% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
+/* detalhes por elemento */
+.aq-spell[data-element="sangue"] .aq-spell-sparks i { border-radius: 50% 50% 50% 0; }
+.aq-spell[data-element="sangue"] { background: radial-gradient(50% 50% at 50% 50%, rgba(140, 0, 20, 0.35), transparent 70%); }
+.aq-spell[data-element="morte"] { background: radial-gradient(55% 55% at 50% 50%, rgba(0, 0, 0, 0.65), transparent 75%); }
+.aq-spell[data-element="morte"] .aq-spell-circle { animation-name: aq-spell-spin-slow; }
+@keyframes aq-spell-spin-slow { 0% { transform: scale(1.3) rotate(80deg); } 60% { transform: scale(1) rotate(0deg); } 100% { transform: scale(0.95) rotate(-4deg); } }
+.aq-spell[data-element="energia"] .aq-spell-circle { animation-name: aq-spell-spin, aq-spell-jitter; animation-duration: 2600ms, 90ms; animation-iteration-count: 1, infinite; }
+@keyframes aq-spell-jitter { 50% { translate: 1.5px -1px; } }
+.aq-spell[data-element="conhecimento"] .aq-spell-tick { stroke-width: 4; }
+.aq-spell[data-element="medo"] { animation-name: aq-spell-life, aq-spell-flash; animation-duration: 2600ms, 2600ms; mix-blend-mode: normal; }
+@keyframes aq-spell-flash { 0% { background-color: rgba(255, 255, 255, 0.9); } 6% { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .aq-spell, .aq-spell-circle, .aq-spell-text { animation: aq-spell-life 2600ms ease both !important; }
+  .aq-spell-ring, .aq-spell-tri { stroke-dashoffset: 0; animation: none; }
+  .aq-spell-tick { opacity: 1; animation: none; }
+  .aq-spell-sparks { display: none; }
+  .aq-spell-text { opacity: 1; }
+}
