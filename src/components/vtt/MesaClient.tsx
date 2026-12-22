@@ -445,6 +445,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const testActiveRef = useRef<TestRequest | null>(null);
   testActiveRef.current = testActive;
   const myFichaIdRef = useRef<string | null>(null);
+  // aparicao: o mestre apresenta uma criatura e todos veem a cena
+  const [threatReveal, setThreatReveal] = useState<{ key: number; name: string; img: string } | null>(null);
+  const showThreatRef = useRef<(tokenId: string) => void>(() => {});
   roleRef.current = role;
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -587,6 +590,10 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       })
       .on("broadcast", { event: "token_move" }, ({ payload }) => {
         window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: payload }));
+      })
+      .on("broadcast", { event: "threat_reveal" }, ({ payload }) => {
+        const tokenId = (payload as { tokenId?: unknown } | null)?.tokenId;
+        if (typeof tokenId === "string" && tokenId.length <= 80) showThreatRef.current(tokenId);
       })
       .on("broadcast", { event: "test_request" }, ({ payload }) => {
         if (roleRef.current === "mestre") return;
@@ -902,6 +909,33 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }, []);
 
   patchTokenConditionsRef.current = patchTokenConditions;
+
+  // so mostra o que este aparelho ja enxerga (token oculto para o jogador nao aparece)
+  showThreatRef.current = (tokenId: string) => {
+    const token = tokensRef.current.find((t) => t.id === tokenId);
+    if (!token) return;
+    const ficha = token.ficha_id ? fichasMap[token.ficha_id] : null;
+    const imgs = ficha?.dados?.token_images;
+    const img = imgs?.portrait || imgs?.side || token.avatar_url || ficha?.avatar_url || ficha?.dados?.avatar_url || imgs?.top || "";
+    setThreatReveal({ key: Date.now(), name: ficha?.nome_personagem || token.nome || "Algo", img });
+    playSfx("reveal");
+  };
+  useEffect(() => {
+    if (role !== "mestre") return;
+    const onReveal = (event: Event) => {
+      const tokenId = (event as CustomEvent<{ tokenId?: string }>).detail?.tokenId;
+      if (!tokenId) return;
+      showThreatRef.current(tokenId);
+      void combatChannelRef.current?.send({ type: "broadcast", event: "threat_reveal", payload: { tokenId } });
+    };
+    window.addEventListener("aq:threat-reveal", onReveal);
+    return () => window.removeEventListener("aq:threat-reveal", onReveal);
+  }, [role]);
+  useEffect(() => {
+    if (!threatReveal) return;
+    const timer = window.setTimeout(() => setThreatReveal(null), 4600);
+    return () => window.clearTimeout(timer);
+  }, [threatReveal]);
 
   const isMonsterEntry = useCallback((entry: OrderEntry | null | undefined) => entry?.ficha?.dados?.tipo_entidade === "monstro", []);
 
@@ -2199,6 +2233,19 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           {myFichaId && !fichaDrawerId ? (
             <button type="button" className="aq-my-ficha-btn" onClick={() => setFichaDrawerId(myFichaId)} aria-label="Abrir minha ficha">
               <ScrollText size={16} /> <span>Ficha</span>
+            </button>
+          ) : null}
+          {threatReveal ? (
+            <button type="button" key={threatReveal.key} className="aq-reveal" onClick={() => setThreatReveal(null)} aria-label={`Aparição: ${threatReveal.name}. Toque para fechar`}>
+              <span className="aq-reveal-osd" aria-hidden="true"><span className="aq-login-rec" />REC · SINAL INSTÁVEL</span>
+              {threatReveal.img ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="aq-reveal-img" src={threatReveal.img} alt="" />
+              ) : (
+                <span className="aq-reveal-img aq-reveal-noimg" aria-hidden="true">?</span>
+              )}
+              <span className="aq-reveal-kicker">Ameaça</span>
+              <span className={`${cinzel.className} aq-reveal-name`}>{threatReveal.name}</span>
             </button>
           ) : null}
           {turnBanner ? (

@@ -6266,3 +6266,38 @@ div.aq-case-open { cursor: default; }
 .aq-atk-resource button[data-on] { border-color: #e0b15a; color: #fff3d6; background: rgba(224, 177, 90, 0.16); }
 .aq-atk-resource button:last-child[data-on] { border-color: #9b7be0; background: rgba(120, 90, 200, 0.22); color: #efe6ff; }
 .aq-atk-resource { grid-column: 1 / -1; }
+
+/* ---------- aparicao: o mestre apresenta a criatura ---------- */
+.aq-reveal {
+  position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; align-content: center; gap: 0.4rem;
+  width: 100%; border: 0; padding: 1rem; cursor: pointer; color: #f3e6c8; text-align: center;
+  background: radial-gradient(70% 60% at 50% 45%, rgba(40, 0, 0, 0.92), #000 75%);
+  animation: aq-reveal-in 4.6s steps(1, end) both, aq-reveal-fade 4.6s ease both;
+  font-family: var(--font-osd, monospace);
+}
+.aq-reveal::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 3px); }
+.aq-reveal::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.85)); }
+.aq-reveal-osd { position: absolute; top: calc(1.2rem + env(safe-area-inset-top)); left: 1.2rem; display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; letter-spacing: 0.2em; color: #f1ece0; text-shadow: 0 0 6px rgba(255, 255, 255, 0.4); }
+.aq-reveal-img {
+  position: relative; z-index: 1; width: min(62vw, 22rem); aspect-ratio: 3 / 4; object-fit: cover; object-position: top;
+  filter: grayscale(0.35) contrast(1.35) brightness(0.9) sepia(0.25);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 30px 80px rgba(0, 0, 0, 0.9);
+  animation: aq-reveal-glitch 4.6s linear both;
+}
+.aq-reveal-noimg { display: grid; place-items: center; background: #0d0a0b; font-size: 6rem; color: #5a1a1a; }
+.aq-reveal-kicker { position: relative; z-index: 1; margin-top: 0.8rem; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.5em; text-transform: uppercase; color: #d33b2c; text-shadow: 0 0 12px rgba(211, 59, 44, 0.7); }
+.aq-reveal-name { position: relative; z-index: 1; font-size: clamp(2.2rem, 8vw, 4.4rem); font-weight: 900; letter-spacing: 0.06em; line-height: 1; text-shadow: 3px 0 rgba(255, 0, 40, 0.45), -3px 0 rgba(0, 200, 255, 0.35), 0 8px 30px rgba(0, 0, 0, 0.9); animation: aq-reveal-name 4.6s ease both; }
+@keyframes aq-reveal-fade { 0% { opacity: 0; } 4% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes aq-reveal-in { 0% { background-color: #fff; } 2% { background-color: transparent; } }
+@keyframes aq-reveal-glitch {
+  0% { opacity: 0; transform: scale(1.25); clip-path: inset(48% 0 48% 0); }
+  6% { opacity: 1; clip-path: inset(0 0 0 0); transform: scale(1.12) translateX(-6px); }
+  8% { transform: scale(1.1) translateX(5px); filter: grayscale(1) contrast(2) brightness(1.4); }
+  10% { transform: scale(1.08); filter: grayscale(0.35) contrast(1.35) brightness(0.9) sepia(0.25); }
+  55% { clip-path: inset(0 0 0 0); transform: scale(1.02); }
+  56% { clip-path: inset(30% 0 40% 0); transform: translateX(10px) scale(1.02); }
+  57% { clip-path: inset(0 0 0 0); transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+@keyframes aq-reveal-name { 0%, 12% { opacity: 0; letter-spacing: 0.4em; } 30% { opacity: 1; letter-spacing: 0.06em; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .aq-reveal, .aq-reveal-img, .aq-reveal-name { animation: aq-reveal-fade 4.6s ease both; } }

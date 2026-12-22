@@ -2,7 +2,7 @@
 
 import { conditionName } from "@/src/lib/combatConditions";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X, ScrollText, Swords } from "lucide-react";
+import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X, ScrollText, Swords, Sparkles } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
 import { distanceToSegment, pointInPolygon, visibilityPolygon, type Wall } from "@/src/lib/visibility";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
@@ -2325,6 +2325,12 @@ export default function PixiVTTCanvas({
                       label: token.visible_to_players === false ? "Revelar" : "Ocultar",
                       icon: token.visible_to_players === false ? <Eye size={17} /> : <EyeOff size={17} />,
                       run: () => void patchToken(token.id, { visible_to_players: token.visible_to_players === false }),
+                    },
+                    {
+                      key: "reveal",
+                      label: "Aparição",
+                      icon: <Sparkles size={17} />,
+                      run: () => window.dispatchEvent(new CustomEvent("aq:threat-reveal", { detail: { tokenId: token.id } })),
                     },
                     {
                       key: "down",

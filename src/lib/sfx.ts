@@ -17,7 +17,8 @@ export type SfxName =
   | "hit"
   | "miss"
   | "ping"
-  | "turn";
+  | "turn"
+  | "reveal";
 
 const STORAGE_KEY = "aq:sound";
 
@@ -133,6 +134,15 @@ const RECIPES: Record<SfxName, (c: AudioContext, t: number) => void> = {
     // acorde maior brilhante, como moeda de ouro caindo
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, t + i * 0.06, f, "triangle", 0.12, 1.1));
     tone(c, t, 2093, "sine", 0.05, 1.4);
+  },
+  reveal: (c, t) => {
+    // estalo de fita + zumbido grave que sobe e um guincho dissonante
+    burst(c, t, 2400, 0.7, 0.22, 0.18, "highpass");
+    tone(c, t, 55, "sawtooth", 0.12, 2.2, 49);
+    tone(c, t + 0.05, 58, "sawtooth", 0.1, 2.2, 52);
+    tone(c, t + 0.35, 880, "triangle", 0.035, 1.4, 940);
+    tone(c, t + 0.38, 932, "triangle", 0.03, 1.4, 990);
+    burst(c, t + 0.4, 400, 1, 0.08, 1.6, "lowpass");
   },
   fumble: (c, t) => {
     // descida grave e dissonante
