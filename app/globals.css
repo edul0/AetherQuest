@@ -5116,7 +5116,7 @@ html[data-embed] main { padding-top: 0.4rem; }
 
 /* topo: titulo do caso */
 .aq-hud-brand { position: relative; }
-.aq-hud-brand::before { content: "CASO"; position: absolute; left: 50%; top: -0.55rem; transform: translateX(-50%); border-radius: 4px; background: #8a1c24; padding: 0 0.35rem; color: #ffd9d2; font-size: 0.42rem; font-weight: 900; letter-spacing: 0.22em; line-height: 0.95rem; }
+.aq-hud-brand::before { content: "SESSÃO"; position: absolute; left: 50%; top: -0.55rem; transform: translateX(-50%); border-radius: 4px; background: #8a1c24; padding: 0 0.35rem; color: #ffd9d2; font-size: 0.42rem; font-weight: 900; letter-spacing: 0.22em; line-height: 0.95rem; }
 
 /* cenas: abas de pasta */
 .aq-vtt-strip .aq-vtt-chip { border-radius: 10px 10px 3px 3px !important; border-bottom-width: 2px !important; }
