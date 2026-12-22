@@ -412,6 +412,15 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const [combat, setCombat] = useState<CombatState>(IDLE_COMBAT);
   const [rollingInit, setRollingInit] = useState(false);
   const [damageRequests, setDamageRequests] = useState<SafeDamageRequest[]>([]);
+  // mestre: aceitar sozinho o dano que os jogadores causam (guardado neste aparelho)
+  const [autoDamage, setAutoDamage] = useState(false);
+  useEffect(() => {
+    try { setAutoDamage(window.localStorage.getItem("aq:auto-damage") === "1"); } catch { /* sem storage: fica manual */ }
+  }, []);
+  const toggleAutoDamage = (next: boolean) => {
+    setAutoDamage(next);
+    try { window.localStorage.setItem("aq:auto-damage", next ? "1" : "0"); } catch { /* ignora */ }
+  };
   // entrada do jogador: ele pede, o mestre aceita e coloca o personagem na cena
   const [fichaRequests, setFichaRequests] = useState<Array<{ id: string; fichaId: string; nome: string; sistema: string }>>([]);
   const [fichaRequestState, setFichaRequestState] = useState<null | "pending" | "accepted" | "refused">(null);
@@ -1015,6 +1024,14 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     }
     window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: target.token.id, text: `-${result.entry.applied}`, tone: "damage" } }));
   }, [resolveDamageTarget]);
+
+  // dano automatico: cada pedido com alvo na cena e aplicado assim que chega
+  useEffect(() => {
+    if (role !== "mestre" || !autoDamage || !damageRequests.length) return;
+    for (const request of damageRequests) {
+      if (resolveDamageTarget(request)) void resolveDamageRequest(request, true);
+    }
+  }, [autoDamage, damageRequests, resolveDamageRequest, resolveDamageTarget, role]);
 
   const endMyTurn = useCallback(() => {
     const salaId = salaAtiva?.id;
@@ -2111,6 +2128,10 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           ) : null}
           {role === "mestre" && damageRequests.length ? (
             <div className="aq-damage-requests" role="region" aria-label="Danos aguardando o mestre">
+              <label className="aq-damage-auto">
+                <input type="checkbox" checked={autoDamage} onChange={(event) => toggleAutoDamage(event.target.checked)} />
+                Aceitar sempre o dano dos jogadores
+              </label>
               {damageRequests.map((request) => {
                 const target = resolveDamageTarget(request);
                 return (
@@ -2454,6 +2475,16 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                         </Button>
                       </div>
                     </div>
+
+                    {role === "mestre" ? (
+                      <label className="aq-damage-auto aq-damage-auto-menu">
+                        <input type="checkbox" checked={autoDamage} onChange={(event) => toggleAutoDamage(event.target.checked)} />
+                        <span>
+                          Aceitar sempre o dano dos jogadores
+                          <small>Desligado, cada golpe num monstro espera você tocar em Aplicar.</small>
+                        </span>
+                      </label>
+                    ) : null}
                     
                     <div className="flex gap-2">
                       <Button 
