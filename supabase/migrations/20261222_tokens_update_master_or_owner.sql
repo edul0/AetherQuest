@@ -144,3 +144,60 @@ with check (
     )
   )
 );
+
+-- Ligar token a ficha: algumas regras de fichas dao ao mestre acesso a toda
+-- ficha ligada a um token da sala dele. Entao so vale ligar uma ficha que e de
+-- quem liga, que ja esta nesta sala ou cujo dono e membro desta sala.
+create or replace function public.tokens_guard_ficha_target()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  room text;
+begin
+  if new.ficha_id is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and new.ficha_id is not distinct from old.ficha_id then
+    return new;
+  end if;
+
+  room := coalesce(
+    new.sala::text,
+    (select c.sala_id::text from public.cenas c where c.id::text = new.cena_id::text)
+  );
+
+  if not exists (
+    select 1 from public.fichas f
+    where f.id::text = new.ficha_id::text
+      and (
+        f.user_id = auth.uid()
+        or (room is not null and f.sala_id::text = room)
+        or (room is not null and exists (
+          select 1 from public.sala_membros sm
+          where sm.sala_id::text = room and sm.user_id = f.user_id
+        ))
+      )
+  ) then
+    raise exception 'Esta ficha nao pertence a esta sala nem a um membro dela';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists tokens_guard_ficha_target on public.tokens;
+create trigger tokens_guard_ficha_target
+before insert or update on public.tokens
+for each row execute function public.tokens_guard_ficha_target();
+
+-- Excluir ficha: so o dono. A regra antiga deixava o mestre apagar qualquer
+-- ficha ligada a um token da sala dele.
+drop policy if exists fichas_delete_owner_or_room_master on public.fichas;
+drop policy if exists fichas_delete_owner on public.fichas;
+create policy fichas_delete_owner
+on public.fichas
+for delete
+to authenticated
+using (user_id = (select auth.uid()));
