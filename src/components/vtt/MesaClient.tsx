@@ -555,8 +555,13 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       return;
     }
 
-    const channel = supabase
-      .channel(`combat-fx:${salaAtiva.id}`)
+    // canal privado (so membros da sala entram e enviam, conferido pelo banco);
+    // se o banco ainda nao tem a migracao 20261223, volta para o canal publico
+    let disposed = false;
+    let fellBack = false;
+    const salaId = salaAtiva.id;
+    const build = (isPrivate: boolean) => supabase
+      .channel(`combat-fx:${salaId}`, isPrivate ? { config: { private: true } } : undefined)
       .on("broadcast", { event: "cinematic_attack" }, ({ payload }) => {
         const safe = sanitizeCombatPayload(payload);
         if (safe) playCombatFx(safe);
@@ -644,12 +649,41 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         const safe = sanitizeCombatState(payload);
         if (!safe || safe.updatedAt > Date.now() + 60_000) return;
         setCombat((current) => (safe.updatedAt >= current.updatedAt ? safe : current));
-      })
-      .subscribe();
+      });
+
+    let channel = build(true);
+    let attempts = 0;
+    let retryTimer: number | undefined;
+    // quem acabou de entrar pode chegar antes de virar membro: tenta o privado
+    // algumas vezes antes de cair no publico (senao ficaria separado da mesa)
+    const subscribe = (ch: ReturnType<typeof build>, isPrivate: boolean) =>
+      ch.subscribe((status) => {
+        if (!isPrivate || disposed || fellBack) return;
+        if (status !== "CHANNEL_ERROR" && status !== "TIMED_OUT") return;
+        attempts += 1;
+        void supabase.removeChannel(ch);
+        if (attempts < 4) {
+          retryTimer = window.setTimeout(() => {
+            if (disposed) return;
+            channel = build(true);
+            combatChannelRef.current = channel;
+            subscribe(channel, true);
+          }, 1500 * attempts);
+          return;
+        }
+        fellBack = true;
+        console.warn("[mesa] canal privado recusado (rode a migracao 20261223); usando o canal publico");
+        channel = build(false);
+        combatChannelRef.current = channel;
+        subscribe(channel, false);
+      });
+    subscribe(channel, true);
 
     combatChannelRef.current = channel;
 
     return () => {
+      disposed = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
       combatChannelRef.current = null;
       supabase.removeChannel(channel);
     };
