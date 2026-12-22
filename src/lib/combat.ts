@@ -98,7 +98,9 @@ export function rollDiceExpression(input: string): DiceRollResult {
 }
 
 export function getCombatResource(dados: Record<string, any> | null | undefined, key: CombatResourceKey): CombatResource {
-  const resource = dados?.status?.[key] ?? DEFAULT_RESOURCE;
+  const op2Key = key === "vida" ? "pv" : key === "sanidade" ? "pd" : null;
+  const op2Res = op2Key ? dados?.op2?.[op2Key] : null;
+  const resource = (op2Res && Number(op2Res.max) > 0 ? op2Res : null) ?? dados?.status?.[key] ?? DEFAULT_RESOURCE;
   const max = Math.max(0, Number(resource.max ?? 0));
   const atual = clampNumber(Number(resource.atual ?? max), 0, max);
   return { atual, max };
@@ -145,9 +147,16 @@ export function applyCombatResourceChange(dados: Record<string, any> | null | un
   };
   const previousLog = Array.isArray(baseDados.combat_log) ? baseDados.combat_log : [];
 
+  // Ordem 2: a ficha le PV/PD de dados.op2 e reescreve status a partir dele;
+  // sem isto o dano da mesa sumia no proximo salvamento da ficha
+  const op2Key = input.target === "vida" ? "pv" : input.target === "sanidade" ? "pd" : null;
+  const op2 = baseDados.op2 && typeof baseDados.op2 === "object" ? (baseDados.op2 as Record<string, any>) : null;
+  const nextOp2 = op2 && op2Key ? { ...op2, [op2Key]: { ...(op2[op2Key] ?? {}), atual: after, max: current.max } } : op2;
+
   return {
     nextDados: {
       ...baseDados,
+      ...(nextOp2 ? { op2: nextOp2 } : {}),
       status: nextStatus,
       combat_state: state,
       combat_log: [entry, ...previousLog].slice(0, 25),
