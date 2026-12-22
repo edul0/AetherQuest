@@ -44,6 +44,11 @@ const InitiativeTracker = dynamic(() => import("@/src/components/vtt/Initiativet
 
 type MesaRole = "mestre" | "jogador" | null;
 
+// Transicao: enquanto a migracao 20261223 (canal privado) nao estiver confirmada
+// no banco, a mesa pode voltar ao canal publico. Defina
+// NEXT_PUBLIC_TABLE_CHANNEL_PUBLIC_FALLBACK=0 (ou mude o padrao abaixo) depois.
+const ALLOW_PUBLIC_TABLE_CHANNEL = process.env.NEXT_PUBLIC_TABLE_CHANNEL_PUBLIC_FALLBACK !== "0";
+
 type Sala = {
   id: string;
   nome: string;
@@ -659,6 +664,10 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     const subscribe = (ch: ReturnType<typeof build>, isPrivate: boolean) =>
       ch.subscribe((status) => {
         if (!isPrivate || disposed || fellBack) return;
+        if (status === "SUBSCRIBED") {
+          attempts = 0;
+          return;
+        }
         if (status !== "CHANNEL_ERROR" && status !== "TIMED_OUT") return;
         attempts += 1;
         void supabase.removeChannel(ch);
@@ -669,6 +678,12 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             combatChannelRef.current = channel;
             subscribe(channel, true);
           }, 1500 * attempts);
+          return;
+        }
+        if (!ALLOW_PUBLIC_TABLE_CHANNEL) {
+          // falha fechada: sem canal privado, a mesa fica sem tempo real
+          combatChannelRef.current = null;
+          console.error("[mesa] canal privado recusado; tempo real da mesa desligado");
           return;
         }
         fellBack = true;
