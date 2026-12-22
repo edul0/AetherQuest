@@ -119,3 +119,28 @@ drop trigger if exists tokens_guard_ficha_link on public.tokens;
 create trigger tokens_guard_ficha_link
 before update on public.tokens
 for each row execute function public.tokens_guard_ficha_link();
+
+-- Criar token: so o mestre. No app o jogador nunca cria token; o dele entra
+-- quando o mestre aceita a ficha. A regra antiga deixava qualquer membro criar.
+drop policy if exists tokens_insert_room_participant on public.tokens;
+drop policy if exists tokens_insert_room_master on public.tokens;
+
+create policy tokens_insert_room_master
+on public.tokens
+for insert
+to authenticated
+with check (
+  exists (
+    select 1 from public.salas s
+    where s.id::text = tokens.sala::text
+      and s.user_id = (select auth.uid())
+  )
+  and (
+    tokens.cena_id is null
+    or exists (
+      select 1 from public.cenas c
+      where c.id::text = tokens.cena_id::text
+        and c.sala_id::text = tokens.sala::text
+    )
+  )
+);
