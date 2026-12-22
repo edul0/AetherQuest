@@ -199,3 +199,26 @@ on public.fichas
 for delete
 to authenticated
 using (user_id = (select auth.uid()));
+
+-- Dono e sala da ficha: so o dono muda. Sem isto, quem pode editar a ficha de
+-- outro (o mestre, por regras antigas) trocaria o dono para si e depois apagaria.
+create or replace function public.fichas_guard_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if old.user_id is distinct from auth.uid()
+     and (new.user_id is distinct from old.user_id or new.sala_id::text is distinct from old.sala_id::text)
+  then
+    raise exception 'So o dono pode mudar o dono ou a sala da ficha';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists fichas_guard_owner on public.fichas;
+create trigger fichas_guard_owner
+before update on public.fichas
+for each row execute function public.fichas_guard_owner();
