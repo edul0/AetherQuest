@@ -1,6 +1,7 @@
 "use client";
 import { rangeMeters, tokenDistanceMeters } from "@/src/lib/combatConditions";
 import { stepTowards } from "@/src/lib/visibility";
+import { detectElement, type ElementKey } from "@/src/lib/elements";
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
@@ -70,6 +71,8 @@ export type CinematicCombatPayload = {
   targetMaxHp?: number;
   crit?: boolean;
   damageNote?: string;
+  /** elemento do golpe (cor do aviso de combate) */
+  element?: ElementKey;
   at: string;
 };
 
@@ -640,6 +643,13 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         : ` ${alvo} chegou a 0 de Sanidade.`;
     }
 
+    // cor do golpe: tipo do dano, senao o elemento da criatura, senao a arma
+    const armaAtual = (Array.isArray(fichaEfetiva.dados?.armas) ? (fichaEfetiva.dados.armas as Array<Record<string, any>>) : []).find((x, i) => String(x.id ?? i) === selectedWeapon);
+    const attackElement =
+      detectElement(damageType) ??
+      detectElement(String(fichaEfetiva.dados?.elemento ?? "")) ??
+      detectElement(`${armaAtual?.nome ?? ""} ${armaAtual?.notas ?? ""}`);
+
     const payload: CinematicCombatPayload = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       attackerTokenId: token.id,
@@ -665,6 +675,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       targetMaxHp: target.ficha.dados?.status?.vida?.max,
       crit: isCrit,
       damageNote: typed.note || undefined,
+      element: attackElement ?? undefined,
       at: new Date().toISOString(),
     };
 

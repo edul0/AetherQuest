@@ -6355,3 +6355,12 @@ div.aq-case-open { cursor: default; }
   .aq-spell-sparks { display: none; }
   .aq-spell-text { opacity: 1; }
 }
+
+/* golpe com elemento: aviso na cor e um clarao nas bordas da tela */
+.aq-combat-toast[data-element] { border-color: var(--el) !important; box-shadow: 0 0 0 1px var(--el), 0 0 28px var(--el-glow), 0 18px 40px -16px rgba(0, 0, 0, 0.9) !important; }
+.aq-combat-toast[data-element] .aq-combat-toast-result { color: #fff6e6; text-shadow: 0 0 10px var(--el-glow); }
+.aq-combat-toast-el { display: inline-block; margin-bottom: 0.15rem; padding: 0.05rem 0.45rem; border-radius: 3px; background: var(--el); color: #120c0c; font-size: 0.6rem; font-weight: 900; letter-spacing: 0.28em; text-transform: uppercase; }
+.aq-combat-toast[data-element="morte"] .aq-combat-toast-el { color: #f4f4f4; background: #2a2a2a; box-shadow: 0 0 0 1px #9a9a9a; }
+.aq-el-flash { position: fixed; inset: 0; z-index: 69; pointer-events: none; box-shadow: inset 0 0 18vmin var(--el-glow); animation: aq-el-flash 900ms ease-out both; }
+@keyframes aq-el-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .aq-el-flash { animation-duration: 1ms; opacity: 0; } }

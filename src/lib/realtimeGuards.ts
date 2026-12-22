@@ -1,3 +1,4 @@
+import { isElementKey } from "@/src/lib/elements";
 // ─────────────────────────────────────────────────────────────────────────
 // Eventos ao vivo (broadcast) chegam de outros clientes: nada e confiavel.
 // Cada validador confere tipos, limita tamanhos/faixas e devolve null para
@@ -52,6 +53,7 @@ export function sanitizeCombatPayload(raw: unknown): CinematicCombatPayload | nu
     targetMaxHp: optNum(e.targetMaxHp, 0, 99999),
     crit: e.crit === true,
     damageNote: str(e.damageNote, 80) ?? undefined,
+    element: isElementKey(e.element) ? e.element : undefined,
     at: str(e.at, 40) ?? new Date().toISOString(),
   };
 }

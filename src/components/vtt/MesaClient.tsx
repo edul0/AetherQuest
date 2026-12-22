@@ -4,7 +4,7 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import CombatHud from "@/src/components/vtt/CombatHud";
 import SpellFx from "@/src/components/fx/SpellFx";
-import { sanitizeSpellCast, type SpellCast } from "@/src/lib/elements";
+import { ELEMENTS, sanitizeSpellCast, type SpellCast } from "@/src/lib/elements";
 import { withFreshSession } from "@/src/lib/supabase";
 import { endTurnTags, gameConditions, sameTags, startTurnTags } from "@/src/lib/combatConditions";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
@@ -322,6 +322,7 @@ function templateFichaDados(tpl: MonsterTemplate) {
 function monsterFichaDados(monster: BestiaryMonster) {
   const art = monsterImage(monster);
   return {
+    ...(monster.elemento ? { elemento: monster.elemento } : {}),
     classe_custom: monster.tipo,
     trilha_custom: monster.vd ? `VD ${monster.vd} · ${monster.tamanho}` : `Ameaça ${monster.ameaca}`,
     gostos: `${monster.resumo}${monster.credito ? ` ${monster.credito}.` : ""}`,
@@ -2278,9 +2279,19 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               })}
             </div>
           ) : null}
+          {combatFx?.hit && combatFx.element ? (
+            <div key={`flash-${combatFx.id}`} className="aq-el-flash" aria-hidden="true" style={{ "--el-glow": ELEMENTS[combatFx.element].glow } as React.CSSProperties} />
+          ) : null}
           {combatFx ? (
-            <div className="pointer-events-none fixed inset-x-0 bottom-[12vh] z-[70] flex justify-center px-4">
-              <div className="aq-combat-toast" data-hit={combatFx.hit} data-crit={Boolean(combatFx.crit)}>
+            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(12vh+7.5rem)] z-[120] flex justify-center px-4">
+              <div
+                className="aq-combat-toast"
+                data-hit={combatFx.hit}
+                data-crit={Boolean(combatFx.crit)}
+                data-element={combatFx.element ?? undefined}
+                style={combatFx.element ? ({ "--el": ELEMENTS[combatFx.element].color, "--el-glow": ELEMENTS[combatFx.element].glow } as React.CSSProperties) : undefined}
+              >
+                {combatFx.element ? <span className="aq-combat-toast-el">{ELEMENTS[combatFx.element].label}</span> : null}
                 <span className="aq-combat-toast-names">{combatFx.attackerName} <span className="opacity-60">→</span> {combatFx.targetName}</span>
                 <span className="aq-combat-toast-result">
                   {combatFx.hit ? `${combatFx.attackTotal} vs DEF ${combatFx.defense} · ${combatFx.appliedDamage} de dano` : `${combatFx.attackTotal} vs DEF ${combatFx.defense} · errou`}
