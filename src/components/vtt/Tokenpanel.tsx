@@ -7,7 +7,7 @@ import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
 import { ORDEM1_PRESET_KEY, rollOrdem1Skill } from "@/src/lib/ordem1";
 import { applyDamageType, multiplyDice, parseCritical, splitDamage } from "@/src/lib/attack";
-import { OP2_PRESET_KEY, normalizeOp2, rollOp2Test, type Die } from "@/src/lib/op2";
+import { OP2_PRESET_KEY, normalizeOp2, rollOp2Test, survivalDt, type Die } from "@/src/lib/op2";
 import { Token, FichaVTTSnapshot } from "@/src/lib/types";
 import {
   X,
@@ -282,6 +282,23 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     return { text: out ? `Fora do alcance: ${fmt(dist)} (alcança ${fmt(reach)})` : `${fmt(dist)} · no alcance (${fmt(reach)})`, out, dist, reach: reach as number | null };
   }, [attackSkill, cinematicTargetId, combatTargets, fichaEfetiva, gridSize, selectedWeapon, token]);
 
+  const pickWeapon = useCallback((arma: Record<string, any>, key: string) => {
+    setSelectedWeapon(key);
+    const skill = String(arma.habilidade ?? "");
+    // pericia da arma; sem ela, o alcance decide (adjacente = Luta)
+    setAttackSkill(/luta|for/i.test(skill) ? "Luta" : /pontaria|agi/i.test(skill) ? "Pontaria" : /adjacente/i.test(String(arma.alcance ?? "")) ? "Luta" : "Pontaria");
+    if (arma.dano) setDamageFormula(String(arma.dano));
+    setAttackCrit(String(arma.critico ?? "20/x2"));
+  }, []);
+
+  // ao abrir o ataque sem arma escolhida, ja pega a primeira da ficha:
+  // sem isso o campo de dano vinha vazio e o golpe era recusado
+  useEffect(() => {
+    if (!showAttackBuilder || selectedWeapon || damageFormula.trim()) return;
+    const armas = Array.isArray(fichaEfetiva?.dados?.armas) ? (fichaEfetiva!.dados.armas as Array<Record<string, any>>) : [];
+    if (armas.length) pickWeapon(armas[0], String(armas[0].id ?? 0));
+  }, [damageFormula, fichaEfetiva, pickWeapon, selectedWeapon, showAttackBuilder]);
+
   // deslocamento da ficha ("9m", 9 ou "6 quadrados"); sem dado, 9 m
   const moveMeters = useMemo(() => {
     const raw = fichaEfetiva?.dados?.deslocamento ?? (fichaEfetiva?.dados?.status as Record<string, unknown> | undefined)?.deslocamento;
@@ -342,6 +359,9 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     setLastCombatResult("");
     setCinematicTargetId("");
     setShowAttackBuilder(false);
+    // arma e dano sao do atacante: trocar de token comeca do zero
+    setSelectedWeapon(null);
+    setDamageFormula("");
   }, [token?.id]);
 
   useEffect(() => {
@@ -590,6 +610,21 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       }
     }
 
+    // golpe que zera a vida: o alvo cai no mapa e o chat lembra o teste de sobrevivencia
+    let downNote = "";
+    if (hit && typeof beforeHp === "number" && beforeHp > 0 && afterHp === 0) {
+      const tags = Array.isArray(target.token.conditions) ? target.token.conditions : [];
+      if (!tags.some((c) => c.toLowerCase().startsWith("caido"))) {
+        void supabase.from("tokens").update({ conditions: [...tags, "caido"] }).eq("id", target.token.id).then(({ error }) => {
+          if (!error) window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: { cenaId: target.token.cena_id, tokenId: target.token.id } }));
+        });
+      }
+      const alvo = target.ficha.nome_personagem || target.token.nome || "O alvo";
+      downNote = target.ficha.sistema_preset === OP2_PRESET_KEY
+        ? ` ${alvo} caiu a 0 PV: teste de Ferimento (Vigor) DT ${survivalDt(Number(target.ficha.dados?.op2?.testesFerimento) || 0)}.`
+        : ` ${alvo} caiu a 0 de vida.`;
+    }
+
     const payload: CinematicCombatPayload = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       attackerTokenId: token.id,
@@ -630,7 +665,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         {
           sala_id: salaId,
           content: hit
-            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${typed.note ? ` (${typed.note})` : ""}.`
+            ? `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}.${isCrit ? " CRÍTICO!" : ""} Dano ${payload.damageFormula}=${payload.damageTotal}, aplicado ${appliedDamage}${typed.note ? ` (${typed.note})` : ""}.${downNote}`
             : `${payload.attackerName} atacou ${payload.targetName}: ${payload.attackFormula}=${payload.attackTotal} vs ${op2Roll ? "DT" : "DEF"} ${defense}. Errou.`,
         },
       ]),
@@ -814,14 +849,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                               className="aq-weapon-chip"
                               data-active={selectedWeapon === key}
                               title={`${arma.nome}: ${arma.dano ?? "?"} · crítico ${arma.critico ?? "20"}`}
-                              onClick={() => {
-                                setSelectedWeapon(key);
-                                const skill = String(arma.habilidade ?? "");
-                                // pericia da arma; sem ela, o alcance decide (adjacente = Luta)
-                                setAttackSkill(/luta|for/i.test(skill) ? "Luta" : /pontaria|agi/i.test(skill) ? "Pontaria" : /adjacente/i.test(String(arma.alcance ?? "")) ? "Luta" : "Pontaria");
-                                if (arma.dano) setDamageFormula(String(arma.dano));
-                                setAttackCrit(String(arma.critico ?? "20/x2"));
-                              }}
+                              onClick={() => pickWeapon(arma, key)}
                             >
                               <span>{arma.nome}</span>
                               <em>{arma.dano}</em>
