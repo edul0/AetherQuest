@@ -448,6 +448,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   // aparicao: o mestre apresenta uma criatura e todos veem a cena
   const [threatReveal, setThreatReveal] = useState<{ key: number; name: string; img: string } | null>(null);
   const showThreatRef = useRef<(tokenId: string) => void>(() => {});
+  const lastRevealAtRef = useRef(0);
   roleRef.current = role;
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -592,8 +593,16 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: payload }));
       })
       .on("broadcast", { event: "threat_reveal" }, ({ payload }) => {
+        // o canal nao prova quem mandou: o mestre ignora e cada aparelho aceita
+        // no maximo uma aparicao a cada 8 s (ninguem prende a tela de outro)
+        if (roleRef.current === "mestre") return;
+        const now = Date.now();
+        if (now - lastRevealAtRef.current < 8000) return;
         const tokenId = (payload as { tokenId?: unknown } | null)?.tokenId;
-        if (typeof tokenId === "string" && tokenId.length <= 80) showThreatRef.current(tokenId);
+        if (typeof tokenId === "string" && tokenId.length <= 80) {
+          lastRevealAtRef.current = now;
+          showThreatRef.current(tokenId);
+        }
       })
       .on("broadcast", { event: "test_request" }, ({ payload }) => {
         if (roleRef.current === "mestre") return;
