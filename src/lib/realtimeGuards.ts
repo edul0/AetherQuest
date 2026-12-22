@@ -77,6 +77,7 @@ export type SafeDamageRequest = {
   attackerName: string;
   targetName: string;
   note: string;
+  resource: "vida" | "sanidade";
 };
 
 // pedido de dano vindo de um jogador: so vira acao depois do clique do mestre
@@ -97,5 +98,6 @@ export function sanitizeDamageRequest(raw: unknown): SafeDamageRequest | null {
     attackerName: str(e.attackerName, 60) ?? "Jogador",
     targetName: str(e.targetName, 60) ?? "Alvo",
     note: str(e.note, 80) ?? "",
+    resource: e.resource === "sanidade" ? "sanidade" : "vida",
   };
 }
