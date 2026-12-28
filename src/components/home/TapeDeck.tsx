@@ -55,6 +55,12 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  // link do APK so no navegador do Android (dentro do app ele ja esta instalado)
+  const [showApk, setShowApk] = useState(false);
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    setShowApk(/Android/i.test(ua) && !/AetherQuestApp/.test(ua));
+  }, []);
   const [authMsg, setAuthMsg] = useState("");
   const emailRef = useRef<HTMLInputElement>(null);
   const tapeRef = useRef<HTMLButtonElement>(null);
@@ -391,6 +397,11 @@ export default function TapeDeck({ titleClass, osdClass, going, onGo }: TapeDeck
                     </button>
                   );
                 })}
+                {showApk ? (
+                  <a className="aq-tv-apk" href="/download/aetherquest.apk" download tabIndex={state === "on" ? 0 : -1}>
+                    Baixar o app para Android
+                  </a>
+                ) : null}
               </nav>
             )}
           </div>

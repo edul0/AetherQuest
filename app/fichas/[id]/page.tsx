@@ -1028,6 +1028,13 @@ export default function FichaPersonagemPage() {
   // dado da descricao (ex.: 2d8+2), salva a ficha e avisa no chat da mesa
   const [usoMsg, setUsoMsg] = useState<{ id: number; text: string; erro?: boolean } | null>(null);
   const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
+  // aviso curto no rodape da ficha (ex.: faltou PD), some sozinho
+  const [avisoFicha, setAvisoFicha] = useState("");
+  useEffect(() => {
+    if (!avisoFicha) return;
+    const t = window.setTimeout(() => setAvisoFicha(""), 3200);
+    return () => window.clearTimeout(t);
+  }, [avisoFicha]);
   const usarHabilidade = async (habilidade: { id: number; nome?: string; dado?: string; desc?: string; subcat?: string }) => {
     if (!ficha || !id) return;
     const custoMatch = String(habilidade.dado ?? "").match(/(\d+)\s*PE/i);
@@ -1260,7 +1267,7 @@ export default function FichaPersonagemPage() {
               // Ordem 2: o custo vem da descricao ("2 PD"); sem PD suficiente, nao usa
               const custo = Number(h.desc.match(/(\d+)\s*PD/i)?.[1] ?? 0);
               if (custo > 0 && op2Data.pd.atual < custo) {
-                window.alert(`Faltam PD: precisa de ${custo}, tem ${op2Data.pd.atual}.`);
+                setAvisoFicha(`Faltam PD para ${h.nome || "esta habilidade"}: precisa de ${custo}, tem ${op2Data.pd.atual}.`);
                 return;
               }
               if (custo > 0) setOp2({ ...op2Data, pd: { ...op2Data.pd, atual: op2Data.pd.atual - custo } });
@@ -1923,6 +1930,7 @@ export default function FichaPersonagemPage() {
       <DiceRoll3D event={diceFx} />
 
       {spellFx ? <SpellFx key={spellFx.id} spell={spellFx} onDone={() => setSpellFx(null)} /> : null}
+      {avisoFicha ? <div className="aq-ficha-aviso" role="alert">{avisoFicha}</div> : null}
             {rollToast ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-8 z-[90] flex justify-center px-4">
           <div className="aq-roll-toast" data-tone={rollToast.die === 20 ? "crit" : rollToast.die === 1 ? "fumble" : "normal"}>
