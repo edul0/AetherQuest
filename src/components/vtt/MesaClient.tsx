@@ -458,6 +458,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const [threatReveal, setThreatReveal] = useState<{ key: number; name: string; img: string } | null>(null);
   const showThreatRef = useRef<(tokenId: string) => void>(() => {});
   const lastRevealAtRef = useRef(0);
+  const lastSayAtRef = useRef(0);
   const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const lastSpellAtRef = useRef(0);
@@ -613,6 +614,10 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         // fala do mestre por um token; o mapa so mostra se o token estiver visivel aqui
         const d = (payload ?? {}) as { tokenId?: unknown; text?: unknown };
         if (roleRef.current === "mestre" || typeof d.tokenId !== "string" || d.tokenId.length > 80 || typeof d.text !== "string") return;
+        // limite: no maximo uma fala por segundo vinda do canal
+        const now = Date.now();
+        if (now - lastSayAtRef.current < 1000) return;
+        lastSayAtRef.current = now;
         window.dispatchEvent(new CustomEvent("aq:token-say", { detail: { tokenId: d.tokenId, text: d.text.slice(0, 140) } }));
       })
       .on("broadcast", { event: "spell_cast" }, ({ payload }) => {
@@ -1034,6 +1039,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         const tokenId = selectedTokenRef.current?.id;
         if (!tokenId) return;
         window.dispatchEvent(new CustomEvent("aq:token-say", { detail: { tokenId, text } }));
+        // token escondido dos jogadores: a fala fica so na tela do mestre
+        const tok = tokensRef.current.find((t) => t.id === tokenId);
+        if (!tok || tok.visible_to_players === false) return;
         void combatChannelRef.current?.send({ type: "broadcast", event: "token_say", payload: { tokenId, text: text.slice(0, 140) } });
         return;
       }
