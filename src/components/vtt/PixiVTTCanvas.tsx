@@ -240,6 +240,11 @@ export default function PixiVTTCanvas({
   const particlesRef = useRef<Array<{ s: any; vx: number; vy: number; sway: number; phase: number; baseAlpha: number; spin: number }>>([]);
   const ambianceRef = useRef<AmbiancePreset>("dust");
   const pingElRefs = useRef(new Map<string, HTMLDivElement>());
+  // baloes de fala sobre os tokens (chat da mesa), posicionados pelo ticker
+  const [speech, setSpeech] = useState<Array<{ id: string; tokenId: string; text: string }>>([]);
+  const speechRef = useRef<Array<{ id: string; tokenId: string; text: string }>>([]);
+  speechRef.current = speech;
+  const speechElRefs = useRef(new Map<string, HTMLDivElement>());
   // papeis (arquivos da mesa) presos no mapa: posicionados pelo ticker como os pings
   const placeHandoutRef = useRef(onPlaceHandout);
   placeHandoutRef.current = onPlaceHandout;
@@ -705,7 +710,22 @@ export default function PixiVTTCanvas({
       }, 2400);
     };
     window.addEventListener("aq-map-ping", handleMapPing as EventListener);
-    return () => window.removeEventListener("aq-map-ping", handleMapPing as EventListener);
+    const handleSay = (event: Event) => {
+      const d = (event as CustomEvent<{ tokenId?: unknown; text?: unknown }>).detail;
+      if (!d || typeof d.tokenId !== "string" || typeof d.text !== "string") return;
+      const tokenId = d.tokenId;
+      const text = d.text.trim().slice(0, 140);
+      if (!text || !latestTokensRef.current.some((t) => t.id === tokenId)) return;
+      const id = `say-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      // um balao por token: a fala nova substitui a anterior
+      setSpeech((cur) => [...cur.filter((b) => b.tokenId !== tokenId), { id, tokenId, text }].slice(-6));
+      window.setTimeout(() => setSpeech((cur) => cur.filter((b) => b.id !== id)), Math.min(9000, 3500 + text.length * 45));
+    };
+    window.addEventListener("aq:token-say", handleSay);
+    return () => {
+      window.removeEventListener("aq-map-ping", handleMapPing as EventListener);
+      window.removeEventListener("aq:token-say", handleSay);
+    };
   }, []);
 
   useEffect(() => {
@@ -1101,6 +1121,20 @@ export default function PixiVTTCanvas({
           const pr = project((wx - cam.x) * z, (wy - cam.y) * z);
           const sc = Math.max(0.85, Math.min(1.35, z * pr.k));
           el.style.transform = `translate3d(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(3)})`;
+        }
+
+        // ── baloes de fala: acima da cabeca do token ─────────────────────
+        const gridPx = gridParamsRef.current.size || 50;
+        for (const bubble of speechRef.current) {
+          const el = speechElRefs.current.get(bubble.id);
+          if (!el) continue;
+          const a = tokenAnimRef.current.get(bubble.tokenId);
+          const tok = latestTokensRef.current.find((t) => t.id === bubble.tokenId);
+          if (!a && !tok) continue;
+          const wx = a ? a.x : tok!.x;
+          const wy = (a ? a.y : tok!.y) - gridPx * 1.9 * (tok?.size ?? 1);
+          const pr = project((wx - cam.x) * z, (wy - cam.y) * z);
+          el.style.transform = `translate3d(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px,0) translate(-50%,-100%)`;
         }
 
         // ── FX transitorios billboard na posicao projetada ───────────────
@@ -2376,6 +2410,18 @@ export default function PixiVTTCanvas({
             );
           })()
         : null}
+
+      {/* baloes de fala dos personagens (posicionados pelo ticker) */}
+      {speech.map((bubble) => (
+        <div
+          key={bubble.id}
+          ref={(el) => { if (el) speechElRefs.current.set(bubble.id, el); else speechElRefs.current.delete(bubble.id); }}
+          className="aq-speech pointer-events-none absolute left-0 top-0 z-[58]"
+          role="status"
+        >
+          {bubble.text}
+        </div>
+      ))}
 
       {/* arquivos da mesa presos no mapa (posicionados pelo ticker) */}
       {boardHandouts.map((paper) => (

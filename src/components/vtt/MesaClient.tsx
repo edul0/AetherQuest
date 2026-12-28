@@ -1009,6 +1009,31 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     return () => window.clearTimeout(timer);
   }, [threatReveal]);
 
+  // fala no chat vira balao no mapa: jogador sobre o proprio personagem;
+  // mestre sobre o token que estiver selecionado (NPC ou criatura falando)
+  const selectedTokenRef = useRef<Token | null>(null);
+  selectedTokenRef.current = selectedToken;
+  useEffect(() => {
+    const onInsert = (event: Event) => {
+      const m = (event as CustomEvent<{ content?: unknown; type?: unknown; user_id?: unknown; author_name?: unknown }>).detail;
+      if (!m || typeof m.content !== "string" || m.type === "roll") return;
+      const text = m.content.trim();
+      if (!text || text.length > 300) return;
+      let tokenId: string | null = null;
+      if (m.author_name === "Mestre") {
+        tokenId = selectedTokenRef.current?.id ?? null;
+      } else if (typeof m.user_id === "string") {
+        const own = tokensRef.current.find((t) => t.ficha_id && fichasMapRef.current[t.ficha_id]?.user_id === m.user_id && fichasMapRef.current[t.ficha_id]?.dados?.tipo_entidade !== "monstro");
+        tokenId = own?.id ?? null;
+      }
+      if (tokenId) window.dispatchEvent(new CustomEvent("aq:token-say", { detail: { tokenId, text } }));
+    };
+    window.addEventListener("aq:chat-insert", onInsert);
+    return () => window.removeEventListener("aq:chat-insert", onInsert);
+  }, []);
+  const fichasMapRef = useRef(fichasMap);
+  fichasMapRef.current = fichasMap;
+
   const isMonsterEntry = useCallback((entry: OrderEntry | null | undefined) => entry?.ficha?.dados?.tipo_entidade === "monstro", []);
 
   // abre os ataques da criatura ja mirando no personagem mais perto
