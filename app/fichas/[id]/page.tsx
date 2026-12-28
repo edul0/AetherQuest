@@ -87,6 +87,26 @@ function rollDiceExpression(formula: string) {
   };
 }
 
+// recursos que a mesa muda (dano, cura, estado de combate)
+function vitalsOf(dados: Record<string, any> | null | undefined) {
+  return {
+    status: dados?.status ?? null,
+    combat_state: dados?.combat_state ?? null,
+    combat_log: dados?.combat_log ?? null,
+    pv: dados?.op2?.pv ?? null,
+    pd: dados?.op2?.pd ?? null,
+  };
+}
+
+function withVitals(dados: Record<string, any>, v: ReturnType<typeof vitalsOf>) {
+  const next: Record<string, any> = { ...dados };
+  if (v.status) next.status = v.status;
+  if (v.combat_state !== null) next.combat_state = v.combat_state;
+  if (v.combat_log) next.combat_log = v.combat_log;
+  if (next.op2 && (v.pv || v.pd)) next.op2 = { ...next.op2, ...(v.pv ? { pv: v.pv } : {}), ...(v.pd ? { pd: v.pd } : {}) };
+  return next;
+}
+
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
@@ -969,21 +989,34 @@ export default function FichaPersonagemPage() {
   // salva sozinho: Ordem 2 sempre (PV/PD/Impeto mudam toda hora) e qualquer
   // ficha aberta na gaveta da mesa (la nao ha botao Sincronizar)
   const op2SavedRef = useRef<string | null>(null);
+  // recursos vitais na ultima gravacao: se o jogador nao mexeu neles desde
+  // entao, o salvamento automatico mantem os do banco (dano vindo da mesa)
+  const savedVitalsRef = useRef<string | null>(null);
   useEffect(() => {
     if (!id || !ficha || (ficha.sistema_preset !== OP2_PRESET_KEY && !embedded)) return;
     const signature = JSON.stringify([ficha.nome_personagem, ficha.dados]);
     if (op2SavedRef.current === null) {
       op2SavedRef.current = signature; // primeira carga nao salva
+      savedVitalsRef.current = JSON.stringify(vitalsOf(ficha.dados));
       return;
     }
     if (signature === op2SavedRef.current) return;
     const timer = window.setTimeout(async () => {
+      let dados = ficha.dados;
+      const localVitals = JSON.stringify(vitalsOf(dados));
+      if (localVitals === savedVitalsRef.current) {
+        const { data: atual } = await supabase.from("fichas").select("dados").eq("id", id).maybeSingle();
+        const serverDados = (atual as { dados?: Record<string, any> } | null)?.dados;
+        if (serverDados) dados = withVitals(dados, vitalsOf(serverDados));
+      }
       const { error } = await supabase
         .from("fichas")
-        .update({ nome_personagem: ficha.nome_personagem, sistema_preset: ficha.sistema_preset, dados: ficha.dados })
+        .update({ nome_personagem: ficha.nome_personagem, sistema_preset: ficha.sistema_preset, dados })
         .eq("id", id);
-      if (!error) op2SavedRef.current = signature;
-      else console.warn("[ficha] autosave falhou:", error.message);
+      if (!error) {
+        op2SavedRef.current = signature;
+        savedVitalsRef.current = JSON.stringify(vitalsOf(dados));
+      } else console.warn("[ficha] autosave falhou:", error.message);
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [embedded, ficha, id]);

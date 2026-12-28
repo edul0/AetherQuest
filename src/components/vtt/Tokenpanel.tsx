@@ -252,8 +252,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   // alvo escolhido pelo menu circular de outro token no mapa
   useEffect(() => {
     const onTarget = (event: Event) => {
-      const tokenId = (event as CustomEvent<{ tokenId?: string }>).detail?.tokenId;
+      const detail = (event as CustomEvent<{ tokenId?: string; attackerId?: string }>).detail;
+      const tokenId = detail?.tokenId;
       if (typeof tokenId !== "string" || tokenId === token?.id) return;
+      // pedido feito para outro atacante (ex.: a vez mudou no meio): ignora
+      if (detail?.attackerId && detail.attackerId !== token?.id) return;
       setCinematicTargetId(tokenId);
       setPanelTab("acoes");
       setShowAttackBuilder(true);
@@ -318,8 +321,14 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
   }, [fichaEfetiva]);
 
   // anda em direcao ao alvo ate o alcance da arma, no maximo o deslocamento; gasta o Movimento
+  const movementSpent = Array.isArray(token?.conditions) && token!.conditions!.includes("usou:movimento");
   const advanceToTarget = async () => {
     if (!token || !rangeInfo?.out || rangeInfo.reach === null) return;
+    // uma vez por vez: o Movimento ja gasto nao avanca de novo (o mestre pode)
+    if (movementSpent && !isMaster) {
+      setActionError("Movimento já usado nesta vez.");
+      return;
+    }
     const target = combatTargets.find((entry) => entry.token.id === cinematicTargetId);
     if (!target) return;
     const g = gridSize > 0 ? gridSize : 80;
@@ -856,7 +865,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                         <span className="aq-atk-range" data-out={rangeInfo.out || undefined}>
                           {rangeInfo.text}
                           {rangeInfo.out ? (
-                            <button type="button" className="aq-atk-advance" onClick={() => void advanceToTarget()} disabled={loading}>
+                            <button type="button" className="aq-atk-advance" onClick={() => void advanceToTarget()} disabled={loading || (movementSpent && !isMaster)} title={movementSpent && !isMaster ? "Movimento já usado nesta vez" : undefined}>
                               Avançar {String(moveMeters).replace(".", ",")} m
                             </button>
                           ) : null}

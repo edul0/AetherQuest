@@ -1026,9 +1026,16 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     }
     if (!best) return;
     const targetId = best.id;
-    // espera o painel montar com o token novo (ele zera o alvo ao trocar)
-    window.setTimeout(() => window.dispatchEvent(new CustomEvent("aq:combat-target", { detail: { tokenId: targetId } })), 260);
+    const attackerId = from.id;
+    // espera o painel montar com o token novo (ele zera o alvo ao trocar);
+    // o evento diz para qual atacante e, e um pedido antigo e cancelado
+    if (monsterTimerRef.current) window.clearTimeout(monsterTimerRef.current);
+    monsterTimerRef.current = window.setTimeout(() => {
+      monsterTimerRef.current = undefined;
+      window.dispatchEvent(new CustomEvent("aq:combat-target", { detail: { tokenId: targetId, attackerId } }));
+    }, 260);
   }, [fichasMap]);
+  const monsterTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!combat.active || !combat.turnTokenId) {
@@ -1059,18 +1066,31 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     // so o mestre grava, e so quando a vez anda para a frente (voltar nao conta rodada)
     const prevIdx = prevId ? order.findIndex((e) => e.token.id === prevId) : -1;
     const idx = order.findIndex((e) => e.token.id === entry.token.id);
-    const forward = !joining && prevIdx >= 0 && order.length > 0 && (prevIdx + 1) % order.length === idx;
+    // "para a frente" pula os mortos, como o avancar de turno faz
+    let forward = false;
+    if (!joining && prevIdx >= 0 && order.length > 0 && idx >= 0) {
+      for (let k = 1; k <= order.length; k += 1) {
+        const at = (prevIdx + k) % order.length;
+        if (at === idx) { forward = true; break; }
+        if (!isDeadEntry(order[at])) break;
+      }
+    }
+    const sameToken = prevId === entry.token.id;
+    let endedTags: string[] | null = null;
     if (forward && prevId) {
       const prevTok = tokensRef.current.find((t) => t.id === prevId);
       if (prevTok) {
         const { next } = endTurnTags(prevTok.conditions);
-        if (!sameTags(prevTok.conditions, next)) patchTokenConditions(prevId, next);
+        // combatente sozinho: fim e inicio da vez viram uma gravacao so
+        if (sameToken) endedTags = next;
+        else if (!sameTags(prevTok.conditions, next)) patchTokenConditions(prevId, next);
       }
     }
     if (!joining) {
-      const fresh = startTurnTags(entry.token.conditions);
+      const base = endedTags ?? entry.token.conditions ?? [];
+      const fresh = startTurnTags(base);
       if (!sameTags(entry.token.conditions, fresh)) patchTokenConditions(entry.token.id, fresh);
-      setBleedingFor(gameConditions(entry.token.conditions).some((c) => c.name.toLowerCase() === "sangrando") ? entry.token.id : null);
+      setBleedingFor(gameConditions(base).some((c) => c.name.toLowerCase() === "sangrando") ? entry.token.id : null);
     }
     if (isMonsterEntry(entry)) startMonsterAttack(entry);
     else setSelectedToken(entry.token);
@@ -1118,9 +1138,20 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     [fichasMap, tokens],
   );
 
-  const resolveDamageRequest = useCallback(async (request: SafeDamageRequest, apply: boolean) => {
+  // pedidos de dano sao aplicados um de cada vez: dois golpes seguidos no mesmo
+  // alvo liam a mesma vida e o segundo apagava o primeiro
+  const damageQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const resolveDamageRequest = useCallback((request: SafeDamageRequest, apply: boolean) => {
     setDamageRequests((current) => current.filter((r) => r.id !== request.id));
-    if (!apply) return;
+    if (!apply) return Promise.resolve();
+    const run = damageQueueRef.current.then(() => applyDamageRequest(request)).catch(() => undefined);
+    damageQueueRef.current = run;
+    return run;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const applyDamageRequestRef = useRef<(request: SafeDamageRequest) => Promise<void>>(async () => {});
+  const applyDamageRequest = (request: SafeDamageRequest) => applyDamageRequestRef.current(request);
+  applyDamageRequestRef.current = async (request: SafeDamageRequest) => {
     const target = resolveDamageTarget(request);
     if (!target) {
       alert("O alvo deste pedido não está na cena atual; nada foi aplicado.");
@@ -1143,7 +1174,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       const tags = Array.isArray(target.token.conditions) ? target.token.conditions : [];
       if (!tags.some((c) => c.toLowerCase().startsWith("caido"))) patchTokenConditionsRef.current?.(target.token.id, [...tags, "caido"]);
     }
-  }, [resolveDamageTarget]);
+  };
 
   // dano automatico: cada pedido com alvo na cena e aplicado assim que chega
   // o pedido vem por broadcast (nao prova quem mandou): o automatico so vale
