@@ -1256,6 +1256,22 @@ export default function FichaPersonagemPage() {
             onSwitchSystem={() => handleSystemChange("ordem_paranormal")}
             onPublish={(content) => void publishToMesa(content)}
             canPublish={Boolean(mesaQueryId || ficha?.sala_id)}
+            onUseAbility={(h) => {
+              // Ordem 2: o custo vem da descricao ("2 PD"); sem PD suficiente, nao usa
+              const custo = Number(h.desc.match(/(\d+)\s*PD/i)?.[1] ?? 0);
+              if (custo > 0 && op2Data.pd.atual < custo) {
+                window.alert(`Faltam PD: precisa de ${custo}, tem ${op2Data.pd.atual}.`);
+                return;
+              }
+              if (custo > 0) setOp2({ ...op2Data, pd: { ...op2Data.pd, atual: op2Data.pd.atual - custo } });
+              const formula = h.desc.match(/\d+d\d+(?:\s*[+-]\s*\d+)?/i)?.[0]?.replace(/\s+/g, "");
+              const roll = formula ? rollFormula(formula) : null;
+              const partes = [custo > 0 ? `${custo} PD (PD ${op2Data.pd.atual - custo}/${op2Data.pd.max})` : "", roll ? `${formula} = ${roll.total}` : ""].filter(Boolean).join(" · ");
+              void publishToMesa(`${ficha.nome_personagem || "Agente"} usou ${h.nome || "habilidade"}${partes ? `: ${partes}` : ""}.`);
+              const spell: SpellCast = { id: `sp-${Date.now()}`, element: detectElement(`${h.nome} ${h.desc}`), name: h.nome || "Habilidade", caster: ficha.nome_personagem || "" };
+              if (embedded) window.parent.postMessage({ type: "aq:spell", spell }, window.location.origin);
+              else setSpellFx(spell);
+            }}
           />
         </div>
       ) : (

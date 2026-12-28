@@ -70,13 +70,15 @@ type Props = {
   onSwitchSystem: () => void;
   onPublish: (content: string) => void;
   canPublish: boolean;
+  /** usar habilidade: gasta PD do custo, rola o dado da descricao e anima o ritual */
+  onUseAbility?: (h: Op2Habilidade) => void;
 };
 
 type RollSetup = { label: string; attr: Op2Attr; skill: string | null };
 
 const attrLabel = (a: Op2Attr) => OP2_ATTRS.find((x) => x.id === a)?.label ?? a;
 
-export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish }: Props) {
+export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish, onUseAbility }: Props) {
   const perfil = OP2_PERFIS.find((p) => p.id === data.perfil) ?? OP2_PERFIS[0];
   const color = perfil.color;
   const [setup, setSetup] = useState<RollSetup | null>(null);
@@ -370,7 +372,14 @@ export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, d
                     <button type="button" className="op2-mini" onClick={() => patch({ habilidades: data.habilidades.filter((x) => x.id !== h.id) })} aria-label="Remover habilidade"><Trash2 size={11} /></button>
                   </div>
                 ) : (
-                  <span className="op2-poster-tag">{h.nome || "Habilidade"}</span>
+                  <span className="op2-poster-hab-head">
+                    <span className="op2-poster-tag">{h.nome || "Habilidade"}</span>
+                    {onUseAbility ? (
+                      <button type="button" className="aq-hab-use" onClick={() => onUseAbility(h)}>
+                        Usar{/(\d+)\s*PD/i.test(h.desc) ? ` · ${h.desc.match(/(\d+)\s*PD/i)![1]} PD` : ""}
+                      </button>
+                    ) : null}
+                  </span>
                 )}
                 {editing ? (
                   <textarea value={h.desc} onChange={(e) => updateHab(h.id, { desc: e.target.value })} rows={3} className="op2-hab-desc" placeholder="Efeito" aria-label="Efeito da habilidade" />

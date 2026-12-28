@@ -6393,3 +6393,4 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
   .aq-mind span { display: none; }
   body[data-aq-mente] [data-aq-board] { animation: none; filter: saturate(0.5); }
 }
+.op2-poster-hab-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
