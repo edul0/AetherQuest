@@ -459,6 +459,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const showThreatRef = useRef<(tokenId: string) => void>(() => {});
   const lastRevealAtRef = useRef(0);
   const lastSayAtRef = useRef(0);
+  const fichaDrawerIdRef = useRef<string | null>(null);
   const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const lastSpellAtRef = useRef(0);
@@ -626,6 +627,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         if (!spell || now - lastSpellAtRef.current < 1500) return;
         lastSpellAtRef.current = now;
         setSpellFx(spell);
+        if (spell.tokenId) window.dispatchEvent(new CustomEvent("aq:token-ritual", { detail: { tokenId: spell.tokenId, element: spell.element } }));
       })
       .on("broadcast", { event: "threat_reveal" }, ({ payload }) => {
         // o canal nao prova quem mandou: o mestre ignora e cada aparelho aceita
@@ -1328,9 +1330,13 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         const safe = sanitizeDiceEvent(data.event);
         if (safe) publishDiceFx(safe);
       } else if (data.type === "aq:spell") {
-        const spell = sanitizeSpellCast((data as { spell?: unknown }).spell);
+        const raw = sanitizeSpellCast((data as { spell?: unknown }).spell);
+        // quem conjurou: o token da ficha aberta na gaveta
+        const caster = raw ? tokensRef.current.find((t) => t.ficha_id && t.ficha_id === fichaDrawerIdRef.current) : null;
+        const spell = raw ? { ...raw, tokenId: caster?.id } : null;
         if (spell) {
           setSpellFx(spell);
+          if (spell.tokenId) window.dispatchEvent(new CustomEvent("aq:token-ritual", { detail: { tokenId: spell.tokenId, element: spell.element } }));
           void combatChannelRef.current?.send({ type: "broadcast", event: "spell_cast", payload: spell });
         }
       } else if (data.type === "aq:close-ficha") {
@@ -1402,6 +1408,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     return own?.token.ficha_id ?? null;
   }, [currentUserId, fichaEscolhidaId, role, roster]);
   myFichaIdRef.current = myFichaId;
+  fichaDrawerIdRef.current = fichaDrawerId;
 
   // mente fragil: Sanidade (PD no Ordem 2) baixa distorce a mesa so para este jogador
   const mindState = useMemo<"baixa" | "zero" | null>(() => {
