@@ -1,6 +1,7 @@
 "use client";
 
 import { conditionName } from "@/src/lib/combatConditions";
+import { ELEMENTS, isElementKey } from "@/src/lib/elements";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Crosshair, DoorOpen, Eraser, Eye, EyeOff, Flame, Info, MapPin, Minus, Plus, RotateCcw, Skull, Trash2, Video, VideoOff, X, ScrollText, Swords, Sparkles } from "lucide-react";
 import { playSfx } from "@/src/lib/sfx";
@@ -245,6 +246,11 @@ export default function PixiVTTCanvas({
   const speechRef = useRef<Array<{ id: string; tokenId: string; text: string }>>([]);
   speechRef.current = speech;
   const speechElRefs = useRef(new Map<string, HTMLDivElement>());
+  // circulo ritual no chao, sob quem conjurou (cor do elemento)
+  const [rituals, setRituals] = useState<Array<{ id: string; tokenId: string; color: string; glow: string }>>([]);
+  const ritualsRef = useRef<Array<{ id: string; tokenId: string; color: string; glow: string }>>([]);
+  ritualsRef.current = rituals;
+  const ritualElRefs = useRef(new Map<string, HTMLDivElement>());
   // tokens escondidos pelo escuro/linha de visao neste quadro (balao tambem some)
   const culledTokenIdsRef = useRef(new Set<string>());
   // papeis (arquivos da mesa) presos no mapa: posicionados pelo ticker como os pings
@@ -724,9 +730,20 @@ export default function PixiVTTCanvas({
       window.setTimeout(() => setSpeech((cur) => cur.filter((b) => b.id !== id)), Math.min(9000, 3500 + text.length * 45));
     };
     window.addEventListener("aq:token-say", handleSay);
+    const handleRitual = (event: Event) => {
+      const d = (event as CustomEvent<{ tokenId?: unknown; element?: unknown }>).detail;
+      if (!d || typeof d.tokenId !== "string" || !latestTokensRef.current.some((t) => t.id === d.tokenId)) return;
+      const el = isElementKey(d.element) ? ELEMENTS[d.element] : null;
+      const id = `rit-${Date.now()}`;
+      const tokenId = d.tokenId;
+      setRituals((cur) => [...cur.filter((r) => r.tokenId !== tokenId), { id, tokenId, color: el?.color ?? "#e0b15a", glow: el?.glow ?? "rgba(224, 177, 90, 0.7)" }].slice(-4));
+      window.setTimeout(() => setRituals((cur) => cur.filter((r) => r.id !== id)), 3200);
+    };
+    window.addEventListener("aq:token-ritual", handleRitual);
     return () => {
       window.removeEventListener("aq-map-ping", handleMapPing as EventListener);
       window.removeEventListener("aq:token-say", handleSay);
+      window.removeEventListener("aq:token-ritual", handleRitual);
     };
   }, []);
 
@@ -1142,6 +1159,22 @@ export default function PixiVTTCanvas({
           const wy = (a ? a.y : tok!.y) - gridPx * 1.9 * (tok?.size ?? 1);
           const pr = project((wx - cam.x) * z, (wy - cam.y) * z);
           el.style.transform = `translate3d(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px,0) translate(-50%,-100%)`;
+        }
+
+        // ── circulo ritual no chao sob o token ───────────────────────────
+        for (const ritual of ritualsRef.current) {
+          const el = ritualElRefs.current.get(ritual.id);
+          if (!el) continue;
+          const a = tokenAnimRef.current.get(ritual.tokenId);
+          const tok = latestTokensRef.current.find((t) => t.id === ritual.tokenId);
+          const hiddenHere = !tok || culledTokenIdsRef.current.has(ritual.tokenId) || (tok.visible_to_players === false && !canEditScene);
+          el.style.visibility = hiddenHere ? "hidden" : "";
+          if (hiddenHere) continue;
+          const pr = project(((a ? a.x : tok!.x) - cam.x) * z, ((a ? a.y : tok!.y) - cam.y) * z);
+          const size = gridPx * 2.6 * (tok?.size ?? 1) * z * pr.k;
+          el.style.width = `${size.toFixed(1)}px`;
+          el.style.height = `${(size * (persp ? Math.cos(radTheta) : 1)).toFixed(1)}px`;
+          el.style.transform = `translate3d(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px,0) translate(-50%,-50%)`;
         }
 
         // ── FX transitorios billboard na posicao projetada ───────────────
@@ -2417,6 +2450,19 @@ export default function PixiVTTCanvas({
             );
           })()
         : null}
+
+      {/* circulos rituais no chao (posicionados pelo ticker) */}
+      {rituals.map((ritual) => (
+        <div
+          key={ritual.id}
+          ref={(el) => { if (el) ritualElRefs.current.set(ritual.id, el); else ritualElRefs.current.delete(ritual.id); }}
+          className="aq-floor-ritual pointer-events-none absolute left-0 top-0 z-[56]"
+          style={{ "--rc": ritual.color, "--rg": ritual.glow } as React.CSSProperties}
+          aria-hidden="true"
+        >
+          <svg viewBox="-50 -50 100 100"><circle r="46" /><circle r="38" /><polygon points="0,-38 33,19 -33,19" /><polygon points="0,38 33,-19 -33,-19" /></svg>
+        </div>
+      ))}
 
       {/* baloes de fala dos personagens (posicionados pelo ticker) */}
       {speech.map((bubble) => (

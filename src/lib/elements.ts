@@ -29,7 +29,7 @@ export function isElementKey(v: unknown): v is ElementKey {
   return typeof v === "string" && (ORDER as string[]).includes(v);
 }
 
-export type SpellCast = { id: string; element: ElementKey | null; name: string; caster: string };
+export type SpellCast = { id: string; element: ElementKey | null; name: string; caster: string; tokenId?: string };
 
 export function sanitizeSpellCast(raw: unknown): SpellCast | null {
   const r = (raw ?? {}) as Record<string, unknown>;
@@ -40,5 +40,6 @@ export function sanitizeSpellCast(raw: unknown): SpellCast | null {
     element: isElementKey(r.element) ? r.element : null,
     name,
     caster: typeof r.caster === "string" ? r.caster.slice(0, 60) : "",
+    tokenId: typeof r.tokenId === "string" && r.tokenId.length <= 80 ? r.tokenId : undefined,
   };
 }
