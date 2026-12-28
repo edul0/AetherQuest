@@ -26,3 +26,6 @@ yarn-error.log*
 
 # vercel
 .vercel
+
+# APK gerado localmente (o publicado fica em public/download)
+/AetherQuest-*.apk

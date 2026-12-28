@@ -6394,3 +6394,5 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
   body[data-aq-mente] [data-aq-board] { animation: none; filter: saturate(0.5); }
 }
 .op2-poster-hab-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.aq-ficha-aviso { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 90; translate: -50% 0; max-width: calc(100vw - 2rem); padding: 0.6rem 1rem; border-radius: 4px; background: #7a1f19; color: #f6ead6; font-size: 0.82rem; font-weight: 800; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.9); animation: aq-test-in 260ms ease both; }
+.aq-tv-apk { display: block; margin-top: 0.6rem; text-align: center; font-family: var(--font-osd, monospace); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: #9fe0a8; text-decoration: underline; text-underline-offset: 3px; }
