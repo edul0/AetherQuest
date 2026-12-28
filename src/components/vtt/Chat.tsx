@@ -150,6 +150,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecre
         { event: "INSERT", schema: "public", table: "messages", filter: `sala_id=eq.${salaId}` },
         (payload) => {
           setMessages((prev) => [payload.new as ChatMessage, ...prev].slice(0, 40));
+          // a mesa mostra a fala num balao sobre o token de quem escreveu
+          window.dispatchEvent(new CustomEvent("aq:chat-insert", { detail: payload.new }));
           if (!panelOpenRef.current) setUnseenCount((count) => Math.min(count + 1, 99));
         },
       )
