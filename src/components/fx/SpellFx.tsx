@@ -1,6 +1,8 @@
 "use client";
 
 import type React from "react";
+import { useEffect } from "react";
+import { playSfx } from "@/src/lib/sfx";
 import { ELEMENTS, type SpellCast } from "@/src/lib/elements";
 
 /**
@@ -12,6 +14,9 @@ export default function SpellFx({ spell, onDone }: { spell: SpellCast; onDone?: 
   const color = el?.color ?? "#e0b15a";
   const glow = el?.glow ?? "rgba(224, 177, 90, 0.7)";
   const sparks = Array.from({ length: 18 }, (_, i) => i);
+  useEffect(() => {
+    playSfx("ritual", { minGapMs: 800 });
+  }, [spell.id]);
   return (
     <div
       className="aq-spell"

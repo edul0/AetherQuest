@@ -6452,3 +6452,24 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 @keyframes aq-floor-life { 0% { opacity: 0; } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes aq-floor-spin { from { rotate: 0deg; } to { rotate: 90deg; } }
 @media (prefers-reduced-motion: reduce) { .aq-floor-ritual svg { animation: none; } .aq-floor-ritual circle, .aq-floor-ritual polygon { stroke-dashoffset: 0; animation: none; } }
+
+/* caderno do mestre */
+.aq-gmnotes {
+  position: fixed; z-index: 70; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(26rem, calc(100vw - 1.5rem)); height: min(30rem, calc(100svh - 9rem));
+  color: #2a2118; font-family: var(--font-osd, "Courier New", monospace); rotate: 0.6deg;
+  background: radial-gradient(120% 80% at 10% 0%, rgba(255, 250, 235, 0.55), transparent 55%), #e9dfc6;
+  box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.95); border-left: 26px solid #6e1d17;
+  animation: aq-test-in 260ms ease both;
+}
+@media (min-width: 768px) { .aq-gmnotes { left: 6.5rem; transform: none; bottom: 1.5rem; } }
+.aq-gmnotes header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; padding: 0.8rem 0.9rem 0.5rem; border-bottom: 1px solid rgba(42, 33, 24, 0.25); }
+.aq-gmnotes header strong { display: block; font-size: 1rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.aq-gmnotes-kicker { font-size: 0.6rem; font-weight: 900; letter-spacing: 0.18em; text-transform: uppercase; color: #7a1f19; }
+.aq-gmnotes header button { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 3px; color: #2a2118; }
+.aq-gmnotes textarea {
+  width: 100%; height: 100%; resize: none; border: 0; outline: none; padding: 0.4rem 0.9rem; color: #1b2f6e; font: inherit; font-size: 0.92rem; line-height: 28px;
+  background: repeating-linear-gradient(0deg, transparent 0 27px, rgba(90, 120, 160, 0.2) 27px 28px); background-attachment: local;
+}
+.aq-gmnotes textarea::placeholder { color: rgba(42, 33, 24, 0.35); }
+.aq-gmnotes footer { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.9rem 0.6rem; font-size: 0.62rem; letter-spacing: 0.08em; color: #6b5a44; }
