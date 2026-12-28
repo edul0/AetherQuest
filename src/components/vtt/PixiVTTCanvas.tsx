@@ -2193,6 +2193,7 @@ export default function PixiVTTCanvas({
     <div
       ref={hostRef}
       className="fixed inset-0 overflow-hidden touch-none select-none bg-[#09060a]"
+      data-aq-board=""
       style={{
         cursor: scenePreferences.toolMode === "fog" ? "crosshair" : scenePreferences.toolMode === "measure" ? "crosshair" : "default",
         background:

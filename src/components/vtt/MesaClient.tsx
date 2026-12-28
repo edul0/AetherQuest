@@ -1323,6 +1323,22 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }, [currentUserId, fichaEscolhidaId, role, roster]);
   myFichaIdRef.current = myFichaId;
 
+  // mente fragil: Sanidade (PD no Ordem 2) baixa distorce a mesa so para este jogador
+  const mindState = useMemo<"baixa" | "zero" | null>(() => {
+    if (!myFichaId) return null;
+    const f = fichasMap[myFichaId];
+    const res = f?.sistema_preset === "ordem_paranormal_2" ? f?.dados?.op2?.pd : f?.dados?.status?.sanidade;
+    const max = Number(res?.max);
+    if (!res || !(max > 0)) return null;
+    const ratio = Number(res.atual) / max;
+    return ratio <= 0 ? "zero" : ratio <= 0.25 ? "baixa" : null;
+  }, [fichasMap, myFichaId]);
+  useEffect(() => {
+    if (mindState) document.body.dataset.aqMente = mindState;
+    else delete document.body.dataset.aqMente;
+    return () => { delete document.body.dataset.aqMente; };
+  }, [mindState]);
+
   const testPlayers = useMemo(() => {
     const seen = new Set<string>();
     const out: Array<{ fichaId: string; nome: string; sistema: string }> = [];
@@ -2320,6 +2336,13 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             <button type="button" className="aq-my-ficha-btn" onClick={() => setFichaDrawerId(myFichaId)} aria-label="Abrir minha ficha">
               <ScrollText size={16} /> <span>Ficha</span>
             </button>
+          ) : null}
+          {mindState ? (
+            <div className="aq-mind" data-level={mindState} aria-hidden="true">
+              {mindState === "zero" ? ["NÃO OLHE", "ELES SABEM", "ATRÁS DE VOCÊ", "ACORDE"].map((w, i) => (
+                <span key={w} style={{ "--i": i } as React.CSSProperties}>{w}</span>
+              )) : null}
+            </div>
           ) : null}
           {spellFx ? <SpellFx key={spellFx.id} spell={spellFx} onDone={() => setSpellFx(null)} /> : null}
           {threatReveal ? (

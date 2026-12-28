@@ -6364,3 +6364,32 @@ div.aq-case-open { cursor: default; }
 .aq-el-flash { position: fixed; inset: 0; z-index: 69; pointer-events: none; box-shadow: inset 0 0 18vmin var(--el-glow); animation: aq-el-flash 900ms ease-out both; }
 @keyframes aq-el-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .aq-el-flash { animation-duration: 1ms; opacity: 0; } }
+
+/* ---------- mente fragil: sanidade baixa distorce a mesa do jogador ---------- */
+.aq-mind { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.aq-mind::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 22vmin rgba(60, 0, 20, 0.7); animation: aq-mind-pulse 3.2s ease-in-out infinite; }
+.aq-mind[data-level="zero"]::before { box-shadow: inset 0 0 32vmin rgba(90, 0, 10, 0.9); animation-duration: 1.4s; }
+.aq-mind span {
+  position: absolute; left: calc(12% + var(--i) * 19%); top: calc(18% + var(--i) * 17%);
+  font-family: var(--font-osd, monospace); font-size: clamp(0.9rem, 2.4vw, 1.4rem); letter-spacing: 0.4em; color: rgba(240, 230, 230, 0.85);
+  text-shadow: 2px 0 rgba(255, 0, 40, 0.6), -2px 0 rgba(0, 200, 255, 0.4); opacity: 0;
+  animation: aq-mind-whisper 9s steps(1, end) infinite; animation-delay: calc(var(--i) * 2.3s);
+}
+@keyframes aq-mind-pulse { 50% { opacity: 0.55; } }
+@keyframes aq-mind-whisper { 0%, 100% { opacity: 0; } 3% { opacity: 0.9; } 5% { opacity: 0; } 6% { opacity: 0.7; } 8% { opacity: 0; } }
+body[data-aq-mente="baixa"] [data-aq-board] { animation: aq-mind-board 7s ease-in-out infinite; }
+body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s steps(1, end) infinite; }
+@keyframes aq-mind-board { 0%, 100% { filter: saturate(0.75); } 50% { filter: saturate(0.45) hue-rotate(-12deg) contrast(1.08); } }
+@keyframes aq-mind-board-zero {
+  0%, 100% { filter: saturate(0.3) contrast(1.2); transform: none; }
+  37% { filter: saturate(0.3) contrast(1.4) hue-rotate(160deg) invert(0.08); transform: translateX(6px); }
+  39% { filter: saturate(0.3) contrast(1.2); transform: translateX(-4px); }
+  41% { transform: none; }
+  78% { filter: saturate(0.1) brightness(0.8) contrast(1.5); }
+  80% { filter: saturate(0.3) contrast(1.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aq-mind::before, .aq-mind span { animation: none; }
+  .aq-mind span { display: none; }
+  body[data-aq-mente] [data-aq-board] { animation: none; filter: saturate(0.5); }
+}
