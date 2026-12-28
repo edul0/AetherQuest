@@ -5,6 +5,7 @@ import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import CombatHud from "@/src/components/vtt/CombatHud";
 import SpellFx from "@/src/components/fx/SpellFx";
 import SessionReport from "@/src/components/vtt/SessionReport";
+import GmNotes from "@/src/components/vtt/GmNotes";
 import { ELEMENTS, sanitizeSpellCast, type SpellCast } from "@/src/lib/elements";
 import { withFreshSession } from "@/src/lib/supabase";
 import { endTurnTags, gameConditions, sameTags, startTurnTags } from "@/src/lib/combatConditions";
@@ -20,7 +21,7 @@ import HandoutImg from "@/src/components/vtt/HandoutImg";
 import { HANDOUT_IMAGE_PREFIX } from "@/src/lib/handoutImage";
 import HandoutForm, { type HandoutDraft } from "@/src/components/vtt/HandoutForm";
 import { displayFont as cinzel, bodyFont as inter, osdFont } from "@/src/lib/fonts";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin, Dices } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin, Dices, NotebookPen } from "lucide-react";
 import { TestComposer, TestPrompt } from "@/src/components/vtt/TestRequest";
 import { rollSkillTest, sanitizeTestRequest, sanitizeTestResult, skillsForSystems, type TestRequest, type TestResult } from "@/src/lib/skillTest";
 import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
@@ -462,6 +463,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const fichaDrawerIdRef = useRef<string | null>(null);
   const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const lastSpellAtRef = useRef(0);
   roleRef.current = role;
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -1163,8 +1165,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }, []);
 
   // barra do celular: abrir um painel fecha os outros (nada empilhado)
-  const closeOtherPanels = (keep: "chat" | "ficha" | "turno" | "cena" | "menu" | "teste") => {
+  const closeOtherPanels = (keep: "chat" | "ficha" | "turno" | "cena" | "menu" | "teste" | "notas") => {
     if (keep !== "teste") setTestOpen(false);
+    if (keep !== "notas") setNotesOpen(false);
     window.dispatchEvent(new CustomEvent("aq:close-panels", { detail: { keep } }));
     if (keep !== "turno") setInitiativeOpen(false);
     if (keep !== "menu") setShellOpen(false);
@@ -2435,6 +2438,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             </div>
           ) : null}
           {spellFx ? <SpellFx key={spellFx.id} spell={spellFx} onDone={() => setSpellFx(null)} /> : null}
+          {notesOpen && role === "mestre" && salaAtiva && currentUserId ? (
+            <GmNotes storageKey={`aq:notas:${currentUserId}:${salaAtiva.id}`} salaNome={salaAtiva.nome} onClose={() => setNotesOpen(false)} />
+          ) : null}
           {reportOpen && salaAtiva ? <SessionReport salaId={salaAtiva.id} salaNome={salaAtiva.nome} cenaNome={cenaAtiva?.nome} onClose={() => setReportOpen(false)} /> : null}
           {threatReveal ? (
             <button type="button" key={threatReveal.key} className="aq-reveal" onClick={() => setThreatReveal(null)} aria-label={`Aparição: ${threatReveal.name}. Toque para fechar`}>
@@ -3107,6 +3113,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           ) : null}
           {role === "mestre" ? (
             <button type="button" data-active={testOpen} onClick={() => { closeOtherPanels("teste"); setTestOpen((current) => !current); }}><Dices size={19} /><span>Teste</span></button>
+          ) : null}
+          {role === "mestre" ? (
+            <button type="button" data-active={notesOpen} onClick={() => { closeOtherPanels("notas"); setNotesOpen((current) => !current); }}><NotebookPen size={19} /><span>Notas</span></button>
           ) : null}
           <button type="button" data-active={shellOpen} onClick={() => { closeOtherPanels("menu"); setShellOpen((current) => !current); }}><Menu size={19} /><span>Menu</span></button>
         </nav>
