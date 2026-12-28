@@ -1338,7 +1338,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           setSpellFx(spell);
           if (spell.tokenId) window.dispatchEvent(new CustomEvent("aq:token-ritual", { detail: { tokenId: spell.tokenId, element: spell.element } }));
           // conjurador escondido dos jogadores: a animacao fica so na tela do mestre
-          if (caster?.visible_to_players !== false) void combatChannelRef.current?.send({ type: "broadcast", event: "spell_cast", payload: spell });
+          // (ficha do mestre sem token na cena tambem fica so com ele)
+          const shareable = caster ? caster.visible_to_players !== false : roleRef.current !== "mestre";
+          if (shareable) void combatChannelRef.current?.send({ type: "broadcast", event: "spell_cast", payload: spell });
         }
       } else if (data.type === "aq:close-ficha") {
         setFichaDrawerId(null);
