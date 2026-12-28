@@ -609,6 +609,12 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       .on("broadcast", { event: "token_move" }, ({ payload }) => {
         window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: payload }));
       })
+      .on("broadcast", { event: "token_say" }, ({ payload }) => {
+        // fala do mestre por um token; o mapa so mostra se o token estiver visivel aqui
+        const d = (payload ?? {}) as { tokenId?: unknown; text?: unknown };
+        if (roleRef.current === "mestre" || typeof d.tokenId !== "string" || d.tokenId.length > 80 || typeof d.text !== "string") return;
+        window.dispatchEvent(new CustomEvent("aq:token-say", { detail: { tokenId: d.tokenId, text: d.text.slice(0, 140) } }));
+      })
       .on("broadcast", { event: "spell_cast" }, ({ payload }) => {
         const spell = sanitizeSpellCast(payload);
         const now = Date.now();
@@ -1009,28 +1015,36 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     return () => window.clearTimeout(timer);
   }, [threatReveal]);
 
-  // fala no chat vira balao no mapa: jogador sobre o proprio personagem;
-  // mestre sobre o token que estiver selecionado (NPC ou criatura falando)
+  // fala no chat vira balao no mapa. Jogador: sobre o proprio personagem,
+  // achado pela conta que gravou a mensagem (nunca pelo nome exibido).
+  // Mestre: este aparelho manda qual token esta falando (o selecionado dele).
   const selectedTokenRef = useRef<Token | null>(null);
   selectedTokenRef.current = selectedToken;
+  const salaOwnerRef = useRef<string | null>(null);
+  salaOwnerRef.current = salaAtiva?.user_id ?? null;
   useEffect(() => {
     const onInsert = (event: Event) => {
-      const m = (event as CustomEvent<{ content?: unknown; type?: unknown; user_id?: unknown; author_name?: unknown }>).detail;
-      if (!m || typeof m.content !== "string" || m.type === "roll") return;
+      const m = (event as CustomEvent<{ content?: unknown; type?: unknown; user_id?: unknown }>).detail;
+      if (!m || typeof m.content !== "string" || m.type === "roll" || typeof m.user_id !== "string") return;
       const text = m.content.trim();
       if (!text || text.length > 300) return;
-      let tokenId: string | null = null;
-      if (m.author_name === "Mestre") {
-        tokenId = selectedTokenRef.current?.id ?? null;
-      } else if (typeof m.user_id === "string") {
-        const own = tokensRef.current.find((t) => t.ficha_id && fichasMapRef.current[t.ficha_id]?.user_id === m.user_id && fichasMapRef.current[t.ficha_id]?.dados?.tipo_entidade !== "monstro");
-        tokenId = own?.id ?? null;
+      if (m.user_id === salaOwnerRef.current) {
+        // fala do mestre: so o aparelho do proprio mestre decide o token e avisa os outros
+        if (m.user_id !== currentUserIdRef.current) return;
+        const tokenId = selectedTokenRef.current?.id;
+        if (!tokenId) return;
+        window.dispatchEvent(new CustomEvent("aq:token-say", { detail: { tokenId, text } }));
+        void combatChannelRef.current?.send({ type: "broadcast", event: "token_say", payload: { tokenId, text: text.slice(0, 140) } });
+        return;
       }
-      if (tokenId) window.dispatchEvent(new CustomEvent("aq:token-say", { detail: { tokenId, text } }));
+      const own = tokensRef.current.find((t) => t.ficha_id && fichasMapRef.current[t.ficha_id]?.user_id === m.user_id && fichasMapRef.current[t.ficha_id]?.dados?.tipo_entidade !== "monstro");
+      if (own) window.dispatchEvent(new CustomEvent("aq:token-say", { detail: { tokenId: own.id, text } }));
     };
     window.addEventListener("aq:chat-insert", onInsert);
     return () => window.removeEventListener("aq:chat-insert", onInsert);
   }, []);
+  const currentUserIdRef = useRef<string | null>(null);
+  currentUserIdRef.current = currentUserId;
   const fichasMapRef = useRef(fichasMap);
   fichasMapRef.current = fichasMap;
 

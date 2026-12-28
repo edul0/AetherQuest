@@ -245,6 +245,8 @@ export default function PixiVTTCanvas({
   const speechRef = useRef<Array<{ id: string; tokenId: string; text: string }>>([]);
   speechRef.current = speech;
   const speechElRefs = useRef(new Map<string, HTMLDivElement>());
+  // tokens escondidos pelo escuro/linha de visao neste quadro (balao tambem some)
+  const culledTokenIdsRef = useRef(new Set<string>());
   // papeis (arquivos da mesa) presos no mapa: posicionados pelo ticker como os pings
   const placeHandoutRef = useRef(onPlaceHandout);
   placeHandoutRef.current = onPlaceHandout;
@@ -993,6 +995,8 @@ export default function PixiVTTCanvas({
             }
           }
 
+          if (culled) culledTokenIdsRef.current.add(token.id);
+          else culledTokenIdsRef.current.delete(token.id);
           const wrapper = pixiWrapperRefs.current.get(token.id);
           if (wrapper) {
             if (wrapper.visible === culled) wrapper.visible = !culled;
@@ -1130,7 +1134,10 @@ export default function PixiVTTCanvas({
           if (!el) continue;
           const a = tokenAnimRef.current.get(bubble.tokenId);
           const tok = latestTokensRef.current.find((t) => t.id === bubble.tokenId);
-          if (!a && !tok) continue;
+          // token fora da vista deste aparelho: o balao nao entrega onde ele esta
+          const hiddenHere = !tok || culledTokenIdsRef.current.has(bubble.tokenId) || (tok.visible_to_players === false && !canEditScene);
+          el.style.visibility = hiddenHere ? "hidden" : "";
+          if (hiddenHere || (!a && !tok)) continue;
           const wx = a ? a.x : tok!.x;
           const wy = (a ? a.y : tok!.y) - gridPx * 1.9 * (tok?.size ?? 1);
           const pr = project((wx - cam.x) * z, (wy - cam.y) * z);
