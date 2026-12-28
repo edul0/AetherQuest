@@ -4,6 +4,7 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import CombatHud from "@/src/components/vtt/CombatHud";
 import SpellFx from "@/src/components/fx/SpellFx";
+import SessionReport from "@/src/components/vtt/SessionReport";
 import { ELEMENTS, sanitizeSpellCast, type SpellCast } from "@/src/lib/elements";
 import { withFreshSession } from "@/src/lib/supabase";
 import { endTurnTags, gameConditions, sameTags, startTurnTags } from "@/src/lib/combatConditions";
@@ -458,6 +459,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const showThreatRef = useRef<(tokenId: string) => void>(() => {});
   const lastRevealAtRef = useRef(0);
   const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const lastSpellAtRef = useRef(0);
   roleRef.current = role;
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -2345,6 +2347,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             </div>
           ) : null}
           {spellFx ? <SpellFx key={spellFx.id} spell={spellFx} onDone={() => setSpellFx(null)} /> : null}
+          {reportOpen && salaAtiva ? <SessionReport salaId={salaAtiva.id} salaNome={salaAtiva.nome} cenaNome={cenaAtiva?.nome} onClose={() => setReportOpen(false)} /> : null}
           {threatReveal ? (
             <button type="button" key={threatReveal.key} className="aq-reveal" onClick={() => setThreatReveal(null)} aria-label={`Aparição: ${threatReveal.name}. Toque para fechar`}>
               <span className="aq-reveal-osd" aria-hidden="true"><span className="aq-login-rec" />REC · SINAL INSTÁVEL</span>
@@ -2574,6 +2577,12 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               description="Entre com login para carregar sessões da mesa."
               className="mt-4"
             />
+          ) : null}
+
+          {activeMesa && salaAtiva ? (
+            <button type="button" className="aq-report-open" onClick={() => { setShellOpen(false); setReportOpen(true); }}>
+              <ScrollText size={15} /> Relatório do caso
+            </button>
           ) : null}
 
           <div className={activeMesa ? "flex justify-end" : "mt-4 flex flex-wrap gap-2"}>

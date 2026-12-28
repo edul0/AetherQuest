@@ -6396,3 +6396,37 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 .op2-poster-hab-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .aq-ficha-aviso { position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); z-index: 90; translate: -50% 0; max-width: calc(100vw - 2rem); padding: 0.6rem 1rem; border-radius: 4px; background: #7a1f19; color: #f6ead6; font-size: 0.82rem; font-weight: 800; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.9); animation: aq-test-in 260ms ease both; }
 .aq-tv-apk { display: block; margin-top: 0.6rem; text-align: center; font-family: var(--font-osd, monospace); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: #9fe0a8; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- relatorio do caso ---------- */
+.aq-report-open { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin: 0.6rem 0; padding: 0.65rem 0.8rem; border-radius: 4px; background: #e9dfc6; color: #2a2118; font-family: var(--font-osd, monospace); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5); }
+.aq-report-scrim { position: fixed; inset: 0; z-index: 96; display: grid; place-items: center; padding: 1rem; background: rgba(5, 3, 6, 0.75); backdrop-filter: blur(2px); }
+.aq-report {
+  --ink: #2a2118; --soft: #6b5a44;
+  position: relative; width: min(46rem, 100%); max-height: calc(100svh - 2rem); overflow-y: auto; rotate: -0.4deg;
+  padding: clamp(1.2rem, 3vw, 2rem); color: var(--ink); font-family: var(--font-osd, "Courier New", monospace);
+  background: radial-gradient(120% 80% at 10% 0%, rgba(255, 250, 235, 0.55), transparent 55%), repeating-linear-gradient(0deg, transparent 0 27px, rgba(90, 120, 160, 0.14) 27px 28px), #e9dfc6;
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.95);
+}
+.aq-report-head { position: relative; padding-right: 2.5rem; border-bottom: 2px solid rgba(42, 33, 24, 0.35); padding-bottom: 0.8rem; }
+.aq-report-head h2 { margin: 0.2rem 0 0; font-size: clamp(1.3rem, 4vw, 1.9rem); letter-spacing: 0.1em; text-transform: uppercase; }
+.aq-report-doc, .aq-report-sub { margin: 0; font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--soft); }
+.aq-report-stamp { position: absolute; right: 2.6rem; top: 0.2rem; rotate: 8deg; border: 3px double rgba(170, 30, 25, 0.75); border-radius: 5px; padding: 0.1rem 0.5rem; color: rgba(170, 30, 25, 0.8); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.25em; text-transform: uppercase; mix-blend-mode: multiply; }
+.aq-report-close { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 3px; color: var(--ink); }
+.aq-report-tally { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 1rem 0; }
+.aq-report-tally div { border: 1px solid rgba(42, 33, 24, 0.3); padding: 0.4rem 0.5rem; text-align: center; }
+.aq-report-tally dt { font-size: 0.6rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); }
+.aq-report-tally dd { margin: 0; font-size: 1.4rem; font-weight: 900; }
+.aq-report-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.8rem; font-size: 0.74rem; }
+.aq-report-tools label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.aq-report-tools button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.7rem; border-radius: 3px; background: #7a1f19; color: #f6ead6; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.68rem; box-shadow: 2px 2px 0 rgba(42, 33, 24, 0.5); }
+.aq-report-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.15rem; }
+.aq-report-log li { display: grid; grid-template-columns: 3.2rem 5.6rem minmax(0, 1fr); gap: 0.5rem; align-items: baseline; padding: 0.3rem 0; border-bottom: 1px dashed rgba(42, 33, 24, 0.18); font-size: 0.8rem; line-height: 1.45; }
+.aq-report-log time { color: var(--soft); font-size: 0.72rem; }
+.aq-report-kind { font-size: 0.62rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+.aq-report-log li[data-kind="queda"] .aq-report-kind, .aq-report-log li[data-kind="queda"] p { color: #8d2a20; }
+.aq-report-log li[data-kind="ataque"] .aq-report-kind { color: #7a1f19; }
+.aq-report-log li[data-kind="ritual"] .aq-report-kind { color: #4b3a78; }
+.aq-report-log p { margin: 0; overflow-wrap: anywhere; }
+.aq-report-vazio, .aq-report-erro { font-size: 0.8rem; color: var(--soft); }
+.aq-report-erro { color: #8d2a20; }
+@media (max-width: 560px) { .aq-report-log li { grid-template-columns: 2.8rem minmax(0, 1fr); } .aq-report-kind { grid-column: 2; } .aq-report-log p { grid-column: 1 / -1; } .aq-report-tally { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
