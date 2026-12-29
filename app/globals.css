@@ -6625,3 +6625,11 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 /* jogador sem personagem na cena: diz o que fazer */
 .aq-enter-hint { position: fixed; z-index: 56; left: 50%; bottom: calc(6.2rem + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 12px 14px; background: #e9dfc6; color: #23180d; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55); font-family: var(--font-osd), ui-monospace, monospace; font-size: 13px; }
 .aq-enter-hint button { min-height: 40px; padding: 0 14px; background: #7a1d18; color: #f3e9d2; white-space: nowrap; }
+
+/* arquivo: o papel cabe inteiro na tela, deitado ou em pe, e abre reto */
+.aq-inspect-stage { width: min(94vw, 980px); container-type: size; }
+.aq-inspect-item { width: min(100cqw, 100cqh * var(--ratio, 0.75)); height: auto; aspect-ratio: var(--ratio, 0.75); max-width: none; transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+.aq-inspect-stage[data-moving="true"] .aq-inspect-item { transition: none; }
+@keyframes aq-inspect-in { from { opacity: 0; translate: 0 40px; rotate: y -38deg; } to { opacity: 1; translate: 0 0; rotate: y 0deg; } }
+@media (max-width: 767px) { .aq-inspect-controls button { min-height: 44px; min-width: 44px; justify-content: center; } }
+@media (orientation: landscape) and (max-height: 500px) { .aq-inspect-stage { height: 84svh !important; margin-bottom: 0; } .aq-inspect-caption { display: none; } }

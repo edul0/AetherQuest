@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Flashlight, RotateCcw, Sun, Trash2, X } from "lucide-react";
+import { Flashlight, RotateCcw, Sun, Trash2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Handout } from "@/src/lib/types";
 import HandoutImg from "./HandoutImg";
+
+const MAX_ZOOM = 4;
+const TAP_ZOOM = 2.4;
+/** perto de uma das faces, o papel endireita sozinho ao soltar */
+const SNAP_DEG = 24;
 
 type HandoutViewerProps = {
   handout: Handout | null;
@@ -16,10 +21,15 @@ type HandoutViewerProps = {
  * tela sobre a mesa de investigacao, gira com o arrasto e vira para o verso.
  */
 export default function HandoutViewer({ handout, onClose, onDelete }: HandoutViewerProps) {
-  const [rot, setRot] = useState({ x: -8, y: -14 });
+  const [rot, setRot] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
   const [ratio, setRatio] = useState(0.75);
-  const drag = useRef<{ id: number; x: number; y: number; rx: number; ry: number } | null>(null);
+  const [moving, setMoving] = useState(false);
+  const drag = useRef<{ id: number; x: number; y: number; rx: number; ry: number; px: number; py: number; moved: boolean } | null>(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ dist: number; zoom: number } | null>(null);
+  const lastTap = useRef(0);
   // ferramentas de investigacao: brilho (fotos escuras) e lanterna UV (tinta invisivel)
   const [brightness, setBrightness] = useState(1);
   const [uv, setUv] = useState(false);
@@ -28,7 +38,8 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
 
   useEffect(() => {
     if (!handout) return;
-    setRot({ x: -8, y: -14 });
+    setRot({ x: 0, y: 0 });
+    setPan({ x: 0, y: 0 });
     setZoom(1);
     setRatio(0.75);
     setBrightness(1);
@@ -50,6 +61,42 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
   }, [handout, onClose]);
 
   if (!handout) return null;
+
+  // o documento ampliado anda com o dedo, mas nunca some da tela
+  const clampPan = (next: { x: number; y: number }, z: number) => {
+    const el = itemRef.current;
+    if (!el || z <= 1) return { x: 0, y: 0 };
+    const mx = (el.offsetWidth * (z - 1)) / 2;
+    const my = (el.offsetHeight * (z - 1)) / 2;
+    return { x: Math.max(-mx, Math.min(mx, next.x)), y: Math.max(-my, Math.min(my, next.y)) };
+  };
+  const zoomTo = (value: number) => {
+    const z = Math.max(1, Math.min(MAX_ZOOM, value));
+    setZoom(z);
+    setPan((current) => clampPan(current, z));
+  };
+  const faceUp = (y: number) => Math.round(y / 180) * 180;
+  const toggleZoom = () => {
+    setRot((r) => ({ x: 0, y: faceUp(r.y) }));
+    zoomTo(zoom > 1.05 ? 1 : TAP_ZOOM);
+  };
+  const release = (event: React.PointerEvent) => {
+    touches.current.delete(event.pointerId);
+    if (touches.current.size < 2) pinch.current = null;
+    const d = drag.current;
+    if (d && d.id === event.pointerId) {
+      drag.current = null;
+      setMoving(false);
+      if (!d.moved && event.type === "pointerup") {
+        const now = performance.now();
+        if (now - lastTap.current < 320) {
+          lastTap.current = 0;
+          toggleZoom();
+        } else lastTap.current = now;
+      }
+      setRot((r) => (Math.abs(r.y - faceUp(r.y)) <= SNAP_DEG && Math.abs(r.x) <= SNAP_DEG ? { x: 0, y: faceUp(r.y) } : r));
+    }
+  };
 
   // com a lanterna o documento fica de frente para a luz; arrastar move o feixe em vez de girar
   const toggleUv = () => {
@@ -98,31 +145,53 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
       <div
         className="aq-inspect-stage"
         data-uv={uv}
+        data-moving={moving}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
+          touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (touches.current.size === 2) {
+            const [a, b] = Array.from(touches.current.values());
+            pinch.current = { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom };
+            drag.current = null;
+            setMoving(true);
+            return;
+          }
           if (uv) {
             moveLight(event.clientX, event.clientY);
             return;
           }
-          drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rx: rot.x, ry: rot.y };
+          drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rx: rot.x, ry: rot.y, px: pan.x, py: pan.y, moved: false };
         }}
         onPointerMove={(event) => {
+          if (touches.current.has(event.pointerId)) touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (pinch.current && touches.current.size >= 2) {
+            const [a, b] = Array.from(touches.current.values());
+            zoomTo((pinch.current.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.current.dist);
+            return;
+          }
           if (uv) {
             moveLight(event.clientX, event.clientY);
             return;
           }
           const d = drag.current;
           if (!d || d.id !== event.pointerId) return;
-          setRot({ x: Math.max(-70, Math.min(70, d.rx - (event.clientY - d.y) * 0.4)), y: d.ry + (event.clientX - d.x) * 0.5 });
+          const dx = event.clientX - d.x;
+          const dy = event.clientY - d.y;
+          if (!d.moved && Math.hypot(dx, dy) < 6) return;
+          d.moved = true;
+          setMoving(true);
+          // ampliado: arrastar passeia pela imagem; tamanho normal: arrastar gira o papel
+          if (zoom > 1.05) setPan(clampPan({ x: d.px + dx, y: d.py + dy }, zoom));
+          else setRot({ x: Math.max(-70, Math.min(70, d.rx - dy * 0.4)), y: d.ry + dx * 0.5 });
         }}
-        onPointerUp={() => { drag.current = null; }}
-        onPointerCancel={() => { drag.current = null; }}
-        onWheel={(event) => setZoom((z) => Math.max(0.6, Math.min(2.2, z - event.deltaY * 0.0012)))}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onWheel={(event) => zoomTo(zoom - event.deltaY * 0.0018)}
       >
         <div
           ref={itemRef}
           className="aq-inspect-item"
-          style={{ transform: `scale(${zoom}) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`, aspectRatio: String(ratio), "--bright": brightness } as React.CSSProperties}
+          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`, "--ratio": ratio, "--bright": brightness } as React.CSSProperties}
         >
           <div className="aq-inspect-face aq-inspect-front">
             <UvLayer />
@@ -135,7 +204,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
                 draggable={false}
                 onLoad={(event) => {
                   const img = event.currentTarget;
-                  if (img.naturalWidth && img.naturalHeight) setRatio(Math.max(0.4, Math.min(1.8, img.naturalWidth / img.naturalHeight)));
+                  if (img.naturalWidth && img.naturalHeight) setRatio(Math.max(0.3, Math.min(3.2, img.naturalWidth / img.naturalHeight)));
                 }}
               />
             )}
@@ -169,7 +238,10 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
       </div>
 
       <div className="aq-inspect-controls">
-        <button type="button" onClick={() => setRot((r) => ({ ...r, y: r.y + 180 }))}>
+        <button type="button" onClick={toggleZoom} aria-label={zoom > 1.05 ? "Tamanho normal" : "Ampliar"} title={zoom > 1.05 ? "Tamanho normal" : "Ampliar"}>
+          {zoom > 1.05 ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+        </button>
+        <button type="button" onClick={() => setRot((r) => ({ x: 0, y: faceUp(r.y) + 180 }))}>
           <RotateCcw size={14} /> Virar
         </button>
         {onDelete ? (
