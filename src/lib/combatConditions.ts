@@ -150,6 +150,11 @@ export function rangeMeters(alcance: string | null | undefined): number | null {
   return null;
 }
 
+/** Alcance de uma cura escrito no texto ("alcance curto", "alcance 9 m"); sem isso, e por toque. */
+export function healRangeMeters(texto: string | null | undefined): number {
+  return rangeMeters(String(texto ?? "").match(/alcance[^.;\n]{0,24}/i)?.[0]) ?? METERS_PER_CELL;
+}
+
 export function tokenDistanceMeters(a: { x?: number | null; y?: number | null }, b: { x?: number | null; y?: number | null }, gridSize: number) {
   const g = gridSize > 0 ? gridSize : 80;
   const cells = Math.max(Math.abs((a.x ?? 0) - (b.x ?? 0)), Math.abs((a.y ?? 0) - (b.y ?? 0))) / g;

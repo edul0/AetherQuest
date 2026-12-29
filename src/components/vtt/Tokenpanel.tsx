@@ -832,7 +832,15 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                 Combate
               </p>
               <div className="space-y-3">
-                {!showAttackBuilder ? (
+                {!showAttackBuilder && !isMaster ? (
+                  <div className="aq-tp-heal">
+                    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("aq:open-ficha", { detail: { fichaId: token.ficha_id } }))}><Heart size={13} /> Curar pela ficha</button>
+                    <p>A cura sai de um item ou magia: rola os dados e gasta o item ou os pontos. Em combate, só na sua vez, com a ação livre e perto do alvo.</p>
+                  </div>
+                ) : null}
+                {!showAttackBuilder && isMaster ? (
+                <>
+                <p className="aq-tp-note"><b>Ajuste do mestre.</b> Muda o valor direto, sem dados, custo nem turno. Para curar pelas regras, use o item ou a magia na ficha.</p>
                 <DamageControl
                   value={danoValor}
                   onChange={setDanoValor}
@@ -843,6 +851,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                   onApply={aplicarCombate}
                   disabled={loading || !fichaEfetiva}
                 />
+                </>
                 ) : null}
                 {lastCombatResult ? (
                   <div role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
