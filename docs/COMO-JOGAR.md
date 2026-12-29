@@ -31,6 +31,7 @@ mande o convite e aceite as fichas.
 - **Teste** (mestre): escolha a perícia, a DT e quem rola. Cada jogador recebe um cartão com **Rolar**, e o resultado volta para o mestre e para o chat.
 - **Arquivos** (mestre): crie documentos e fotos, mostre ou esconda para os jogadores, ou prenda no mapa como papéis. Tocar num papel abre a inspeção: girar, aumentar o brilho e acender a lanterna UV.
 - **Turno** (mestre): role a iniciativa e comece o combate. A câmera segue o personagem da vez.
+- **Som da mesa** (alto-falante no topo): cada um ajusta o seu volume. O mestre envia músicas e a que ele tocar toca para todos; a marcada com as espadas entra sozinha no combate.
 
 ## Combate
 

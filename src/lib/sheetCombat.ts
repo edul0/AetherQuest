@@ -19,6 +19,29 @@ export function resetDeathTests(dados: Record<string, any>, recurso: CombatResou
   return { ...dados, op2: { ...dados.op2, [recurso === "vida" ? "testesFerimento" : "testesTrauma"]: 0 } };
 }
 
+const VITAIS = ["vida", "sanidade", "pe"] as const;
+
+/**
+ * Grava a ficha so se vida, sanidade e PE ainda forem os que foram lidos. Sem isto,
+ * um dano do mestre e uma cura do jogador no mesmo instante se apagavam.
+ */
+export async function salvarSeIgual(fichaId: string, lido: Record<string, any>, patch: Record<string, unknown>): Promise<"ok" | "mudou" | "negado" | { erro: string }> {
+  const { data, error } = await withFreshSession(() => {
+    let query = supabase.from("fichas").update(patch).eq("id", fichaId);
+    for (const key of VITAIS) {
+      const atual = lido.status?.[key]?.atual;
+      if (atual !== undefined && atual !== null) query = query.eq(`dados->status->${key}->>atual`, String(atual));
+    }
+    return query.select("id");
+  });
+  if (error) return { erro: error.message };
+  if (data?.length) return "ok";
+  // nenhuma linha: ou alguem mudou a ficha nesse meio tempo, ou a regra de acesso barrou
+  const { data: agora } = await supabase.from("fichas").select("dados").eq("id", fichaId).maybeSingle();
+  const status = (agora as { dados?: Record<string, any> } | null)?.dados?.status;
+  return VITAIS.some((key) => String(status?.[key]?.atual) !== String(lido.status?.[key]?.atual)) ? "mudou" : "negado";
+}
+
 /**
  * Dano ou cura numa ficha da mesa: parte do valor que esta no banco, confere se o
  * banco aceitou, mostra o numero no mapa e derruba ou levanta o personagem.
@@ -32,21 +55,30 @@ export async function applyToSheet(
   const { recurso, operation, amount } = change;
   const heal = operation === "heal";
 
-  const { data: atual, error: readError } = await withFreshSession(() => supabase.from("fichas").select("dados, sistema_preset").eq("id", fichaId).maybeSingle());
-  if (readError || !atual) return { ok: false, denied: false, message: `Não foi possível ler a ficha: ${readError?.message ?? "ficha não encontrada"}.` };
-  const { dados, sistema_preset: sistema } = atual as { dados: Record<string, any>; sistema_preset: string | null };
-  const nome = resourceName(recurso, sistema);
-  const result = applyCombatResourceChange(dados, { sistema, target: recurso, operation, amount, mitigation: change.reduction });
-  const { before, after } = result.entry;
-  const max = result.resource.max;
-  if (max <= 0) return { ok: false, denied: false, message: `Esta ficha não tem ${nome} (máximo 0). Ajuste o máximo na ficha.` };
-  if (heal && before >= max) return { ok: true, nome, before, after: before, max, changed: false, conditions: null, aviso: "" };
+  let nome = "";
+  let before = 0;
+  let after = 0;
+  let max = 0;
+  let nextDados: Record<string, any> = {};
+  for (let tentativa = 0; ; tentativa += 1) {
+    const { data: atual, error: readError } = await withFreshSession(() => supabase.from("fichas").select("dados, sistema_preset").eq("id", fichaId).maybeSingle());
+    if (readError || !atual) return { ok: false, denied: false, message: `Não foi possível ler a ficha: ${readError?.message ?? "ficha não encontrada"}.` };
+    const { dados, sistema_preset: sistema } = atual as { dados: Record<string, any>; sistema_preset: string | null };
+    nome = resourceName(recurso, sistema);
+    const result = applyCombatResourceChange(dados, { sistema, target: recurso, operation, amount, mitigation: change.reduction });
+    before = result.entry.before;
+    after = result.entry.after;
+    max = result.resource.max;
+    if (max <= 0) return { ok: false, denied: false, message: `Esta ficha não tem ${nome} (máximo 0). Ajuste o máximo na ficha.` };
+    if (heal && before >= max) return { ok: true, nome, before, after: before, max, changed: false, conditions: null, aviso: "" };
 
-  const nextDados = heal && before === 0 && after > 0 ? resetDeathTests(result.nextDados, recurso, sistema) : result.nextDados;
-  // .select() devolve as linhas alteradas: sem linha, a RLS barrou
-  const { data: salvas, error } = await withFreshSession(() => supabase.from("fichas").update({ dados: nextDados }).eq("id", fichaId).select("id"));
-  if (error) return { ok: false, denied: false, message: `Não foi possível aplicar: ${error.message}` };
-  if (!salvas?.length) return { ok: false, denied: true, message: "O banco não deixou mudar esta ficha." };
+    nextDados = heal && before === 0 && after > 0 ? resetDeathTests(result.nextDados, recurso, sistema) : result.nextDados;
+    const salvo = await salvarSeIgual(fichaId, dados, { dados: nextDados });
+    if (salvo === "ok") break;
+    if (salvo === "mudou" && tentativa < 5) continue;
+    if (salvo === "negado") return { ok: false, denied: true, message: "O banco não deixou mudar esta ficha." };
+    return { ok: false, denied: false, message: salvo === "mudou" ? "A ficha está sendo mudada por outra pessoa. Tente de novo." : `Não foi possível aplicar: ${salvo.erro}` };
+  }
 
   window.dispatchEvent(new CustomEvent("aq:ficha-local", { detail: { id: fichaId, dados: nextDados } }));
   window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: token.id, text: `${heal ? "+" : "-"}${Math.abs(after - before)}`, tone: heal ? "heal" : "damage" } }));

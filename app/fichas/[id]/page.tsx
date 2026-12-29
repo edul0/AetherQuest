@@ -3,7 +3,7 @@ import { SigilLoader } from "@/src/components/ui/Sigil";
 import { applyCombatResourceChange, getCombatResource, rollDiceExpression as rollFormula } from "@/src/lib/combat";
 import { cutoutExt, removeBackground, type CutoutKind } from "@/src/lib/cutout";
 import { healOf, healOfAbility, normalizeItems, type CarriedItem } from "@/src/lib/healing";
-import { resetDeathTests, resourceName } from "@/src/lib/sheetCombat";
+import { resetDeathTests, resourceName, salvarSeIgual } from "@/src/lib/sheetCombat";
 import ItemList from "@/src/components/ficha/ItemList";
 import SpellFx from "@/src/components/fx/SpellFx";
 import { detectElement, type SpellCast } from "@/src/lib/elements";
@@ -438,6 +438,24 @@ export default function FichaPersonagemPage() {
     carregarFicha();
   }, [id]);
 
+  // recursos vitais na ultima gravacao: se o jogador nao mexeu neles desde
+  // entao, o salvamento automatico mantem os do banco (dano vindo da mesa)
+  const savedVitalsRef = useRef<string | null>(null);
+  // sempre a ficha mais nova, para quem continua depois de uma espera
+  const fichaRef = useRef<any>(null);
+  fichaRef.current = ficha;
+  /**
+   * Depois de gravar: a tela fica com a vida gravada, a menos que a mesa ja tenha
+   * trazido outra mais nova (`antes` e a vida que a tela tinha ao comecar).
+   */
+  const assumirGravado = (antes: string, gravado: Record<string, any>, mudar: (dados: Record<string, any>) => Record<string, any> = (d) => d) =>
+    setFicha((current: any) => {
+      if (!current) return current;
+      const igual = JSON.stringify(vitalsOf(current.dados)) === antes;
+      const dados = withVitals(mudar(current.dados), vitalsOf(igual ? gravado : current.dados));
+      if (igual) savedVitalsRef.current = JSON.stringify(vitalsOf(dados));
+      return { ...current, dados };
+    });
   // dano e cura aplicados na mesa chegam aqui na hora; so os recursos vitais
   // sao trocados, para nao apagar o que o jogador esta digitando
   useEffect(() => {
@@ -458,7 +476,11 @@ export default function FichaPersonagemPage() {
             const r = remote.op2 as Record<string, any>;
             next.op2 = { ...cur.op2, ...(r.pv ? { pv: r.pv } : {}), ...(r.pd ? { pd: r.pd } : {}) };
           }
-          return JSON.stringify(next) === JSON.stringify(cur) ? current : { ...current, dados: next };
+          if (JSON.stringify(next) === JSON.stringify(cur)) return current;
+          // a mudanca veio da mesa, nao do jogador: sem isto o salvamento automatico
+          // tomava a vida recebida por uma edicao e gravava por cima do dano seguinte
+          if (JSON.stringify(vitalsOf(cur)) === savedVitalsRef.current) savedVitalsRef.current = JSON.stringify(vitalsOf(next));
+          return { ...current, dados: next };
         });
       })
       .subscribe();
@@ -998,9 +1020,6 @@ export default function FichaPersonagemPage() {
   // salva sozinho: Ordem 2 sempre (PV/PD/Impeto mudam toda hora) e qualquer
   // ficha aberta na gaveta da mesa (la nao ha botao Sincronizar)
   const op2SavedRef = useRef<string | null>(null);
-  // recursos vitais na ultima gravacao: se o jogador nao mexeu neles desde
-  // entao, o salvamento automatico mantem os do banco (dano vindo da mesa)
-  const savedVitalsRef = useRef<string | null>(null);
   useEffect(() => {
     if (!id || !ficha || (ficha.sistema_preset !== OP2_PRESET_KEY && !embedded)) return;
     const signature = JSON.stringify([ficha.nome_personagem, ficha.dados]);
@@ -1012,20 +1031,31 @@ export default function FichaPersonagemPage() {
     if (signature === op2SavedRef.current) return;
     const timer = window.setTimeout(async () => {
       let dados = ficha.dados;
-      const localVitals = JSON.stringify(vitalsOf(dados));
-      if (localVitals === savedVitalsRef.current) {
-        const { data: atual } = await supabase.from("fichas").select("dados").eq("id", id).maybeSingle();
-        const serverDados = (atual as { dados?: Record<string, any> } | null)?.dados;
-        if (serverDados) dados = withVitals(dados, vitalsOf(serverDados));
+      const campos = { nome_personagem: ficha.nome_personagem, sistema_preset: ficha.sistema_preset };
+      let falha = "";
+      const antes = JSON.stringify(vitalsOf(dados));
+      if (antes === savedVitalsRef.current) {
+        for (let tentativa = 0; ; tentativa += 1) {
+          const { data: atual } = await supabase.from("fichas").select("dados").eq("id", id).maybeSingle();
+          const serverDados = (atual as { dados?: Record<string, any> } | null)?.dados;
+          if (serverDados) dados = withVitals(ficha.dados, vitalsOf(serverDados));
+          const salvo = await salvarSeIgual(id, serverDados ?? {}, { ...campos, dados });
+          if (salvo === "ok") break;
+          if (salvo === "mudou" && tentativa < 5) continue;
+          falha = typeof salvo === "string" ? salvo : salvo.erro;
+          break;
+        }
+      } else {
+        // o jogador mexeu na vida aqui na ficha: vale o que ele escreveu
+        const { error } = await supabase.from("fichas").update({ ...campos, dados }).eq("id", id);
+        falha = error?.message ?? "";
       }
-      const { error } = await supabase
-        .from("fichas")
-        .update({ nome_personagem: ficha.nome_personagem, sistema_preset: ficha.sistema_preset, dados })
-        .eq("id", id);
-      if (!error) {
-        op2SavedRef.current = signature;
-        savedVitalsRef.current = JSON.stringify(vitalsOf(dados));
-      } else console.warn("[ficha] autosave falhou:", error.message);
+      if (falha) {
+        console.warn("[ficha] autosave falhou:", falha);
+        return;
+      }
+      op2SavedRef.current = JSON.stringify([ficha.nome_personagem, dados]);
+      assumirGravado(antes, dados);
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [embedded, ficha, id]);
@@ -1174,19 +1204,29 @@ export default function FichaPersonagemPage() {
       const alvo = await escolherAlvo(nome, recurso, cura.texto);
       if (!alvo) return;
       // a vida pode ter mudado na mesa agora ha pouco: parte da do banco, se ninguem mexeu nela aqui
-      let base = ficha.dados;
-      if (JSON.stringify(vitalsOf(base)) === savedVitalsRef.current) {
-        const { data: atual } = await supabase.from("fichas").select("dados").eq("id", id).maybeSingle();
-        const server = (atual as { dados?: Record<string, any> } | null)?.dados;
-        if (server) base = withVitals(base, vitalsOf(server));
+      const roll = rollFormula(formula);
+      const label = resourceName(recurso, sistema);
+      const emSi = "self" in alvo;
+      let next: Record<string, any> = {};
+      let resumo = "";
+      let ganho = 0;
+      let levantou = false;
+      let antes = "";
+      for (let tentativa = 0; ; tentativa += 1) {
+      const { data: atual, error: readError } = await supabase.from("fichas").select("dados").eq("id", id).maybeSingle();
+      const server = (atual as { dados?: Record<string, any> } | null)?.dados;
+      if (!server) {
+        setAvisoFicha(`Não deu para usar ${nome}: ${readError?.message ?? "ficha não encontrada"}.`);
+        return;
       }
+      let base = fichaRef.current.dados;
+      antes = JSON.stringify(vitalsOf(base));
+      if (antes === savedVitalsRef.current) base = withVitals(base, vitalsOf(server));
       const falta = cura.falta(base);
       if (falta) {
         setAvisoFicha(falta);
         return;
       }
-      const label = resourceName(recurso, sistema);
-      const emSi = "self" in alvo;
       if (emSi) {
         const antes = getCombatResource(base, recurso, sistema);
         if (antes.max <= 0 || antes.atual >= antes.max) {
@@ -1194,11 +1234,7 @@ export default function FichaPersonagemPage() {
           return;
         }
       }
-      const roll = rollFormula(formula);
-      let next = cura.gastar(base);
-      let resumo = "";
-      let ganho = 0;
-      let levantou = false;
+      next = cura.gastar(base);
       if (emSi) {
         const { nextDados, entry, resource } = applyCombatResourceChange(next, { target: recurso, operation: "heal", amount: roll.total, sistema });
         next = entry.before === 0 && entry.after > 0 ? resetDeathTests(nextDados, recurso, sistema) : nextDados;
@@ -1206,19 +1242,15 @@ export default function FichaPersonagemPage() {
         levantou = recurso === "vida" && entry.before === 0 && entry.after > 0;
         resumo = `${label} ${entry.before} → ${entry.after}/${resource.max}`;
       }
-      const { data: salvas, error } = await supabase
-        .from("fichas")
-        .update({ nome_personagem: ficha.nome_personagem, sistema_preset: sistema, dados: next })
-        .eq("id", id)
-        .select("id");
-      if (error || !salvas?.length) {
-        setAvisoFicha(`Não deu para usar ${nome}: ${error?.message ?? "sem permissão para salvar esta ficha"}.`);
-        return;
+      const salvo = await salvarSeIgual(id, server, { nome_personagem: ficha.nome_personagem, sistema_preset: sistema, dados: next });
+      if (salvo === "ok") break;
+      if (salvo === "mudou" && tentativa < 5) continue;
+      setAvisoFicha(`Não deu para usar ${nome}: ${salvo === "negado" ? "sem permissão para salvar esta ficha" : salvo === "mudou" ? "a ficha está sendo mudada por outra pessoa, tente de novo" : salvo.erro}.`);
+      return;
       }
       op2SavedRef.current = JSON.stringify([ficha.nome_personagem, next]);
-      savedVitalsRef.current = JSON.stringify(vitalsOf(next));
       setAvisoFicha("");
-      setFicha((current: any) => (current ? { ...current, dados: current.dados === ficha.dados ? next : withVitals(cura.gastar(current.dados), vitalsOf(next)) } : current));
+      assumirGravado(antes, next, cura.gastar);
       setAvisoCura(emSi ? `${nome}: +${ganho} (${resumo})` : `${nome}: ${formula} = ${roll.total}`);
       const quem = ficha.nome_personagem || "Agente";
       void publishToMesa(`${quem} usou ${nome}${emSi ? "" : ` em ${alvo.nome}`}: cura ${formula} = ${roll.total}.${resumo ? ` ${resumo}.` : ""} ${cura.custoTexto}`.trim());

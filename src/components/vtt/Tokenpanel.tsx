@@ -9,7 +9,7 @@ import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, ty
 import { ORDEM1_PRESET_KEY, rollOrdem1Skill } from "@/src/lib/ordem1";
 import { applyDamageType, multiplyDice, parseCritical, splitDamage } from "@/src/lib/attack";
 import { OP2_PRESET_KEY, normalizeOp2, rollOp2Test, survivalDt, type Die } from "@/src/lib/op2";
-import { applyToSheet } from "@/src/lib/sheetCombat";
+import { applyToSheet, salvarSeIgual } from "@/src/lib/sheetCombat";
 import { Token, FichaVTTSnapshot } from "@/src/lib/types";
 import {
   X,
@@ -605,30 +605,36 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     let afterHp: number | undefined;
 
     if (hit) {
-      // le a vida atual no banco: a copia da mesa pode estar atras (golpes seguidos)
-      const { data: fresh } = await supabase.from("fichas").select("dados").eq("id", target.token.ficha_id).maybeSingle();
-      const targetDados = (fresh as { dados?: Record<string, any> } | null)?.dados ?? target.ficha.dados;
-      const result = applyCombatResourceChange(targetDados, {
-        sistema: target.ficha.sistema_preset,
-        target: damageResource,
-        operation: "damage",
-        amount: typed.amount,
-        mitigation: damageReduction,
-      });
-      appliedDamage = result.entry.applied;
-      beforeHp = result.entry.before;
-      afterHp = result.entry.after;
-
-      // .select() devolve as linhas alteradas: sem linha, a RLS barrou (ficha de outro dono)
-      const { data: changed, error } = await withFreshSession(() => supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.token.ficha_id).select("id"));
-      if (error) {
-        console.error("[TokenPanel] Erro no ataque cinematico:", error.message);
-        setActionError(`Não foi possível aplicar dano no alvo: ${error.message}`);
+      // le a vida atual no banco (a copia da mesa pode estar atras) e so grava se ninguem mudou nesse meio tempo
+      let negado = false;
+      for (let tentativa = 0; ; tentativa += 1) {
+        const { data: fresh } = await supabase.from("fichas").select("dados").eq("id", target.token.ficha_id).maybeSingle();
+        const targetDados = (fresh as { dados?: Record<string, any> } | null)?.dados ?? target.ficha.dados;
+        const result = applyCombatResourceChange(targetDados, {
+          sistema: target.ficha.sistema_preset,
+          target: damageResource,
+          operation: "damage",
+          amount: typed.amount,
+          mitigation: damageReduction,
+        });
+        appliedDamage = result.entry.applied;
+        beforeHp = result.entry.before;
+        afterHp = result.entry.after;
+        const salvo = await salvarSeIgual(target.token.ficha_id, targetDados, { dados: result.nextDados });
+        if (salvo === "ok") {
+          window.dispatchEvent(new CustomEvent("aq:ficha-local", { detail: { id: target.token.ficha_id, dados: result.nextDados } }));
+          break;
+        }
+        if (salvo === "mudou" && tentativa < 5) continue;
+        if (salvo === "negado") {
+          negado = true;
+          break;
+        }
+        setActionError(`Não foi possível aplicar dano no alvo: ${salvo === "mudou" ? "a ficha está sendo mudada por outra pessoa, tente de novo" : salvo.erro}`);
         setLoading(false);
         return;
       }
-      if (changed?.length) window.dispatchEvent(new CustomEvent("aq:ficha-local", { detail: { id: target.token.ficha_id, dados: result.nextDados } }));
-      if (!Array.isArray(changed) || changed.length === 0) {
+      if (negado) {
         // jogador atacando ficha do mestre: o dano vira pedido para o mestre aprovar
         damageRequested = true;
         onDamageRequest?.({
