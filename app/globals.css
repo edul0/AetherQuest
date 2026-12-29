@@ -6525,3 +6525,21 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
   .aq-handout-dock:not([data-open="true"]) { width: 11rem !important; }
   .aq-handout-dock:not([data-open="true"]) * { letter-spacing: 0.04em !important; }
 }
+/* celular deitado: paineis usam a altura toda; o botao de rolar fica sempre a vista */
+@media (orientation: landscape) and (max-height: 500px) {
+  .aq-chat-panel, .aq-tools-panel, .aq-gmnotes, .aq-test-panel {
+    left: calc(72px + env(safe-area-inset-left)) !important; right: auto !important; transform: none !important;
+    top: calc(3.1rem + env(safe-area-inset-top)) !important; bottom: auto !important;
+    max-height: calc(100svh - 3.6rem - env(safe-area-inset-top)) !important; overflow-y: auto;
+  }
+  .aq-chat-panel, .aq-tools-panel { width: min(400px, 56vw) !important; padding: 0.6rem !important; }
+  .aq-gmnotes { height: calc(100svh - 3.6rem) !important; overflow: hidden; }
+  .aq-chat-panel .aq-dice-roll { position: sticky; bottom: 0; z-index: 2; }
+  .aq-tp-panel {
+    left: auto !important; right: max(0.5rem, env(safe-area-inset-right)) !important; width: min(330px, 46vw) !important; transform: none !important;
+    top: max(0.4rem, env(safe-area-inset-top)) !important; bottom: auto !important; max-height: calc(100svh - 0.8rem) !important;
+  }
+}
+/* rolar ataque fixo no rodape: apagado sem ficar transparente; alvo na linha toda */
+.aq-atk [data-aq-atk-roll]:disabled { opacity: 1 !important; color: rgba(253, 230, 190, 0.4) !important; }
+.aq-atk .aq-atk-alvo { grid-column: 1 / -1 !important; }
