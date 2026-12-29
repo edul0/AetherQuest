@@ -23,6 +23,8 @@ mande o convite e aceite as fichas.
 1. Abra o link do convite e preencha o termo (crie a conta se for a primeira vez).
 2. Escolha uma ficha sua ou crie uma nova. O mestre recebe o pedido e toca em **Aceitar**.
 3. Seu token aparece no mapa. **Ficha** abre a sua ficha; **Chat** tem os dados.
+- Primeira vez? Em **Escolher ficha** há quatro personagens prontos de Ordem.
+- Se a internet cair, a mesa avisa e se atualiza sozinha quando voltar.
 
 ## Durante a sessão
 

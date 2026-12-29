@@ -77,7 +77,8 @@ Para vencer: dizer "Lívia Varela" em voz alta diante do poço.
 ANTES DE COMEÇAR
 - A "Ordem de serviço" já está liberada. Os outros arquivos estão presos no mapa, escondidos. Toque no olho para mostrar cada um quando o grupo achar.
 - As três criaturas estão no mapa, escondidas.
-- Quando aceitar as fichas, arraste os personagens até a escada da frente, à direita da casa.
+- Antes de aceitar as fichas, deixe a câmera em cima da escada da frente, à direita da casa: os personagens entram onde você está olhando.
+- Quem nunca jogou pode escolher um personagem pronto na hora de entrar.
 - Avise os jogadores: a lanterna roxa, dentro de cada arquivo, serve para alguma coisa.
 
 ATO 1: A CASA (30 a 40 min)

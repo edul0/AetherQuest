@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { MapItem } from "@/src/lib/types";
+import { onResync } from "@/src/lib/resync";
 
 type Point = { x: number; y: number };
 
@@ -121,6 +122,7 @@ export function useMapItemsSync(cenaId: string, handlers: {
     };
 
     void loadItems();
+    const offResync = onResync(() => void loadItems());
 
     const channel = supabase
       .channel(`map_items_sync_${cenaId}`, {
@@ -148,6 +150,7 @@ export function useMapItemsSync(cenaId: string, handlers: {
 
     return () => {
       active = false;
+      offResync();
       channelRef.current = null;
       if (throttleRef.current.timer) {
         clearTimeout(throttleRef.current.timer);

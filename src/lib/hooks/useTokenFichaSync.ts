@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../supabase";
 import { FichaVTTSnapshot } from "../types";
+import { onResync } from "@/src/lib/resync";
 
 export function useTokenFichaSync(fichaIds: string[]): Record<string, FichaVTTSnapshot> {
   const [fichasMap, setFichasMap] = useState<Record<string, FichaVTTSnapshot>>({});
@@ -29,7 +30,7 @@ export function useTokenFichaSync(fichaIds: string[]): Record<string, FichaVTTSn
 
       if (error) {
         console.error("[useTokenFichaSync] Fetch error:", error);
-        setFichasMap({});
+        // releitura que falhou nao apaga o que ja esta na tela
         return;
       }
 
@@ -41,6 +42,7 @@ export function useTokenFichaSync(fichaIds: string[]): Record<string, FichaVTTSn
     };
 
     void fetchFichas();
+    const offResync = onResync(() => void fetchFichas());
 
     if (channelRef.current) {
       supabase.removeChannel(channelRef.current);
@@ -62,6 +64,7 @@ export function useTokenFichaSync(fichaIds: string[]): Record<string, FichaVTTSn
 
     return () => {
       active = false;
+      offResync();
       if (channelRef.current) {
         supabase.removeChannel(channelRef.current);
         channelRef.current = null;

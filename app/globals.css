@@ -6658,3 +6658,18 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 .aq-case-adv h3 { margin: 0; color: #5d1410; font-size: 1.15rem; }
 .aq-case-adv-text { margin: 6px 0 12px; color: #2a1d10; font-size: 0.82rem; line-height: 1.5; }
 .aq-handout-actions[hidden] { display: none; }
+
+.aq-offline { position: fixed; z-index: 190; left: 50%; top: calc(4rem + env(safe-area-inset-top)); transform: translateX(-50%); padding: 10px 16px; background: #7a1d18; color: #f3e9d2; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55); font-family: var(--font-osd), ui-monospace, monospace; font-size: 13px; white-space: nowrap; }
+
+/* personagens prontos */
+.aq-prontos { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(224, 177, 90, 0.2); }
+.aq-prontos h4 { margin: 0; color: #f3dfb2; font-size: 14px; }
+.aq-prontos button { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; border: 0 !important; border-radius: 2px !important; background: #e6d9bb !important; color: #23180d !important; text-align: left; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45) !important; }
+.aq-prontos button:disabled { opacity: 0.6; }
+.aq-prontos button:focus-visible { outline: 2px solid #f3d58a; outline-offset: 2px; }
+.aq-prontos strong { font-size: 15px; }
+.aq-prontos em { font-style: normal; font-size: 12px; font-weight: 700; color: #8b1a1a; }
+.aq-prontos span { grid-column: 1 / -1; font-size: 13px; line-height: 1.4; }
+.aq-prontos p { margin: 0; color: #c0aa84; font-size: 12px; }
+/* celular: na vez do jogador, o botao Encerrar vez ja diz tudo; o espaco vai para os retratos */
+@media (max-width: 767px) { .aq-turnstrip-mine { display: none; } }
