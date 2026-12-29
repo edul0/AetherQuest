@@ -10,8 +10,8 @@ android {
         applicationId = "app.aetherquest"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         // endereco do site que o app abre
         buildConfigField("String", "SITE_URL", "\"https://aetherquestrpg.vercel.app\"")
     }

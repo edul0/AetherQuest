@@ -6473,3 +6473,55 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 }
 .aq-gmnotes textarea::placeholder { color: rgba(42, 33, 24, 0.35); }
 .aq-gmnotes footer { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.9rem 0.6rem; font-size: 0.62rem; letter-spacing: 0.08em; color: #6b5a44; }
+
+/* etiqueta da fita: letras proporcionais a etiqueta (tamanho fixo vazava quando a fita encolhe) */
+.aq-tape-label { container-type: inline-size; overflow: hidden; column-gap: 3%; grid-template-columns: auto minmax(0, 1fr); align-content: center; }
+.aq-tape-label-title, .aq-tape-label-note { min-width: 0; white-space: nowrap; text-align: left; }
+.aq-tape-label-title { font-size: 7.6cqi; letter-spacing: 0.05em; line-height: 1.05; }
+.aq-tape-label-note { font-size: 5cqi; line-height: 1.15; }
+.aq-tape-label-sigil { width: 13cqi; height: 13cqi; }
+
+/* fita pequena (celular): so o nome, grande e centralizado */
+@container (max-width: 180px) {
+  .aq-tape-label-sigil, .aq-tape-label-note { display: none; }
+  .aq-tape-label-title { grid-column: 1 / -1; grid-row: 1 / -1; font-size: 11.4cqi; letter-spacing: 0.02em; text-align: center; }
+}
+
+/* tela alta: a cortina e a frente da mesa continuam alem da imagem (uma linha de pixels esticada) */
+@media (max-width: 640px) and (orientation: portrait) {
+  .aq-scene::before, .aq-scene::after {
+    content: ""; position: absolute; left: 0; right: 0; height: 60svh; pointer-events: none;
+    background-image: url("/home/tvroom.webp"); background-repeat: no-repeat; background-size: 100% 60000%; filter: blur(5px);
+  }
+  .aq-scene::before { bottom: calc(100% - 3px); background-position: 0 0; }
+  .aq-scene::after { top: calc(100% - 3px); background-position: 0 100%; }
+}
+
+/* deitar a tela (so em aparelho de toque) */
+.aq-rotate { display: none; position: relative; }
+@media (pointer: coarse) { .aq-rotate { display: inline-flex; } }
+.aq-rotate-osd { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.8rem; border: 1px solid rgba(224, 177, 90, 0.35); background: rgba(6, 4, 8, 0.75); color: #efe6d4; font-family: var(--font-osd, monospace); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+.aq-rotate-home { position: fixed; z-index: 55; left: 50%; top: calc(0.5rem + env(safe-area-inset-top)); translate: -50% 0; }
+.aq-rotate-msg { position: fixed; z-index: 120; left: 50%; top: calc(4.5rem + env(safe-area-inset-top)); translate: -50% 0; width: max-content; max-width: min(88vw, 22rem); padding: 0.7rem 0.9rem; border: 1px solid rgba(224, 177, 90, 0.4); background: rgba(6, 4, 8, 0.95); color: #efe6d4; font-size: 0.82rem; line-height: 1.4; text-align: center; }
+
+/* celular deitado: barra estreita a esquerda, abaixo do topo; nada se cobre */
+@media (orientation: landscape) and (max-height: 500px) {
+  .aq-mobile-dock {
+    display: flex !important; flex-direction: column !important; gap: 2px !important;
+    left: max(0.5rem, env(safe-area-inset-left)) !important; right: auto !important;
+    top: calc(3.1rem + env(safe-area-inset-top)) !important; bottom: max(0.4rem, env(safe-area-inset-bottom)) !important;
+    width: 56px !important; height: auto !important; padding: 3px !important; transform: none !important;
+  }
+  .aq-mobile-dock button { display: grid; flex: 1 1 0; min-height: 0 !important; align-content: center; justify-items: center; gap: 1px !important; padding: 0 !important; font-size: 0.5rem !important; }
+  .aq-mobile-dock button svg { width: 17px; height: 17px; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+  .aq-mobile-dock button[data-active="true"]::before { left: -3px; }
+  .aq-handout-dock:not([data-open="true"]) { top: auto !important; left: auto !important; right: max(0.5rem, env(safe-area-inset-right)) !important; bottom: max(0.4rem, env(safe-area-inset-bottom)) !important; width: 8.6rem !important; }
+  .aq-roster-dock { bottom: max(0.2rem, env(safe-area-inset-bottom)) !important; }
+  .aq-roster-dock .aq-roster-card { zoom: 0.72; }
+  .aq-vtt-strip { right: 4.2rem !important; }
+  .aq-mesa-footage-osd, .aq-mesa-footage-label { display: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .aq-handout-dock:not([data-open="true"]) { width: 11rem !important; }
+  .aq-handout-dock:not([data-open="true"]) * { letter-spacing: 0.04em !important; }
+}

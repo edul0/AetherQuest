@@ -2263,6 +2263,19 @@ export default function PixiVTTCanvas({
     select: "",
   }[scenePreferences.toolMode] ?? "";
 
+  // girou o aparelho: enquadra a cena de novo no formato novo
+  const portrait = size.height >= size.width;
+  const lastPortraitRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    const before = lastPortraitRef.current;
+    lastPortraitRef.current = portrait;
+    if (before === null || before === portrait || !window.matchMedia("(pointer: coarse)").matches) return;
+    camVelRef.current = { x: 0, y: 0 };
+    const framing = computeFraming();
+    if (framing) setCameraTarget(framing);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portrait]);
+
   return (
     <div
       ref={hostRef}
