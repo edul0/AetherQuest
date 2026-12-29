@@ -26,7 +26,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [ratio, setRatio] = useState(0.75);
   const [moving, setMoving] = useState(false);
-  const drag = useRef<{ id: number; x: number; y: number; rx: number; ry: number; px: number; py: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; rx: number; ry: number; px: number; py: number; moved: boolean; text: HTMLElement | null; top: number } | null>(null);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
   const lastTap = useRef(0);
@@ -79,6 +79,11 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
   const toggleZoom = () => {
     setRot((r) => ({ x: 0, y: faceUp(r.y) }));
     zoomTo(zoom > 1.05 ? 1 : TAP_ZOOM);
+  };
+  const textUnder = (event: React.PointerEvent) => {
+    const faces = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(".aq-inspect-text"));
+    const text = faces.find((el) => el.scrollHeight > el.clientHeight + 4 && (el.closest(".aq-inspect-back") ? 180 : 0) === Math.abs(faceUp(rot.y) % 360)) ?? null;
+    return { text, top: text?.scrollTop ?? 0 };
   };
   const release = (event: React.PointerEvent) => {
     touches.current.delete(event.pointerId);
@@ -160,7 +165,7 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
             moveLight(event.clientX, event.clientY);
             return;
           }
-          drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rx: rot.x, ry: rot.y, px: pan.x, py: pan.y, moved: false };
+          drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rx: rot.x, ry: rot.y, px: pan.x, py: pan.y, moved: false, ...textUnder(event) };
         }}
         onPointerMove={(event) => {
           if (touches.current.has(event.pointerId)) touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -181,12 +186,20 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
           d.moved = true;
           setMoving(true);
           // ampliado: arrastar passeia pela imagem; tamanho normal: arrastar gira o papel
-          if (zoom > 1.05) setPan(clampPan({ x: d.px + dx, y: d.py + dy }, zoom));
+          // texto maior que o papel: arrastar para cima e para baixo rola, para o lado gira
+          if (d.text && zoom <= 1.05) {
+            d.text.scrollTop = d.top - dy;
+            if (Math.abs(dx) > Math.abs(dy)) setRot({ x: 0, y: d.ry + dx * 0.5 });
+          } else if (zoom > 1.05) setPan(clampPan({ x: d.px + dx, y: d.py + dy }, zoom));
           else setRot({ x: Math.max(-70, Math.min(70, d.rx - dy * 0.4)), y: d.ry + dx * 0.5 });
         }}
         onPointerUp={release}
         onPointerCancel={release}
-        onWheel={(event) => zoomTo(zoom - event.deltaY * 0.0018)}
+        onWheel={(event) => {
+          const { text } = textUnder(event as unknown as React.PointerEvent);
+          if (text && zoom <= 1.05) text.scrollTop += event.deltaY;
+          else zoomTo(zoom - event.deltaY * 0.0018);
+        }}
       >
         <div
           ref={itemRef}
@@ -194,9 +207,9 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
           style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`, "--ratio": ratio, "--bright": brightness } as React.CSSProperties}
         >
           <div className="aq-inspect-face aq-inspect-front">
-            <UvLayer />
+            {UvLayer()}
             {frontIsText ? (
-              <TextFace />
+              TextFace()
             ) : (
               <HandoutImg
                 src={front!}
@@ -210,11 +223,11 @@ export default function HandoutViewer({ handout, onClose, onDelete }: HandoutVie
             )}
           </div>
           <div className="aq-inspect-face aq-inspect-back">
-            <UvLayer />
+            {UvLayer()}
             {backKind === "image" ? (
               <HandoutImg src={back!} alt={`${handout.titulo} (verso)`} draggable={false} />
             ) : backKind === "text" ? (
-              <TextFace />
+              TextFace()
             ) : (
               <div className="aq-inspect-blank" />
             )}

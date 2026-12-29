@@ -2,6 +2,15 @@
 
 Site: https://aetherquestrpg.vercel.app
 
+
+## Começar rapido: aventura pronta
+
+Em **Sessões**, como mestre, abra a pasta **Aventura pronta** e toque em
+**Montar e abrir**. O app cria a sessão "O nome no poço" com o mapa, três
+criaturas escondidas, seis pistas e o **Roteiro do mestre**, que fica em
+Arquivos e nunca aparece para os jogadores. Leia o roteiro antes de jogar,
+mande o convite e aceite as fichas.
+
 ## Mestre: abrir a mesa
 
 1. Entre no site. Na sala de investigação, coloque a fita na TV e preencha o termo (login).
