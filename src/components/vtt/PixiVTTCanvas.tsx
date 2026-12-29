@@ -11,6 +11,7 @@ import { AmbiancePreset, FichaVTTSnapshot, SceneViewPreferences, Token } from "@
 import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
 import type { BoardHandout } from "./VTTCanvas";
 import HandoutImg from "./HandoutImg";
+import { removeBackground } from "@/src/lib/cutout";
 
 type Point = { x: number; y: number };
 type Camera = { x: number; y: number; zoom: number };
@@ -362,7 +363,8 @@ export default function PixiVTTCanvas({
         const aspect = natural?.height ? natural.width / natural.height : 0.72;
         const requestedMode = tokenVisualMode(token, ficha);
         const mode = requestedMode === "portrait" && natural && aspect < 0.82 ? "standee" : requestedMode;
-        const cutout = shouldCutoutWhite(token, ficha) || mode === "standee";
+        // quem escolheu manter o fundo na ficha ve a imagem inteira
+        const cutout = ficha?.dados?.arte?.usar !== "original" && (shouldCutoutWhite(token, ficha) || mode === "standee");
         const base = tokenPx;
         const width =
           mode === "standee"
@@ -373,7 +375,6 @@ export default function PixiVTTCanvas({
         const height = mode === "standee" ? base * 1.5 : mode === "top" ? base * 0.94 : base * 0.84;
         const yAnchor = mode === "standee" ? 0.95 : 0.5;
         const processedCutout = cutoutImages[url];
-        const useBlendFallback = cutout && (!processedCutout || processedCutout === url);
         const phase = idlePhase(token.id);
         return {
           id: token.id,
@@ -401,8 +402,7 @@ export default function PixiVTTCanvas({
             objectFit: mode === "portrait" ? "cover" : "contain",
             objectPosition: mode === "standee" ? "center bottom" : "center center",
             backgroundColor: "transparent",
-            filter: useBlendFallback ? "contrast(1.08) saturate(1.12)" : "none",
-            mixBlendMode: useBlendFallback ? "multiply" : "normal",
+            filter: "none",
             animationDelay: `${-((phase * 1000) % 3600).toFixed(0)}ms`,
             animationDuration: `${(3400 + ((phase * 700) % 1700)).toFixed(0)}ms`,
           } satisfies React.CSSProperties,
@@ -495,61 +495,14 @@ export default function PixiVTTCanvas({
       })
       .filter(Boolean);
 
+    // so fundo liso, que e rapido; cenario e tirado no envio da imagem, com o modelo
     Array.from(new Set(targets)).forEach((url) => {
       if (cutoutInflightRef.current.has(url)) return;
       cutoutInflightRef.current.add(url);
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const canvas = document.createElement("canvas");
-          canvas.width = img.naturalWidth || img.width;
-          canvas.height = img.naturalHeight || img.height;
-          const ctx = canvas.getContext("2d", { willReadFrequently: true });
-          if (!ctx) return;
-          ctx.drawImage(img, 0, 0);
-          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const data = imageData.data;
-          const sample = (x: number, y: number) => {
-            const index = (Math.max(0, Math.min(canvas.height - 1, y)) * canvas.width + Math.max(0, Math.min(canvas.width - 1, x))) * 4;
-            return [data[index], data[index + 1], data[index + 2]] as const;
-          };
-          const corners = [
-            sample(0, 0),
-            sample(canvas.width - 1, 0),
-            sample(0, canvas.height - 1),
-            sample(canvas.width - 1, canvas.height - 1),
-          ];
-          const bg = corners.reduce(
-            (acc, color) => [acc[0] + color[0] / corners.length, acc[1] + color[1] / corners.length, acc[2] + color[2] / corners.length],
-            [0, 0, 0],
-          );
-          for (let index = 0; index < data.length; index += 4) {
-            const r = data[index];
-            const g = data[index + 1];
-            const b = data[index + 2];
-            const max = Math.max(r, g, b);
-            const min = Math.min(r, g, b);
-            const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            const lowSaturation = max - min < 42;
-            const distanceFromBg = Math.hypot(r - bg[0], g - bg[1], b - bg[2]);
-            const sameFlatBackground = lowSaturation && distanceFromBg < 46 && luminance > 178;
-            if ((lowSaturation && luminance > 224) || sameFlatBackground) data[index + 3] = 0;
-            else if (lowSaturation && luminance > 195) data[index + 3] = Math.min(data[index + 3], 52);
-          }
-          ctx.putImageData(imageData, 0, 0);
-          setCutoutImages((current) => ({ ...current, [url]: canvas.toDataURL("image/png") }));
-        } catch {
-          setCutoutImages((current) => ({ ...current, [url]: url }));
-        } finally {
-          cutoutInflightRef.current.delete(url);
-        }
-      };
-      img.onerror = () => {
+      void removeBackground(url, { ai: false }).then(({ blob }) => {
         cutoutInflightRef.current.delete(url);
-        setCutoutImages((current) => ({ ...current, [url]: url }));
-      };
-      img.src = url;
+        setCutoutImages((current) => ({ ...current, [url]: blob ? URL.createObjectURL(blob) : url }));
+      });
     });
   }, [cutoutImages, fichasMap, tokens]);
 

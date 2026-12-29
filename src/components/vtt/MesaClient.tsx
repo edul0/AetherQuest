@@ -11,6 +11,7 @@ import { withFreshSession } from "@/src/lib/supabase";
 import { actionsForSystem, conditionTags, endTurnTags, gameConditions, healRangeMeters, sameTags, startTurnTags, toggleAction, tokenDistanceMeters, usedActions } from "@/src/lib/combatConditions";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
 import { getCombatResource, type CombatResourceKey } from "@/src/lib/combat";
+import { cutoutExt, removeBackground } from "@/src/lib/cutout";
 import { applyToSheet } from "@/src/lib/sheetCombat";
 import HealTarget, { type HealOption } from "@/src/components/vtt/HealTarget";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
@@ -2146,13 +2147,21 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         const { error: upError } = await supabase.storage.from("avatares").upload(path, file, { contentType: mime });
         if (upError) throw upError;
         const url = supabase.storage.from("avatares").getPublicUrl(path).data.publicUrl;
+        // no mapa vai a criatura sem fundo; se nao der para recortar, vai a imagem enviada
+        let semFundo = url;
+        const { blob } = await removeBackground(file);
+        if (blob) {
+          const cutPath = `bestiario/${currentUserId}/${Date.now()}-${index}-recorte.${cutoutExt(blob)}`;
+          const { error: cutError } = await supabase.storage.from("avatares").upload(cutPath, blob, { contentType: blob.type });
+          if (!cutError) semFundo = supabase.storage.from("avatares").getPublicUrl(cutPath).data.publicUrl;
+        }
         const row = {
           owner_id: currentUserId,
           nome: monsterNameFromFile(file.name),
           sistema: "ordem_paranormal",
           categoria: monsterCategoryFromPath((file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name),
           avatar_url: url,
-          token_side_url: url,
+          token_side_url: semFundo,
           hp: 20,
           max_hp: 20,
           defesa: 14,
@@ -2196,7 +2205,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       const fichaPayload = buildCreatureFichaPayload(session.user.id, salaAtiva.id, nome, monster);
       if (template) {
         fichaPayload.dados = { ...fichaPayload.dados, ...templateFichaDados(template) };
-        (fichaPayload as any).avatar_url = template.avatar_url || template.token_side_url || null;
+        (fichaPayload as any).avatar_url = template.token_side_url || template.avatar_url || null;
       }
 
       const { data: fichaCriada, error: fichaError } = await runFresh<FichaListItem>(() =>
