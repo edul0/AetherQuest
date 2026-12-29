@@ -9,6 +9,7 @@ import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, ty
 import { ORDEM1_PRESET_KEY, rollOrdem1Skill } from "@/src/lib/ordem1";
 import { applyDamageType, multiplyDice, parseCritical, splitDamage } from "@/src/lib/attack";
 import { OP2_PRESET_KEY, normalizeOp2, rollOp2Test, survivalDt, type Die } from "@/src/lib/op2";
+import { applyToSheet } from "@/src/lib/sheetCombat";
 import { Token, FichaVTTSnapshot } from "@/src/lib/types";
 import {
   X,
@@ -43,7 +44,8 @@ export type DamageRequest = {
   targetName: string;
   note: string;
   /** recurso atingido: vida, ou sanidade (PD no Ordem 2) no dano mental */
-  resource?: "vida" | "sanidade";
+  resource: "vida" | "sanidade";
+  operation: "damage";
 };
 
 export type CinematicCombatPayload = {
@@ -512,6 +514,14 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     onClose();
   };
 
+  useEffect(() => {
+    const onLocal = (event: Event) => {
+      const { id, dados } = (event as CustomEvent<{ id: string; dados: FichaVTTSnapshot["dados"] }>).detail;
+      setFallbackFicha((current) => (current && current.id === id ? { ...current, dados } : current));
+    };
+    window.addEventListener("aq:ficha-local", onLocal);
+    return () => window.removeEventListener("aq:ficha-local", onLocal);
+  }, []);
   const aplicandoRef = useRef(false);
   const tokenIdRef = useRef(token?.id);
   tokenIdRef.current = token?.id;
@@ -519,68 +529,28 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     if (!token?.ficha_id || !fichaEfetiva || aplicandoRef.current) return;
     aplicandoRef.current = true;
     const alvo = token;
-    const fichaId = token.ficha_id;
-    const cura = operation === "heal";
     setLoading(true);
     setActionError("");
     setLastCombatResult("");
     try {
-      // parte do valor que esta no banco agora: o da tela pode estar atrasado
-      const { data: atual, error: readError } = await withFreshSession(() => supabase.from("fichas").select("dados, sistema_preset").eq("id", fichaId).maybeSingle());
-      if (readError || !atual) {
-        setActionError(`Não foi possível ler a ficha: ${readError?.message ?? "ficha não encontrada"}.`);
-        return;
-      }
-      const { dados, sistema_preset: sistema } = atual as { dados: Record<string, any>; sistema_preset: string | null };
-      const nomeRecurso = target === "pe" ? "PE" : sistema === OP2_PRESET_KEY ? (target === "vida" ? "PV" : "PD") : target === "vida" ? "Vida" : "Sanidade";
-      const result = applyCombatResourceChange(dados, { sistema, target, operation, amount, mitigation: reduction });
-      const { before, after } = result.entry;
-      if (result.resource.max <= 0) {
-        setActionError(`Esta ficha não tem ${nomeRecurso} (máximo 0). Ajuste o máximo na ficha.`);
-        return;
-      }
-      if (cura && before >= result.resource.max) {
-        setLastCombatResult(`${nomeRecurso} já está no máximo (${before}/${result.resource.max}).`);
-        return;
-      }
-      let nextDados = result.nextDados;
-      // Ordem 2: saiu do zero, zera a contagem dos testes de ferimento/trauma
-      if (cura && sistema === OP2_PRESET_KEY && nextDados.op2 && before === 0 && after > 0 && target !== "pe") {
-        nextDados = { ...nextDados, op2: { ...nextDados.op2, [target === "vida" ? "testesFerimento" : "testesTrauma"]: 0 } };
-      }
-
-      const { data: salvas, error } = await withFreshSession(() => supabase.from("fichas").update({ dados: nextDados }).eq("id", fichaId).select("id"));
-      if (error || !salvas?.length) {
-        if (error) console.error("[TokenPanel] Erro ao aplicar combate:", error.message);
+      const change = await applyToSheet(alvo, { recurso: target, operation, amount, reduction });
+      if (change.ok === false) {
         setActionError(
-          error
-            ? `Não foi possível aplicar: ${error.message}`
+          !change.denied
+            ? change.message
             : isMaster
               ? "O banco não deixou mudar esta ficha: ela não está ligada a esta mesa. Peça ao jogador para levar a ficha para a mesa."
               : "Só o dono da ficha ou o mestre pode mudar a vida deste personagem.",
         );
         return;
       }
-
-      window.dispatchEvent(new CustomEvent("aq:ficha-local", { detail: { id: fichaId, dados: nextDados } }));
-      setFallbackFicha((current) => (current && current.id === fichaId ? { ...current, dados: nextDados as FichaVTTSnapshot["dados"] } : current));
-      setLastCombatResult(`${cura ? "Cura" : "Dano"}: ${nomeRecurso} ${before} → ${after}`);
-      window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: alvo.id, text: `${cura ? "+" : "-"}${Math.abs(after - before)}`, tone: cura ? "heal" : "damage" } }));
-
-      // vida saiu do zero: levanta; chegou a zero: cai
-      if (target === "vida" && (before === 0) !== (after === 0)) {
-        const tags = Array.isArray(alvo.conditions) ? alvo.conditions : [];
-        const semCaido = tags.filter((c) => !/^caido(@\d+)?$/i.test(c));
-        const conditions = after === 0 ? [...semCaido, "caido"] : semCaido;
-        if (conditions.length !== tags.length) {
-          const { error: tokenError } = await supabase.from("tokens").update({ conditions }).eq("id", alvo.id);
-          if (tokenError) setActionError(`A vida mudou, mas a condição no mapa não: ${tokenError.message}`);
-          else {
-            if (tokenIdRef.current === alvo.id) onTokenUpdate({ ...alvo, conditions });
-            window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: { cenaId: alvo.cena_id, tokenId: alvo.id } }));
-          }
-        }
-      }
+      setLastCombatResult(
+        change.changed
+          ? `${operation === "heal" ? "Cura" : "Dano"}: ${change.nome} ${change.before} → ${change.after}`
+          : `${change.nome} já está no máximo (${change.before}/${change.max}).`,
+      );
+      if (change.aviso) setActionError(change.aviso);
+      if (change.conditions && tokenIdRef.current === alvo.id) onTokenUpdate({ ...alvo, conditions: change.conditions });
     } finally {
       aplicandoRef.current = false;
       setLoading(false);
@@ -671,6 +641,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
           targetName: target.ficha.nome_personagem || target.token.nome || "Alvo",
           note: [isCrit ? "crítico" : "", typed.note].filter(Boolean).join(", "),
           resource: damageResource,
+          operation: "damage",
         });
       }
     }

@@ -33,6 +33,18 @@ export function healOf(item: CarriedItem): { formula: string | null; recurso: Co
   return found ? { formula: parseHealFormula(found), recurso } : null;
 }
 
+const HEAL_ABILITY = /(?:cura\w*|recuper\w*|restaur\w*|regener\w*)[^\d\n.]{0,30}?(\d*d\d+(?:\s*[+-]\s*\d+)?|\d+(?=\s*(?:pv|pd|pe|san|pontos?|de vida|de sanidade)\b))[^.\n]{0,24}/i;
+
+/** Magia, ritual ou habilidade de cura. `trecho` e o pedaco do texto que fala da cura (nao e custo). */
+export function healOfAbility(nome: string, desc: string): { formula: string | null; recurso: CombatResourceKey; trecho: string } | null {
+  // "sempre que cura, soma 1d10" melhora outra cura; nao cura sozinho
+  if (/sempre que|toda vez que/i.test(desc)) return null;
+  const found = desc.match(HEAL_ABILITY);
+  if (found) return { formula: parseHealFormula(found[1]), recurso: resourceInText(found[0]), trecho: found[0] };
+  const text = `${nome}. ${desc}`;
+  return /(?:\bcura\w*|recuper\w*|restaur\w*)[^.]{0,40}(?:vida|\bpv\b|ferimento|sanidade)/i.test(text) ? { formula: null, recurso: resourceInText(desc), trecho: "" } : null;
+}
+
 export function normalizeItems(raw: unknown): CarriedItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 60).map((it: any, i) => ({

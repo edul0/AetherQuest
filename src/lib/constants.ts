@@ -261,7 +261,7 @@ const DND5E: SystemPreset = {
   ],
   magias: [
     { nome: "Misseis Magicos", dado: "1 PE", desc: "Projeteis que acertam com precisao.", subcat: "Arcano", fonte: "D&D 5e" },
-    { nome: "Curar Ferimentos", dado: "1 PE", desc: "Recupera pontos de vida por toque.", subcat: "Divino", fonte: "D&D 5e" },
+    { nome: "Curar Ferimentos", dado: "1 PE", desc: "Recupera 1d8 pontos de vida por toque. Some o seu modificador, por exemplo 1d8+3.", subcat: "Divino", fonte: "D&D 5e" },
     { nome: "Escudo Arcano", dado: "1 PE", desc: "Eleva temporariamente a defesa.", subcat: "Arcano", fonte: "D&D 5e" },
   ],
   armas: [

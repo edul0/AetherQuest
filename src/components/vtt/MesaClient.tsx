@@ -10,7 +10,9 @@ import { ELEMENTS, sanitizeSpellCast, type SpellCast } from "@/src/lib/elements"
 import { withFreshSession } from "@/src/lib/supabase";
 import { endTurnTags, gameConditions, sameTags, startTurnTags } from "@/src/lib/combatConditions";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
-import { applyCombatResourceChange } from "@/src/lib/combat";
+import { getCombatResource, type CombatResourceKey } from "@/src/lib/combat";
+import { applyToSheet } from "@/src/lib/sheetCombat";
+import HealTarget, { type HealOption } from "@/src/components/vtt/HealTarget";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
 import { IDLE_COMBAT, entryName, initiativeOrder, rollInitiative, sanitizeCombatState, type CombatState, type OrderEntry } from "@/src/lib/turnOrder";
 import { sanitizeCombatPayload, sanitizeDamageRequest, sanitizePing, type SafeDamageRequest } from "@/src/lib/realtimeGuards";
@@ -1209,25 +1211,58 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       alert("O alvo deste pedido não está na cena atual; nada foi aplicado.");
       return;
     }
-    const { data, error } = await supabase.from("fichas").select("dados, sistema_preset").eq("id", target.fichaId).maybeSingle();
-    if (error || !data) {
-      alert(`Não foi possível aplicar o dano: ${error?.message ?? "ficha não encontrada"}`);
+    const change = await applyToSheet(target.token, { recurso: request.resource, operation: request.operation, amount: request.amount, reduction: request.mitigation });
+    if (change.ok === false) alert(change.denied ? "Não foi possível aplicar: esta ficha não está ligada à mesa." : change.message);
+  };
+
+  // cura pedida pela ficha aberta: escolhe quem recebe e aplica (ou pede ao mestre)
+  const [healPick, setHealPick] = useState<{ reqId: string; nome: string; recurso: CombatResourceKey; reply: (target: unknown) => void } | null>(null);
+  const healOptions = (): HealOption[] => {
+    if (!healPick) return [];
+    const list: HealOption[] = [];
+    for (const token of tokens) {
+      const ficha = token.ficha_id ? fichasMap[token.ficha_id] : null;
+      if (!ficha) continue;
+      const self = token.ficha_id === fichaDrawerIdRef.current;
+      if (self && list.some((o) => o.self)) continue;
+      if (role !== "mestre" && !self && (token.visible_to_players === false || ficha.dados?.tipo_entidade === "monstro")) continue;
+      const res = getCombatResource(ficha.dados, healPick.recurso, ficha.sistema_preset);
+      list.push({ tokenId: token.id, nome: ficha.nome_personagem || token.nome || "Personagem", avatar: ficha.avatar_url || null, atual: res.atual, max: res.max, self });
+    }
+    return list.sort((a, b) => Number(b.self) - Number(a.self));
+  };
+  const openHealPick = (data: Record<string, unknown>, reply: (message: Record<string, unknown>) => void) => {
+    if (typeof data.reqId !== "string") return;
+    const reqId = data.reqId;
+    setHealPick({
+      reqId,
+      nome: String(data.nome ?? "Cura").slice(0, 60),
+      recurso: data.recurso === "sanidade" || data.recurso === "pe" ? data.recurso : "vida",
+      reply: (target) => reply({ type: "aq:heal-target-reply", reqId, target }),
+    });
+  };
+  const applyHeal = async (data: Record<string, unknown>, reply: (message: Record<string, unknown>) => void) => {
+    const token = tokensRef.current.find((t) => t.id === data.tokenId);
+    const amount = Math.floor(Number(data.amount));
+    const recurso: CombatResourceKey = data.recurso === "sanidade" || data.recurso === "pe" ? data.recurso : "vida";
+    const caster = fichaDrawerIdRef.current ? fichasMap[fichaDrawerIdRef.current]?.nome_personagem || "Alguém" : "Alguém";
+    if (!token?.ficha_id || !(amount >= 0 && amount <= 9999)) {
+      reply({ type: "aq:heal-result", text: "O alvo saiu da cena; a cura não foi aplicada.", erro: true });
       return;
     }
-    const result = applyCombatResourceChange((data as { dados: Record<string, any> }).dados, { sistema: (data as { sistema_preset?: string }).sistema_preset, target: request.resource, operation: "damage", amount: request.amount, mitigation: request.mitigation });
-    const { data: salvas, error: upError } = await supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.fichaId).select("id");
-    if (upError || !salvas?.length) {
-      alert(`Não foi possível aplicar o dano: ${upError?.message ?? "esta ficha não está ligada à mesa"}`);
-      return;
-    }
-    window.dispatchEvent(new CustomEvent("aq:ficha-local", { detail: { id: target.fichaId, dados: result.nextDados } }));
-    window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: target.token.id, text: `-${result.entry.applied}`, tone: "damage" } }));
-    // zerou a vida: o alvo cai no mapa
-    if (request.resource === "vida" && result.entry.before > 0 && result.entry.after === 0) {
-      const tags = Array.isArray(target.token.conditions) ? target.token.conditions : [];
-      if (!tags.some((c) => c.toLowerCase().startsWith("caido"))) patchTokenConditionsRef.current?.(target.token.id, [...tags, "caido"]);
+    const nome = fichasMap[token.ficha_id]?.nome_personagem || token.nome || "Alvo";
+    const change = await applyToSheet(token, { recurso, operation: "heal", amount });
+    if (change.ok) {
+      reply({ type: "aq:heal-result", text: `${nome}: ${change.nome} ${change.before} → ${change.after}${change.aviso ? `. ${change.aviso}` : ""}` });
+    } else if (change.ok === false && change.denied && role !== "mestre") {
+      sendDamageRequest({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, targetFichaId: token.ficha_id, targetTokenId: token.id, amount, mitigation: 0, attackerName: caster, targetName: nome, note: String(data.nome ?? "").slice(0, 60), resource: recurso, operation: "heal" });
+      reply({ type: "aq:heal-result", text: `Cura de ${amount} em ${nome}: esperando o mestre aceitar.` });
+    } else if (change.ok === false) {
+      reply({ type: "aq:heal-result", text: change.message, erro: true });
     }
   };
+  const healRef = useRef({ openHealPick, applyHeal });
+  healRef.current = { openHealPick, applyHeal };
 
   // dano automatico: cada pedido com alvo na cena e aplicado assim que chega
   // o pedido vem por broadcast (nao prova quem mandou): o automatico so vale
@@ -1237,7 +1272,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     for (const request of damageRequests) {
       if (autoHandledRef.current.has(request.id)) continue;
       const target = resolveDamageTarget(request);
-      if (!target || fichasMap[target.fichaId]?.dados?.tipo_entidade !== "monstro") continue;
+      if (!target || request.operation === "heal" || fichasMap[target.fichaId]?.dados?.tipo_entidade !== "monstro") continue;
       autoHandledRef.current.add(request.id);
       void resolveDamageRequest(request, true);
     }
@@ -1315,6 +1350,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
 
   // ficha em gaveta dentro da mesa (iframe da propria pagina da ficha, modo embutido)
   const [fichaDrawerId, setFichaDrawerId] = useState<string | null>(null);
+  // fechou ou trocou a ficha: a pergunta da ficha anterior nao vale mais
+  useEffect(() => setHealPick(null), [fichaDrawerId]);
   const canOpenFicha = useCallback(
     (fichaId: string) => role === "mestre" || fichaId === fichaEscolhidaId || (Boolean(currentUserId) && (fichasMap[fichaId] as any)?.user_id === currentUserId),
     [currentUserId, fichaEscolhidaId, fichasMap, role],
@@ -1346,6 +1383,11 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           const shareable = caster ? caster.visible_to_players !== false : roleRef.current !== "mestre";
           if (shareable) void combatChannelRef.current?.send({ type: "broadcast", event: "spell_cast", payload: spell });
         }
+      } else if (data.type === "aq:heal-target" || data.type === "aq:heal-apply") {
+        const sheet = event.source as Window | null;
+        const reply = (message: Record<string, unknown>) => sheet?.postMessage(message, window.location.origin);
+        if (data.type === "aq:heal-target") healRef.current.openHealPick(data as Record<string, unknown>, reply);
+        else void (damageQueueRef.current = damageQueueRef.current.then(() => healRef.current.applyHeal(data as Record<string, unknown>, reply)).catch(() => undefined));
       } else if (data.type === "aq:heal") {
         // item de cura usado na ficha aberta: numero sobe no token e quem estava caido levanta
         const heal = data as { amount?: unknown; revived?: unknown };
@@ -2378,7 +2420,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             </div>
           ) : null}
           {role === "mestre" && damageRequests.length ? (
-            <div className="aq-damage-requests" role="region" aria-label="Danos aguardando o mestre">
+            <div className="aq-damage-requests" role="region" aria-label="Danos e curas aguardando o mestre">
               <label className="aq-damage-auto">
                 <input type="checkbox" checked={autoDamage} onChange={(event) => toggleAutoDamage(event.target.checked)} />
                 Aceitar sempre o dano dos jogadores em monstros
@@ -2389,7 +2431,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                 <div key={request.id} className="aq-damage-request">
                   <span>
                     {/* nome do atacante e so o que o jogador declarou; o alvo vem da cena */}
-                    <b>{request.attackerName}</b> (jogador) acertou <b>{target ? target.name : "token fora da cena"}</b>: <strong>{request.amount}</strong> de dano{request.resource === "sanidade" ? " mental" : ""}{request.note ? ` (${request.note})` : ""}
+                    <b>{request.attackerName}</b> (jogador) {request.operation === "heal" ? "quer curar" : "acertou"} <b>{target ? target.name : "token fora da cena"}</b>: <strong data-heal={request.operation === "heal" || undefined}>{request.operation === "heal" ? "+" : ""}{request.amount}</strong> {request.operation === "heal" ? `de ${request.resource === "vida" ? "vida" : request.resource === "pe" ? "PE" : "mente"}` : `de dano${request.resource === "sanidade" ? " mental" : ""}`}{request.note ? ` (${request.note})` : ""}
                   </span>
                   <div>
                     <button type="button" className="aq-damage-apply" disabled={!target} onClick={() => void resolveDamageRequest(request, true)}>Aplicar</button>
@@ -2436,6 +2478,15 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                 <iframe key={fichaDrawerId} title="Ficha" className="aq-ficha-drawer-frame" src={`/fichas/${fichaDrawerId}?mesa=${encodeURIComponent(salaAtiva.id)}&embed=1`} />
               </aside>
             </div>
+          ) : null}
+          {healPick && fichaDrawerId ? (
+            <HealTarget
+              title={healPick.nome}
+              resource={healPick.recurso === "vida" ? "PV" : healPick.recurso === "pe" ? "PE" : "mente"}
+              options={healOptions()}
+              onPick={(o) => { healPick.reply(o.self ? { self: true } : { tokenId: o.tokenId, nome: o.nome }); setHealPick(null); }}
+              onClose={() => { healPick.reply(null); setHealPick(null); }}
+            />
           ) : null}
           {myFichaId && !fichaDrawerId ? (
             <button type="button" className="aq-my-ficha-btn" onClick={() => setFichaDrawerId(myFichaId)} aria-label="Abrir minha ficha">

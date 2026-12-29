@@ -1,7 +1,8 @@
 "use client";
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { applyCombatResourceChange, getCombatResource, rollDiceExpression as rollFormula } from "@/src/lib/combat";
-import { healOf, normalizeItems, type CarriedItem } from "@/src/lib/healing";
+import { healOf, healOfAbility, normalizeItems, type CarriedItem } from "@/src/lib/healing";
+import { resetDeathTests, resourceName } from "@/src/lib/sheetCombat";
 import ItemList from "@/src/components/ficha/ItemList";
 import SpellFx from "@/src/components/fx/SpellFx";
 import { detectElement, type SpellCast } from "@/src/lib/elements";
@@ -1081,6 +1082,8 @@ export default function FichaPersonagemPage() {
     if (!ficha || !id) return;
     const custoMatch = String(habilidade.dado ?? "").match(/(\d+)\s*PE/i);
     const custo = custoMatch ? Number(custoMatch[1]) : 0;
+    const heal = healOfAbility(habilidade.nome ?? "", habilidade.desc ?? "");
+    if (heal) return usarMagiaDeCura(habilidade.nome || "Habilidade", `${habilidade.subcat ?? ""} ${habilidade.desc ?? ""}`, custo, heal);
     const pe = ficha.dados?.status?.pe ?? { atual: 0, max: 0 };
     if (custo > 0 && Number(pe.atual) < custo) {
       setUsoMsg({ id: habilidade.id, text: `Faltam PE: precisa de ${custo}, tem ${pe.atual}.`, erro: true });
@@ -1113,54 +1116,92 @@ export default function FichaPersonagemPage() {
     else setSpellFx(spell);
   };
 
-  // usar item de cura: rola, cura quem esta com a ficha, gasta uma unidade e salva tudo junto
-  const usandoItemRef = useRef(false);
-  const usarItem = async (item: CarriedItem) => {
-    if (!ficha || !id || usandoItemRef.current) return;
-    const op2 = ficha.sistema_preset === OP2_PRESET_KEY;
-    const heal = healOf(item);
-    const nome = item.nome || "item";
-    if (!heal?.formula) {
-      setAvisoFicha(`Diga quanto ${nome} cura, por exemplo 2d8+2 ou 5.`);
+  // na mesa, a janela de fora pergunta quem recebe a cura; fora dela, e quem esta com a ficha
+  type AlvoCura = { self: true } | { tokenId: string; nome: string };
+  const alvoPendenteRef = useRef<{ reqId: string; resolve: (alvo: AlvoCura | null) => void } | null>(null);
+  useEffect(() => {
+    if (!embedded) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent) return;
+      const data = event.data as { type?: string; reqId?: string; target?: AlvoCura | null; text?: string; erro?: boolean } | null;
+      if (data?.type === "aq:heal-target-reply" && alvoPendenteRef.current?.reqId === data.reqId) {
+        alvoPendenteRef.current?.resolve(data.target ?? null);
+        alvoPendenteRef.current = null;
+      } else if (data?.type === "aq:heal-result" && typeof data.text === "string") {
+        if (data.erro) setAvisoFicha(data.text);
+        else setAvisoCura(data.text);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [embedded]);
+  const escolherAlvo = (nome: string, recurso: string) =>
+    new Promise<AlvoCura | null>((resolve) => {
+      if (!embedded) return resolve({ self: true });
+      const reqId = `h-${Date.now()}`;
+      alvoPendenteRef.current = { reqId, resolve };
+      window.parent.postMessage({ type: "aq:heal-target", reqId, nome, recurso }, window.location.origin);
+    });
+
+  // cura de item ou de magia: escolhe o alvo, cobra o custo, rola, salva e avisa a mesa
+  const curandoRef = useRef(false);
+  const usarCura = async (cura: {
+    nome: string;
+    formula: string | null;
+    recurso: "vida" | "sanidade" | "pe";
+    /** devolve o que falta para poder usar, ou null */
+    falta: (dados: Record<string, any>) => string | null;
+    gastar: (dados: Record<string, any>) => Record<string, any>;
+    custoTexto: string;
+    magia?: string;
+  }) => {
+    if (!ficha || !id || curandoRef.current) return;
+    const { nome, formula, recurso } = cura;
+    const sistema = ficha.sistema_preset;
+    if (!formula) {
+      setAvisoFicha(`Escreva quanto ${nome} cura, por exemplo: cura 1d8+3 PV.`);
       return;
     }
-    if (item.qtd < 1) return;
-    usandoItemRef.current = true;
+    curandoRef.current = true;
     try {
-      // a vida pode ter mudado na mesa agora ha pouco: parte da do banco, se o jogador nao mexeu nela aqui
+      const alvo = await escolherAlvo(nome, recurso);
+      if (!alvo) return;
+      // a vida pode ter mudado na mesa agora ha pouco: parte da do banco, se ninguem mexeu nela aqui
       let base = ficha.dados;
       if (JSON.stringify(vitalsOf(base)) === savedVitalsRef.current) {
         const { data: atual } = await supabase.from("fichas").select("dados").eq("id", id).maybeSingle();
         const server = (atual as { dados?: Record<string, any> } | null)?.dados;
         if (server) base = withVitals(base, vitalsOf(server));
       }
-      const label = op2 ? (heal.recurso === "sanidade" ? "PD" : "PV") : resourceLabels[heal.recurso] ?? heal.recurso;
-      const antes = getCombatResource(base, heal.recurso, ficha.sistema_preset);
-      if (antes.max <= 0) {
-        setAvisoFicha(`Esta ficha não tem ${label} para curar.`);
+      const falta = cura.falta(base);
+      if (falta) {
+        setAvisoFicha(falta);
         return;
       }
-      if (antes.atual >= antes.max) {
-        setAvisoFicha(`${label} já está no máximo. ${nome} não foi gasto.`);
-        return;
+      const label = resourceName(recurso, sistema);
+      const emSi = "self" in alvo;
+      if (emSi) {
+        const antes = getCombatResource(base, recurso, sistema);
+        if (antes.max <= 0 || antes.atual >= antes.max) {
+          setAvisoFicha(antes.max <= 0 ? `Esta ficha não tem ${label} para curar.` : `${label} já está no máximo. Nada foi gasto.`);
+          return;
+        }
       }
-      const roll = rollFormula(heal.formula);
-      const { nextDados, entry } = applyCombatResourceChange(base, { target: heal.recurso, operation: "heal", amount: roll.total, sistema: ficha.sistema_preset });
-      const gastar = (itens: CarriedItem[]) => itens.map((x) => (x.id === item.id ? { ...x, qtd: Math.max(0, x.qtd - 1) } : x));
-      const next: Record<string, any> = op2
-        ? {
-            ...nextDados,
-            op2: {
-              ...nextDados.op2,
-              itens: gastar(normalizeItems(nextDados.op2?.itens)),
-              // saiu do zero: zera a contagem dos testes de ferimento/trauma
-              ...(heal.recurso === "sanidade" ? { testesTrauma: 0 } : { testesFerimento: 0 }),
-            },
-          }
-        : { ...nextDados, itens: gastar(normalizeItems(nextDados.itens)) };
+      const roll = rollFormula(formula);
+      let next = cura.gastar(base);
+      let resumo = "";
+      let ganho = 0;
+      let levantou = false;
+      if (emSi) {
+        const { nextDados, entry, resource } = applyCombatResourceChange(next, { target: recurso, operation: "heal", amount: roll.total, sistema });
+        next = entry.before === 0 && entry.after > 0 ? resetDeathTests(nextDados, recurso, sistema) : nextDados;
+        ganho = entry.after - entry.before;
+        levantou = recurso === "vida" && entry.before === 0 && entry.after > 0;
+        resumo = `${label} ${entry.before} → ${entry.after}/${resource.max}`;
+      }
       const { data: salvas, error } = await supabase
         .from("fichas")
-        .update({ nome_personagem: ficha.nome_personagem, sistema_preset: ficha.sistema_preset, dados: next })
+        .update({ nome_personagem: ficha.nome_personagem, sistema_preset: sistema, dados: next })
         .eq("id", id)
         .select("id");
       if (error || !salvas?.length) {
@@ -1169,14 +1210,64 @@ export default function FichaPersonagemPage() {
       }
       op2SavedRef.current = JSON.stringify([ficha.nome_personagem, next]);
       savedVitalsRef.current = JSON.stringify(vitalsOf(next));
-      setFicha((current: any) => (current ? { ...current, dados: current.dados === ficha.dados ? next : withVitals({ ...current.dados, ...(op2 ? { op2: { ...current.dados.op2, itens: gastar(normalizeItems(current.dados.op2?.itens)) } } : { itens: gastar(normalizeItems(current.dados.itens)) }) }, vitalsOf(next)) } : current));
-      const resumo = `${label} ${entry.before} → ${entry.after}`;
-      setAvisoCura(`${nome}: +${entry.after - entry.before} (${resumo})`);
-      void publishToMesa(`${ficha.nome_personagem || "Agente"} usou ${nome}: ${heal.formula} = ${roll.total}. ${resumo}/${antes.max}. Restam ${Math.max(0, item.qtd - 1)}.`);
-      if (embedded) window.parent.postMessage({ type: "aq:heal", amount: entry.after - entry.before, revived: heal.recurso === "vida" && entry.before === 0 && entry.after > 0 }, window.location.origin);
+      setAvisoFicha("");
+      setFicha((current: any) => (current ? { ...current, dados: current.dados === ficha.dados ? next : withVitals(cura.gastar(current.dados), vitalsOf(next)) } : current));
+      setAvisoCura(emSi ? `${nome}: +${ganho} (${resumo})` : `${nome}: ${formula} = ${roll.total}`);
+      const quem = ficha.nome_personagem || "Agente";
+      void publishToMesa(`${quem} usou ${nome}${emSi ? "" : ` em ${alvo.nome}`}: cura ${formula} = ${roll.total}.${resumo ? ` ${resumo}.` : ""} ${cura.custoTexto}`.trim());
+      if (cura.magia !== undefined) {
+        const spell: SpellCast = { id: `sp-${Date.now()}`, element: detectElement(`${nome} ${cura.magia}`), name: nome, caster: quem };
+        if (embedded) window.parent.postMessage({ type: "aq:spell", spell }, window.location.origin);
+        else setSpellFx(spell);
+      }
+      if (embedded) {
+        window.parent.postMessage(
+          emSi ? { type: "aq:heal", amount: ganho, revived: levantou } : { type: "aq:heal-apply", tokenId: alvo.tokenId, amount: roll.total, recurso, nome },
+          window.location.origin,
+        );
+      }
     } finally {
-      usandoItemRef.current = false;
+      curandoRef.current = false;
     }
+  };
+
+  const usarItem = (item: CarriedItem) => {
+    const heal = healOf(item);
+    if (!heal) return;
+    const op2 = ficha?.sistema_preset === OP2_PRESET_KEY;
+    const nome = item.nome || "item";
+    const lista = (dados: Record<string, any>) => normalizeItems(op2 ? dados.op2?.itens : dados.itens);
+    void usarCura({
+      nome,
+      ...heal,
+      falta: (dados) => ((lista(dados).find((x) => x.id === item.id)?.qtd ?? 0) < 1 ? `${nome} acabou.` : null),
+      gastar: (dados) => {
+        const itens = lista(dados).map((x) => (x.id === item.id ? { ...x, qtd: Math.max(0, x.qtd - 1) } : x));
+        return op2 ? { ...dados, op2: { ...dados.op2, itens } } : { ...dados, itens };
+      },
+      custoTexto: `Restam ${Math.max(0, item.qtd - 1)}.`,
+    });
+  };
+
+  // magia ou habilidade de cura: PE no Ordem 1 e no D&D, PD no Ordem 2
+  const usarMagiaDeCura = (nome: string, desc: string, custo: number, heal: NonNullable<ReturnType<typeof healOfAbility>>) => {
+    const op2 = ficha?.sistema_preset === OP2_PRESET_KEY;
+    const recursoCusto = op2 ? ("sanidade" as const) : ("pe" as const);
+    const sigla = op2 ? "PD" : "PE";
+    const tem = (dados: Record<string, any>) => getCombatResource(dados, recursoCusto, ficha?.sistema_preset);
+    void usarCura({
+      nome,
+      formula: heal.formula,
+      recurso: heal.recurso,
+      falta: (dados) => (custo > 0 && tem(dados).atual < custo ? `Faltam ${sigla} para ${nome}: precisa de ${custo}, tem ${tem(dados).atual}.` : null),
+      gastar: (dados) => {
+        if (custo <= 0) return dados;
+        const novo = { ...tem(dados), atual: Math.max(0, tem(dados).atual - custo) };
+        return { ...dados, status: { ...dados.status, [recursoCusto]: novo }, ...(op2 ? { op2: { ...dados.op2, pd: novo } } : {}) };
+      },
+      custoTexto: custo > 0 ? `Custou ${custo} ${sigla}.` : "",
+      magia: desc,
+    });
   };
 
   // Ordem 1: rola d20 igual ao atributo e fica com o maior (atributo 0: 2d20, pior); soma treino/outros
@@ -1371,10 +1462,13 @@ export default function FichaPersonagemPage() {
             onSwitchSystem={() => handleSystemChange("ordem_paranormal")}
             onPublish={(content) => void publishToMesa(content)}
             canPublish={Boolean(mesaQueryId || ficha?.sala_id)}
-            onUseItem={(item) => void usarItem(item)}
+            onUseItem={(item) => usarItem(item)}
             onUseAbility={(h) => {
               // Ordem 2: o custo vem da descricao ("2 PD"); sem PD suficiente, nao usa
-              const custo = Number(h.desc.match(/(\d+)\s*PD/i)?.[1] ?? 0);
+              // "recupera 5 PD" e cura, nao custo
+              const heal = healOfAbility(h.nome, h.desc);
+              const custo = Number((heal?.trecho ? h.desc.replace(heal.trecho, " ") : h.desc).match(/(\d+)\s*PD/i)?.[1] ?? 0);
+              if (heal) return usarMagiaDeCura(h.nome || "Habilidade", h.desc, custo, heal);
               if (custo > 0 && op2Data.pd.atual < custo) {
                 setAvisoFicha(`Faltam PD para ${h.nome || "esta habilidade"}: precisa de ${custo}, tem ${op2Data.pd.atual}.`);
                 return;
@@ -1841,7 +1935,7 @@ export default function FichaPersonagemPage() {
                   <ItemList
                     itens={ficha.dados.itens}
                     onChange={(itens) => setFicha((current: any) => ({ ...current, dados: { ...current.dados, itens } }))}
-                    onUse={(item) => void usarItem(item)}
+                    onUse={(item) => usarItem(item)}
                     recursos={[
                       { key: "vida", label: resourceLabels.vida ?? "Vida" },
                       { key: "sanidade", label: resourceLabels.sanidade ?? "Sanidade" },
