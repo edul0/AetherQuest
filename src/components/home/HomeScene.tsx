@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
-import RotateButton from "@/src/components/ui/RotateButton";
 import TapeDeck from "@/src/components/home/TapeDeck";
 import { Sigil } from "@/src/components/ui/Sigil";
 
@@ -121,7 +120,10 @@ export default function HomeScene({ titleClass, osdClass, going, onGo }: HomeSce
         <span className="aq-footage-vignette" />
       </div>
 
-      <div className={`${osdClass} aq-rotate-home`}><RotateButton /></div>
+      {/* celular em pe: o quadro fica fora da vista; este atalho evita arrastar a sala */}
+      {look === "tv" ? (
+        <button type="button" className={`${osdClass} aq-home-fichas`} onClick={() => turnTo("board")}>Fichas</button>
+      ) : null}
 
       <div className="aq-room" data-look={look} onPointerMove={onPointerMove} onPointerDown={() => setHover(null)} onPointerLeave={() => setHover(null)}>
         <div className="aq-room-face aq-room-face-tv" aria-hidden={look !== "tv"} {...(look !== "tv" ? ({ inert: "" } as object) : {})}>

@@ -3,7 +3,6 @@
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { DiceRoll3D, sanitizeDiceEvent } from "@/src/components/vtt/DiceRoll3D";
 import CombatHud from "@/src/components/vtt/CombatHud";
-import RotateButton from "@/src/components/ui/RotateButton";
 import SpellFx from "@/src/components/fx/SpellFx";
 import SessionReport from "@/src/components/vtt/SessionReport";
 import GmNotes from "@/src/components/vtt/GmNotes";
@@ -2483,7 +2482,6 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           </div>
           <button onClick={() => setSoundOn((current) => !current)} className="aq-hud-icon" aria-label="Som da mesa" aria-pressed={soundOn} title={soundOn ? "Silenciar som da mesa" : "Ligar som da mesa"}>{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
           {role === "mestre" ? <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button> : null}
-          <RotateButton icon className="aq-hud-icon" />
           <button onClick={toggleFullscreen} className="aq-hud-icon" aria-label={isFullscreen ? "Sair de tela cheia" : "Tela cheia"} title={isFullscreen ? "Sair de tela cheia" : "Tela cheia"}>{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-menu">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Menu"}</button>
         </div>
