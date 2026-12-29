@@ -69,5 +69,15 @@ export function useTokenFichaSync(fichaIds: string[]): Record<string, FichaVTTSn
     };
   }, [idsKey, validIds]);
 
+  // mudanca feita neste aparelho aparece na hora, sem esperar o tempo real devolver
+  useEffect(() => {
+    const onLocal = (event: Event) => {
+      const { id, dados } = (event as CustomEvent<{ id: string; dados: FichaVTTSnapshot["dados"] }>).detail;
+      setFichasMap((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], dados } } : prev));
+    };
+    window.addEventListener("aq:ficha-local", onLocal);
+    return () => window.removeEventListener("aq:ficha-local", onLocal);
+  }, []);
+
   return fichasMap;
 }

@@ -36,6 +36,15 @@ const PAPERS = [
 // fio vermelho entre os alfinetes (em % do quadro)
 const STRING = "M 17 10 L 50 6 L 81 12 M 50 6 L 53 57 M 17 10 L 53 57";
 
+/** partes da sala que cabem na tela do celular em pe; at = meio da vista, em fracao da largura da sala */
+const VIEWS = [
+  { label: "Mesa", at: 0.19, line: "" },
+  { label: "TV", at: 0.44, line: "" },
+  { label: "Quadro", at: 0.86, line: "O quadro de fichas. Toque nele para chegar perto." },
+];
+const viewLeft = (cam: HTMLElement, i: number) =>
+  Math.max(0, Math.min(cam.scrollWidth - cam.clientWidth, cam.scrollWidth * VIEWS[i].at - cam.clientWidth / 2));
+
 export default function HomeScene({ titleClass, osdClass, going, onGo }: HomeSceneProps) {
   const [look, setLook] = useState<Look>("tv");
   const [busy, setBusy] = useState(false);
@@ -43,6 +52,7 @@ export default function HomeScene({ titleClass, osdClass, going, onGo }: HomeSce
   const [hover, setHover] = useState<{ label: string; x: number; y: number } | null>(null);
   const [line, setLine] = useState<{ text: string; id: number } | null>(null);
   const camRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState(1);
   const timers = useRef<number[]>([]);
 
   const turnTo = (next: Look) => {
@@ -63,7 +73,7 @@ export default function HomeScene({ titleClass, osdClass, going, onGo }: HomeSce
 
   // primeira dica do narrador
   useEffect(() => {
-    const t = window.setTimeout(() => say("Clique nos objetos da sala. A fita está em cima da mesa."), 1400);
+    const t = window.setTimeout(() => say("Toque nos objetos da sala. A fita está em cima da mesa."), 1400);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -72,8 +82,39 @@ export default function HomeScene({ titleClass, osdClass, going, onGo }: HomeSce
   useEffect(() => {
     const cam = camRef.current;
     if (!cam || !window.matchMedia("(max-width: 640px)").matches) return;
-    cam.scrollLeft = cam.scrollWidth * 0.44 - cam.clientWidth / 2;
+    cam.scrollLeft = viewLeft(cam, 1);
+    // arrastar com o dedo tambem vale: as setas acompanham a parte que esta na tela
+    const onScroll = () => {
+      const near = VIEWS.map((_, i) => Math.abs(viewLeft(cam, i) - cam.scrollLeft));
+      setView(near.indexOf(Math.min(...near)));
+    };
+    cam.addEventListener("scroll", onScroll, { passive: true });
+    return () => cam.removeEventListener("scroll", onScroll);
   }, []);
+
+  // vira a camera ate a outra parte da sala: arranca, passa um pouco do ponto e assenta
+  const panFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(panFrame.current), []);
+  const pan = (next: number) => {
+    const cam = camRef.current;
+    if (!cam) return;
+    cancelAnimationFrame(panFrame.current);
+    const from = cam.scrollLeft;
+    const to = viewLeft(cam, next);
+    if (VIEWS[next].line) say(VIEWS[next].line);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      cam.scrollLeft = to;
+      return;
+    }
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 760);
+      const u = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      cam.scrollLeft = from + (to - from) * (u + Math.sin(t * Math.PI) * 0.035 * t);
+      if (t < 1) panFrame.current = requestAnimationFrame(step);
+    };
+    panFrame.current = requestAnimationFrame(step);
+  };
 
   // timecode da gravacao (horas:min:seg:quadros desde que a pagina abriu)
   useEffect(() => {
@@ -120,9 +161,20 @@ export default function HomeScene({ titleClass, osdClass, going, onGo }: HomeSce
         <span className="aq-footage-vignette" />
       </div>
 
-      {/* celular em pe: o quadro fica fora da vista; este atalho evita arrastar a sala */}
+      {/* celular em pe: a sala e maior que a tela; as setas viram a camera, como num jogo de apontar e clicar */}
       {look === "tv" ? (
-        <button type="button" className={`${osdClass} aq-home-fichas`} onClick={() => turnTo("board")}>Fichas</button>
+        <div className={`${osdClass} aq-turns`}>
+          {view > 0 ? (
+            <button type="button" className="aq-turn" data-side="left" onClick={() => pan(view - 1)} aria-label={`Virar para a esquerda: ${VIEWS[view - 1].label}`}>
+              <i aria-hidden="true" /><span>{VIEWS[view - 1].label}</span>
+            </button>
+          ) : null}
+          {view < VIEWS.length - 1 ? (
+            <button type="button" className="aq-turn" data-side="right" onClick={() => pan(view + 1)} aria-label={`Virar para a direita: ${VIEWS[view + 1].label}`}>
+              <i aria-hidden="true" /><span>{VIEWS[view + 1].label}</span>
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       <div className="aq-room" data-look={look} onPointerMove={onPointerMove} onPointerDown={() => setHover(null)} onPointerLeave={() => setHover(null)}>

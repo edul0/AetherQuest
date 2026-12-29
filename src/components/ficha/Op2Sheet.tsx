@@ -27,6 +27,7 @@ import {
   stepDie,
   survivalDt,
 } from "@/src/lib/op2";
+import ItemList from "@/src/components/ficha/ItemList";
 import { playSfx } from "@/src/lib/sfx";
 
 // formato de cada dado, como nas fichas oficiais (d4 triangulo, d6 quadrado...)
@@ -72,13 +73,15 @@ type Props = {
   canPublish: boolean;
   /** usar habilidade: gasta PD do custo, rola o dado da descricao e anima o ritual */
   onUseAbility?: (h: Op2Habilidade) => void;
+  /** usar item de cura do inventario */
+  onUseItem: (item: Op2Item) => void;
 };
 
 type RollSetup = { label: string; attr: Op2Attr; skill: string | null };
 
 const attrLabel = (a: Op2Attr) => OP2_ATTRS.find((x) => x.id === a)?.label ?? a;
 
-export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish, onUseAbility }: Props) {
+export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, data, onChange, onNameChange, onSwitchSystem, onPublish, canPublish, onUseAbility, onUseItem }: Props) {
   const perfil = OP2_PERFIS.find((p) => p.id === data.perfil) ?? OP2_PERFIS[0];
   const color = perfil.color;
   const [setup, setSetup] = useState<RollSetup | null>(null);
@@ -195,7 +198,6 @@ export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, d
   };
 
   const updateHab = (id: string, p: Partial<Op2Habilidade>) => patch({ habilidades: data.habilidades.map((h) => (h.id === id ? { ...h, ...p } : h)) });
-  const updateItem = (id: string, p: Partial<Op2Item>) => patch({ itens: data.itens.map((it) => (it.id === id ? { ...it, ...p } : it)) });
   const updateArma = (id: string, p: Partial<Op2Arma>) => patch({ armas: data.armas.map((a) => (a.id === id ? { ...a, ...p } : a)) });
 
   const Boxes = ({ k, label }: { k: "pv" | "pd"; label: string }) => {
@@ -487,22 +489,13 @@ export default function Op2Sheet({ nome, art, onPickArt, onDice, uploadingArt, d
             <strong>{data.espacosCompra}</strong>
             <button type="button" onClick={() => patch({ espacosCompra: Math.min(20, data.espacosCompra + 1) })} aria-label="Mais um espaço"><Plus size={12} /></button>
           </div>
-          {data.itens.length === 0 ? <p className="op2-empty">Nada carregado. Anote aqui o que o personagem leva consigo.</p> : null}
-          <div className="op2-list">
-            {data.itens.map((it) => (
-              <div key={it.id} className="op2-gear-row op2-gear-item">
-                <input value={it.nome} onChange={(e) => updateItem(it.id, { nome: e.target.value })} placeholder="Item" aria-label="Nome do item" className="op2-gear-name" />
-                <input type="number" min={0} value={it.qtd} onChange={(e) => updateItem(it.id, { qtd: Math.max(0, Number(e.target.value) || 0) })} aria-label="Quantidade" className="op2-gear-qtd" />
-                <input value={it.desc} onChange={(e) => updateItem(it.id, { desc: e.target.value })} placeholder="Nota (efeito, onde está...)" aria-label="Nota do item" />
-                <button type="button" className="op2-gear-del" onClick={() => patch({ itens: data.itens.filter((x) => x.id !== it.id) })} aria-label={`Remover ${it.nome || "item"}`}>
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-          <button type="button" className="op2-ghost op2-gear-add" onClick={() => patch({ itens: [...data.itens, { id: newOp2Id(), nome: "", qtd: 1, desc: "" }] })}>
-            <Plus size={12} /> Item
-          </button>
+          <ItemList
+            itens={data.itens}
+            onChange={(itens) => patch({ itens })}
+            onUse={onUseItem}
+            recursos={[{ key: "vida", label: "PV" }, { key: "sanidade", label: "PD" }]}
+            newId={newOp2Id}
+          />
         </section>
       </div>
 

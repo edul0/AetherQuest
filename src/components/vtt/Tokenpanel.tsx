@@ -2,7 +2,7 @@
 import { rangeMeters, tokenDistanceMeters } from "@/src/lib/combatConditions";
 import { stepTowards } from "@/src/lib/visibility";
 import { detectElement, type ElementKey } from "@/src/lib/elements";
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { applyCombatResourceChange, rollDiceExpression, type CombatOperation, type CombatResourceKey } from "@/src/lib/combat";
@@ -512,36 +512,80 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
     onClose();
   };
 
+  const aplicandoRef = useRef(false);
+  const tokenIdRef = useRef(token?.id);
+  tokenIdRef.current = token?.id;
   const aplicarCombate = async (operation: CombatOperation, target: CombatResourceKey = combatTarget, amount = danoValor, reduction = damageReduction) => {
-    if (!token?.ficha_id || !fichaEfetiva) return;
+    if (!token?.ficha_id || !fichaEfetiva || aplicandoRef.current) return;
+    aplicandoRef.current = true;
+    const alvo = token;
+    const fichaId = token.ficha_id;
+    const cura = operation === "heal";
     setLoading(true);
     setActionError("");
     setLastCombatResult("");
+    try {
+      // parte do valor que esta no banco agora: o da tela pode estar atrasado
+      const { data: atual, error: readError } = await withFreshSession(() => supabase.from("fichas").select("dados, sistema_preset").eq("id", fichaId).maybeSingle());
+      if (readError || !atual) {
+        setActionError(`Não foi possível ler a ficha: ${readError?.message ?? "ficha não encontrada"}.`);
+        return;
+      }
+      const { dados, sistema_preset: sistema } = atual as { dados: Record<string, any>; sistema_preset: string | null };
+      const nomeRecurso = target === "pe" ? "PE" : sistema === OP2_PRESET_KEY ? (target === "vida" ? "PV" : "PD") : target === "vida" ? "Vida" : "Sanidade";
+      const result = applyCombatResourceChange(dados, { sistema, target, operation, amount, mitigation: reduction });
+      const { before, after } = result.entry;
+      if (result.resource.max <= 0) {
+        setActionError(`Esta ficha não tem ${nomeRecurso} (máximo 0). Ajuste o máximo na ficha.`);
+        return;
+      }
+      if (cura && before >= result.resource.max) {
+        setLastCombatResult(`${nomeRecurso} já está no máximo (${before}/${result.resource.max}).`);
+        return;
+      }
+      let nextDados = result.nextDados;
+      // Ordem 2: saiu do zero, zera a contagem dos testes de ferimento/trauma
+      if (cura && sistema === OP2_PRESET_KEY && nextDados.op2 && before === 0 && after > 0 && target !== "pe") {
+        nextDados = { ...nextDados, op2: { ...nextDados.op2, [target === "vida" ? "testesFerimento" : "testesTrauma"]: 0 } };
+      }
 
-    const result = applyCombatResourceChange(fichaEfetiva.dados, {
-      target,
-      operation,
-      amount,
-      mitigation: reduction,
-    });
+      const { data: salvas, error } = await withFreshSession(() => supabase.from("fichas").update({ dados: nextDados }).eq("id", fichaId).select("id"));
+      if (error || !salvas?.length) {
+        if (error) console.error("[TokenPanel] Erro ao aplicar combate:", error.message);
+        setActionError(
+          error
+            ? `Não foi possível aplicar: ${error.message}`
+            : isMaster
+              ? "O banco não deixou mudar esta ficha: ela não está ligada a esta mesa. Peça ao jogador para levar a ficha para a mesa."
+              : "Só o dono da ficha ou o mestre pode mudar a vida deste personagem.",
+        );
+        return;
+      }
 
-    const { error } = await withFreshSession(() => supabase.from("fichas").update({ dados: result.nextDados }).eq("id", token.ficha_id));
+      window.dispatchEvent(new CustomEvent("aq:ficha-local", { detail: { id: fichaId, dados: nextDados } }));
+      setFallbackFicha((current) => (current && current.id === fichaId ? { ...current, dados: nextDados as FichaVTTSnapshot["dados"] } : current));
+      setLastCombatResult(`${cura ? "Cura" : "Dano"}: ${nomeRecurso} ${before} → ${after}`);
+      window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: alvo.id, text: `${cura ? "+" : "-"}${Math.abs(after - before)}`, tone: cura ? "heal" : "damage" } }));
 
-    if (error) {
-      console.error("[TokenPanel] Erro ao aplicar combate:", error.message);
-      setActionError(`Não foi possível aplicar combate: ${error.message}`);
-    } else {
-      const label = operation === "damage" ? "Dano" : "Cura";
-      setLastCombatResult(`${label} em ${target.toUpperCase()}: ${result.entry.before} -> ${result.entry.after} (${result.entry.applied})`);
-      setFallbackFicha((current) => {
-        if (!current || current.id !== fichaEfetiva.id) return current;
-        return { ...current, dados: result.nextDados as FichaVTTSnapshot["dados"] };
-      });
+      // vida saiu do zero: levanta; chegou a zero: cai
+      if (target === "vida" && (before === 0) !== (after === 0)) {
+        const tags = Array.isArray(alvo.conditions) ? alvo.conditions : [];
+        const semCaido = tags.filter((c) => !/^caido(@\d+)?$/i.test(c));
+        const conditions = after === 0 ? [...semCaido, "caido"] : semCaido;
+        if (conditions.length !== tags.length) {
+          const { error: tokenError } = await supabase.from("tokens").update({ conditions }).eq("id", alvo.id);
+          if (tokenError) setActionError(`A vida mudou, mas a condição no mapa não: ${tokenError.message}`);
+          else {
+            if (tokenIdRef.current === alvo.id) onTokenUpdate({ ...alvo, conditions });
+            window.dispatchEvent(new CustomEvent("aq:remote-token-move", { detail: { cenaId: alvo.cena_id, tokenId: alvo.id } }));
+          }
+        }
+      }
+    } finally {
+      aplicandoRef.current = false;
+      setLoading(false);
     }
-    setLoading(false);
   };
-
-
 
   const executarAtaqueCinematico = async () => {
     if (!token || !fichaEfetiva) return;
@@ -595,6 +639,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
       const { data: fresh } = await supabase.from("fichas").select("dados").eq("id", target.token.ficha_id).maybeSingle();
       const targetDados = (fresh as { dados?: Record<string, any> } | null)?.dados ?? target.ficha.dados;
       const result = applyCombatResourceChange(targetDados, {
+        sistema: target.ficha.sistema_preset,
         target: damageResource,
         operation: "damage",
         amount: typed.amount,
@@ -612,6 +657,7 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
         setLoading(false);
         return;
       }
+      if (changed?.length) window.dispatchEvent(new CustomEvent("aq:ficha-local", { detail: { id: target.token.ficha_id, dados: result.nextDados } }));
       if (!Array.isArray(changed) || changed.length === 0) {
         // jogador atacando ficha do mestre: o dano vira pedido para o mestre aprovar
         damageRequested = true;
@@ -827,6 +873,11 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                   disabled={loading || !fichaEfetiva}
                 />
                 ) : null}
+                {lastCombatResult ? (
+                  <div role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
+                    {lastCombatResult}
+                  </div>
+                ) : null}
                 <div className="rounded-xl border border-amber-300/14 bg-amber-300/[0.035] p-2.5">
                   <button
                     type="button"
@@ -971,11 +1022,6 @@ export default function TokenPanel({ token, fichaData, salaId, combatTargets = [
                   </div>
                   ) : null}
                 </div>
-                {lastCombatResult ? (
-                  <div className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
-                    {lastCombatResult}
-                  </div>
-                ) : null}
               </div>
             </div>
             </>

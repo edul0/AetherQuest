@@ -1,6 +1,8 @@
 "use client";
 import { SigilLoader } from "@/src/components/ui/Sigil";
-import { rollDiceExpression as rollFormula } from "@/src/lib/combat";
+import { applyCombatResourceChange, getCombatResource, rollDiceExpression as rollFormula } from "@/src/lib/combat";
+import { healOf, normalizeItems, type CarriedItem } from "@/src/lib/healing";
+import ItemList from "@/src/components/ficha/ItemList";
 import SpellFx from "@/src/components/fx/SpellFx";
 import { detectElement, type SpellCast } from "@/src/lib/elements";
 
@@ -248,6 +250,7 @@ function normalizeFicha(record: any) {
     gostos: record?.dados?.gostos ?? "",
     habilidades: Array.isArray(record?.dados?.habilidades) ? record.dados.habilidades : [],
     armas: Array.isArray(record?.dados?.armas) ? record.dados.armas : [],
+    itens: normalizeItems(record?.dados?.itens),
     rolagens_status: record?.dados?.rolagens_status ?? {},
     pericias: record?.dados?.pericias ?? {},
     defesa: {
@@ -1063,6 +1066,12 @@ export default function FichaPersonagemPage() {
   const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
   // aviso curto no rodape da ficha (ex.: faltou PD), some sozinho
   const [avisoFicha, setAvisoFicha] = useState("");
+  const [avisoCura, setAvisoCura] = useState("");
+  useEffect(() => {
+    if (!avisoCura) return;
+    const t = window.setTimeout(() => setAvisoCura(""), 3600);
+    return () => window.clearTimeout(t);
+  }, [avisoCura]);
   useEffect(() => {
     if (!avisoFicha) return;
     const t = window.setTimeout(() => setAvisoFicha(""), 3200);
@@ -1102,6 +1111,72 @@ export default function FichaPersonagemPage() {
     };
     if (embedded) window.parent.postMessage({ type: "aq:spell", spell }, window.location.origin);
     else setSpellFx(spell);
+  };
+
+  // usar item de cura: rola, cura quem esta com a ficha, gasta uma unidade e salva tudo junto
+  const usandoItemRef = useRef(false);
+  const usarItem = async (item: CarriedItem) => {
+    if (!ficha || !id || usandoItemRef.current) return;
+    const op2 = ficha.sistema_preset === OP2_PRESET_KEY;
+    const heal = healOf(item);
+    const nome = item.nome || "item";
+    if (!heal?.formula) {
+      setAvisoFicha(`Diga quanto ${nome} cura, por exemplo 2d8+2 ou 5.`);
+      return;
+    }
+    if (item.qtd < 1) return;
+    usandoItemRef.current = true;
+    try {
+      // a vida pode ter mudado na mesa agora ha pouco: parte da do banco, se o jogador nao mexeu nela aqui
+      let base = ficha.dados;
+      if (JSON.stringify(vitalsOf(base)) === savedVitalsRef.current) {
+        const { data: atual } = await supabase.from("fichas").select("dados").eq("id", id).maybeSingle();
+        const server = (atual as { dados?: Record<string, any> } | null)?.dados;
+        if (server) base = withVitals(base, vitalsOf(server));
+      }
+      const label = op2 ? (heal.recurso === "sanidade" ? "PD" : "PV") : resourceLabels[heal.recurso] ?? heal.recurso;
+      const antes = getCombatResource(base, heal.recurso, ficha.sistema_preset);
+      if (antes.max <= 0) {
+        setAvisoFicha(`Esta ficha não tem ${label} para curar.`);
+        return;
+      }
+      if (antes.atual >= antes.max) {
+        setAvisoFicha(`${label} já está no máximo. ${nome} não foi gasto.`);
+        return;
+      }
+      const roll = rollFormula(heal.formula);
+      const { nextDados, entry } = applyCombatResourceChange(base, { target: heal.recurso, operation: "heal", amount: roll.total, sistema: ficha.sistema_preset });
+      const gastar = (itens: CarriedItem[]) => itens.map((x) => (x.id === item.id ? { ...x, qtd: Math.max(0, x.qtd - 1) } : x));
+      const next: Record<string, any> = op2
+        ? {
+            ...nextDados,
+            op2: {
+              ...nextDados.op2,
+              itens: gastar(normalizeItems(nextDados.op2?.itens)),
+              // saiu do zero: zera a contagem dos testes de ferimento/trauma
+              ...(heal.recurso === "sanidade" ? { testesTrauma: 0 } : { testesFerimento: 0 }),
+            },
+          }
+        : { ...nextDados, itens: gastar(normalizeItems(nextDados.itens)) };
+      const { data: salvas, error } = await supabase
+        .from("fichas")
+        .update({ nome_personagem: ficha.nome_personagem, sistema_preset: ficha.sistema_preset, dados: next })
+        .eq("id", id)
+        .select("id");
+      if (error || !salvas?.length) {
+        setAvisoFicha(`Não deu para usar ${nome}: ${error?.message ?? "sem permissão para salvar esta ficha"}.`);
+        return;
+      }
+      op2SavedRef.current = JSON.stringify([ficha.nome_personagem, next]);
+      savedVitalsRef.current = JSON.stringify(vitalsOf(next));
+      setFicha((current: any) => (current ? { ...current, dados: current.dados === ficha.dados ? next : withVitals({ ...current.dados, ...(op2 ? { op2: { ...current.dados.op2, itens: gastar(normalizeItems(current.dados.op2?.itens)) } } : { itens: gastar(normalizeItems(current.dados.itens)) }) }, vitalsOf(next)) } : current));
+      const resumo = `${label} ${entry.before} → ${entry.after}`;
+      setAvisoCura(`${nome}: +${entry.after - entry.before} (${resumo})`);
+      void publishToMesa(`${ficha.nome_personagem || "Agente"} usou ${nome}: ${heal.formula} = ${roll.total}. ${resumo}/${antes.max}. Restam ${Math.max(0, item.qtd - 1)}.`);
+      if (embedded) window.parent.postMessage({ type: "aq:heal", amount: entry.after - entry.before, revived: heal.recurso === "vida" && entry.before === 0 && entry.after > 0 }, window.location.origin);
+    } finally {
+      usandoItemRef.current = false;
+    }
   };
 
   // Ordem 1: rola d20 igual ao atributo e fica com o maior (atributo 0: 2d20, pior); soma treino/outros
@@ -1296,6 +1371,7 @@ export default function FichaPersonagemPage() {
             onSwitchSystem={() => handleSystemChange("ordem_paranormal")}
             onPublish={(content) => void publishToMesa(content)}
             canPublish={Boolean(mesaQueryId || ficha?.sala_id)}
+            onUseItem={(item) => void usarItem(item)}
             onUseAbility={(h) => {
               // Ordem 2: o custo vem da descricao ("2 PD"); sem PD suficiente, nao usa
               const custo = Number(h.desc.match(/(\d+)\s*PD/i)?.[1] ?? 0);
@@ -1760,6 +1836,21 @@ export default function FichaPersonagemPage() {
                   </div>
                 </div>
 
+                <section className="aq-itens rounded-3xl border border-[var(--aq-border)] bg-[rgba(11,7,12,0.7)] p-5">
+                  <h3 className="aq-kicker">Itens carregados</h3>
+                  <ItemList
+                    itens={ficha.dados.itens}
+                    onChange={(itens) => setFicha((current: any) => ({ ...current, dados: { ...current.dados, itens } }))}
+                    onUse={(item) => void usarItem(item)}
+                    recursos={[
+                      { key: "vida", label: resourceLabels.vida ?? "Vida" },
+                      { key: "sanidade", label: resourceLabels.sanidade ?? "Sanidade" },
+                      { key: "pe", label: resourceLabels.pe ?? "PE" },
+                    ]}
+                    newId={() => String(uid())}
+                  />
+                </section>
+
                 {ficha.dados.armas.length === 0 ? (
                   <EmptyState message="Nenhuma arma ou equipamento cadastrado." />
                 ) : (
@@ -1964,6 +2055,7 @@ export default function FichaPersonagemPage() {
 
       {spellFx ? <SpellFx key={spellFx.id} spell={spellFx} onDone={() => setSpellFx(null)} /> : null}
       {avisoFicha ? <div className="aq-ficha-aviso" role="alert">{avisoFicha}</div> : null}
+      {avisoCura && !avisoFicha ? <div className="aq-ficha-aviso" data-tone="heal" role="status">{avisoCura}</div> : null}
             {rollToast ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-8 z-[90] flex justify-center px-4">
           <div className="aq-roll-toast" data-tone={rollToast.die === 20 ? "crit" : rollToast.die === 1 ? "fumble" : "normal"}>

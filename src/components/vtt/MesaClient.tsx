@@ -1209,17 +1209,18 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       alert("O alvo deste pedido não está na cena atual; nada foi aplicado.");
       return;
     }
-    const { data, error } = await supabase.from("fichas").select("dados").eq("id", target.fichaId).maybeSingle();
+    const { data, error } = await supabase.from("fichas").select("dados, sistema_preset").eq("id", target.fichaId).maybeSingle();
     if (error || !data) {
       alert(`Não foi possível aplicar o dano: ${error?.message ?? "ficha não encontrada"}`);
       return;
     }
-    const result = applyCombatResourceChange((data as { dados: Record<string, any> }).dados, { target: request.resource, operation: "damage", amount: request.amount, mitigation: request.mitigation });
-    const { error: upError } = await supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.fichaId);
-    if (upError) {
-      alert(`Não foi possível aplicar o dano: ${upError.message}`);
+    const result = applyCombatResourceChange((data as { dados: Record<string, any> }).dados, { sistema: (data as { sistema_preset?: string }).sistema_preset, target: request.resource, operation: "damage", amount: request.amount, mitigation: request.mitigation });
+    const { data: salvas, error: upError } = await supabase.from("fichas").update({ dados: result.nextDados }).eq("id", target.fichaId).select("id");
+    if (upError || !salvas?.length) {
+      alert(`Não foi possível aplicar o dano: ${upError?.message ?? "esta ficha não está ligada à mesa"}`);
       return;
     }
+    window.dispatchEvent(new CustomEvent("aq:ficha-local", { detail: { id: target.fichaId, dados: result.nextDados } }));
     window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: target.token.id, text: `-${result.entry.applied}`, tone: "damage" } }));
     // zerou a vida: o alvo cai no mapa
     if (request.resource === "vida" && result.entry.before > 0 && result.entry.after === 0) {
@@ -1344,6 +1345,17 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           // (ficha do mestre sem token na cena tambem fica so com ele)
           const shareable = caster ? caster.visible_to_players !== false : roleRef.current !== "mestre";
           if (shareable) void combatChannelRef.current?.send({ type: "broadcast", event: "spell_cast", payload: spell });
+        }
+      } else if (data.type === "aq:heal") {
+        // item de cura usado na ficha aberta: numero sobe no token e quem estava caido levanta
+        const heal = data as { amount?: unknown; revived?: unknown };
+        const token = tokensRef.current.find((t) => t.ficha_id && t.ficha_id === fichaDrawerIdRef.current);
+        if (!token || typeof heal.amount !== "number" || !Number.isFinite(heal.amount)) return;
+        window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: token.id, text: `+${Math.max(0, Math.min(9999, Math.floor(heal.amount)))}`, tone: "heal" } }));
+        if (heal.revived === true) {
+          const tags = Array.isArray(token.conditions) ? token.conditions : [];
+          const up = tags.filter((c) => !/^caido(@\d+)?$/i.test(c));
+          if (up.length !== tags.length) patchTokenConditionsRef.current?.(token.id, up);
         }
       } else if (data.type === "aq:close-ficha") {
         setFichaDrawerId(null);
@@ -2482,6 +2494,12 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           </div>
           <button onClick={() => setSoundOn((current) => !current)} className="aq-hud-icon" aria-label="Som da mesa" aria-pressed={soundOn} title={soundOn ? "Silenciar som da mesa" : "Ligar som da mesa"}>{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
           {role === "mestre" ? <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button> : null}
+          {handouts.length > 0 || role === "mestre" ? (
+            <button type="button" onClick={() => setHandoutShelfOpen((current) => !current)} className="aq-hud-icon aq-files-btn" aria-expanded={handoutShelfOpen} aria-label={`Arquivos da mesa (${handouts.length})`} title="Arquivos">
+              <ScrollText size={16} />
+              {handouts.length > 0 ? <b>{handouts.length}</b> : null}
+            </button>
+          ) : null}
           <button onClick={toggleFullscreen} className="aq-hud-icon" aria-label={isFullscreen ? "Sair de tela cheia" : "Tela cheia"} title={isFullscreen ? "Sair de tela cheia" : "Tela cheia"}>{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
           <button onClick={() => setShellOpen((current) => !current)} className="aq-hud-menu">{shellOpen ? <X size={15} /> : <Menu size={15} />}{shellOpen ? "Fechar" : "Menu"}</button>
         </div>
