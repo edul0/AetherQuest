@@ -6508,15 +6508,12 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
   .aq-mobile-dock button { display: grid; flex: 1 1 0; min-height: 0 !important; align-content: center; justify-items: center; gap: 1px !important; padding: 0 !important; font-size: 0.5rem !important; }
   .aq-mobile-dock button svg { width: 17px; height: 17px; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
   .aq-mobile-dock button[data-active="true"]::before { left: -3px; }
-  .aq-handout-dock:not([data-open="true"]) { top: auto !important; left: auto !important; right: max(0.5rem, env(safe-area-inset-right)) !important; bottom: max(0.4rem, env(safe-area-inset-bottom)) !important; width: 8.6rem !important; }
   .aq-roster-dock { bottom: max(0.2rem, env(safe-area-inset-bottom)) !important; }
   .aq-roster-dock .aq-roster-card { zoom: 0.72; }
   .aq-vtt-strip { right: 4.2rem !important; }
   .aq-mesa-footage-osd, .aq-mesa-footage-label { display: none; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .aq-handout-dock:not([data-open="true"]) { width: 11rem !important; }
-  .aq-handout-dock:not([data-open="true"]) * { letter-spacing: 0.04em !important; }
 }
 /* celular deitado: paineis usam a altura toda; o botao de rolar fica sempre a vista */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -6537,16 +6534,7 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 .aq-atk [data-aq-atk-roll]:disabled { opacity: 1 !important; color: rgba(253, 230, 190, 0.4) !important; }
 .aq-atk .aq-atk-alvo { grid-column: 1 / -1 !important; }
 
-.aq-home-fichas { display: none; }
 @media (max-width: 767px) and (orientation: portrait) {
-  /* atalho para o quadro de fichas, no lugar vazio entre o REC e o relogio */
-  .aq-home-fichas {
-    display: inline-flex; align-items: center; justify-content: center; position: fixed; z-index: 55; left: 50%; translate: -50% 0;
-    top: calc(0.75rem + env(safe-area-inset-top)); min-height: 44px; padding: 0 1.1rem; rotate: -1.5deg;
-    background: #e9dfc6; color: #2a2118; font-size: 0.82rem; letter-spacing: 0.18em; text-transform: uppercase; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
-  }
-  .aq-home-fichas::before { content: ""; width: 9px; height: 9px; margin-right: 0.55rem; border-radius: 50%; background: #b3261e; box-shadow: 0 2px 2px rgba(0, 0, 0, 0.4); }
-
   /* elenco: todos cabem sem arrastar; mais de 6 quebram em outra linha */
   .aq-roster-dock { left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important; transform: none !important; }
   .aq-roster-dock > div { flex-wrap: wrap; justify-content: center; gap: 5px !important; overflow-x: hidden !important; overflow-y: auto !important; max-height: 176px; padding: 6px 2px 2px !important; }
@@ -6555,14 +6543,64 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
   .aq-roster-dock .aq-dossier-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.5rem !important; letter-spacing: 0.02em !important; }
   /* duas linhas de elenco: sobe o que fica logo acima */
   body:has(.aq-roster-dock .aq-dossier:nth-child(7)) .aq-zoom-dock-v2 { bottom: calc(262px + env(safe-area-inset-bottom)) !important; }
-  body:has(.aq-roster-dock .aq-dossier:nth-child(7)) .aq-handout-dock:not([data-open="true"]) { bottom: calc(400px + env(safe-area-inset-bottom)) !important; }
 }
 
 @media (max-width: 767px) and (orientation: portrait) {
   .aq-roster-dock { height: auto !important; max-height: none !important; overflow: visible !important; }
   .aq-roster-dock > div { height: auto !important; max-height: min(200px, 26svh) !important; }
   .aq-zoom-dock-v2 { bottom: calc(178px + env(safe-area-inset-bottom)) !important; }
-  .aq-handout-dock:not([data-open="true"]) { bottom: calc(312px + env(safe-area-inset-bottom)) !important; }
 }
 /* no quadro, a dica nao cobre o botao Voltar */
 @media (max-width: 767px) { body:has(.aq-room[data-look="board"]) .aq-narration { bottom: calc(150px + env(safe-area-inset-bottom)); } }
+
+/* itens carregados e itens de cura */
+.op2-gear-row.aq-item-row { grid-template-columns: minmax(0, 1.2fr) 56px minmax(0, 1.6fr) 32px 28px; }
+.aq-item + .aq-item { margin-top: 4px; }
+.aq-item .op2-gear-roll[data-on] { background: rgba(60, 140, 80, 0.22); border-color: #4f9c63; color: #3f8f55; }
+.aq-item-heal { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 6px; margin: 4px 0 8px 10px; padding-left: 8px; border-left: 2px solid #4f9c63; font-size: 11px; font-weight: 800; }
+.aq-item-heal :is(input, select) { min-width: 0; width: 100%; min-height: 32px; padding: 4px 8px; border: 1px solid rgba(60, 40, 20, 0.35); border-radius: 4px; background: rgba(255, 255, 255, 0.4); color: #23180d; font-size: 12px; font-weight: 700; }
+.aq-item-heal input[data-invalid] { border-color: #b3261e; }
+.aq-item-heal .aq-hab-use { background: #2f6b3f; }
+.aq-item-heal .aq-hab-use:disabled { background: #6b6257; box-shadow: none; opacity: 0.8; }
+.aq-ficha-aviso[data-tone="heal"] { background: #23522f; }
+.aq-itens .aq-kicker { margin-bottom: 0.8rem; }
+@media (max-width: 560px) {
+  .op2-gear-row.aq-item-row { grid-template-columns: minmax(0, 1fr) 52px 36px 32px; }
+  .aq-item-row > :nth-child(3) { grid-row: 2; grid-column: 1 / -1; }
+  .aq-item-row :is(.op2-gear-roll, .op2-gear-del) { height: 36px; }
+}
+
+/* setas de virar a camera na sala (celular em pe) */
+.aq-turns { display: none; }
+@media (max-width: 640px) and (orientation: portrait) {
+  .aq-turns { display: block; }
+  .aq-turn {
+    position: fixed; z-index: 45; top: calc(50% + 46vw); display: grid; justify-items: center; gap: 5px; min-width: 64px; min-height: 64px; align-content: center;
+    border: 0; background: none; color: #f3dfb2; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 0 0 6px #000, 0 1px 2px #000; cursor: pointer; touch-action: manipulation;
+  }
+  .aq-turn[data-side="left"] { left: 4px; }
+  .aq-turn[data-side="right"] { right: 4px; }
+  /* seta em degraus, desenhada em blocos como cursor de jogo antigo */
+  .aq-turn i { width: 21px; height: 30px; background: #e0b15a; clip-path: polygon(0 0, 33% 0, 33% 20%, 66% 20%, 66% 40%, 100% 40%, 100% 60%, 66% 60%, 66% 80%, 33% 80%, 33% 100%, 0 100%, 0 80%, 33% 80%, 33% 60%, 60% 60%, 60% 40%, 33% 40%, 33% 20%, 0 20%); filter: drop-shadow(0 0 5px rgba(224, 177, 90, 0.7)); animation: aq-turn-nudge 1.1s steps(3, jump-none) infinite alternate; }
+  .aq-turn[data-side="left"] i { rotate: 180deg; }
+  .aq-turn:active i { background: #fff3d0; }
+  .aq-turn:focus-visible { outline: 2px solid #e0b15a; }
+  /* com o login aberto na TV, a camera fica nela */
+  body:has(.aq-deck[data-state="on"][data-auth="out"]) .aq-turns { display: none; }
+}
+@keyframes aq-turn-nudge { from { transform: translateX(0); } to { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .aq-turn i { animation: none; } }
+
+/* celular: os arquivos moram num icone do topo; a lista abre logo abaixo */
+.aq-files-btn { display: none !important; position: relative; }
+.aq-files-btn b { position: absolute; right: -3px; top: -3px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #a3231d; color: #fff; font-size: 10px; line-height: 1; }
+.aq-files-btn[aria-expanded="true"] { border-color: #e0b15a !important; color: #f3d58a !important; }
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
+  .aq-files-btn { display: grid !important; place-items: center; }
+  .aq-handout-dock:not([data-open="true"]) { display: none !important; }
+  .aq-handout-dock[data-open="true"] {
+    z-index: 58 !important; top: calc(3.9rem + env(safe-area-inset-top)) !important; bottom: auto !important; left: auto !important; right: 0.75rem !important;
+    width: min(20rem, calc(100vw - 1.5rem)) !important; max-height: calc(100svh - 11rem) !important; overflow-y: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) { .aq-handout-dock[data-open="true"] { left: calc(72px + env(safe-area-inset-left)) !important; right: auto !important; top: calc(3.1rem + env(safe-area-inset-top)) !important; max-height: calc(100svh - 3.6rem) !important; } }

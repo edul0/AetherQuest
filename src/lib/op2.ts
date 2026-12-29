@@ -1,3 +1,4 @@
+import { normalizeItems, type CarriedItem } from "@/src/lib/healing";
 // ─────────────────────────────────────────────────────────────────────────
 // Ordem Paranormal RPG 2 — regras do playtest alpha ("A Maldicao do Idolo
 // de Pedra", Ato I). Descricoes escritas por nos; os numeros seguem o PDF.
@@ -112,7 +113,7 @@ export const CRIT_FAIL_TABLE: Array<{ nome: string; efeito: string }> = [
 
 export type Op2Habilidade = { id: string; nome: string; desc: string; origem: "perfil" | "ocupacao" | "nivel" | "outra" };
 
-export type Op2Item = { id: string; nome: string; qtd: number; desc: string };
+export type Op2Item = CarriedItem;
 export type Op2Arma = { id: string; nome: string; pericia: "Luta" | "Pontaria"; dano: string; alcance: string; notas: string };
 
 export type Op2Data = {
@@ -211,14 +212,7 @@ export function normalizeOp2(raw: unknown): Op2Data {
           origem: ["perfil", "ocupacao", "nivel", "outra"].includes(h?.origem) ? h.origem : "outra",
         }))
       : base.habilidades,
-    itens: Array.isArray(r.itens)
-      ? r.itens.slice(0, 60).map((it: any) => ({
-          id: typeof it?.id === "string" ? it.id : uid(),
-          nome: String(it?.nome ?? "").slice(0, 60),
-          qtd: Math.max(0, Math.min(999, Number(it?.qtd ?? 1) || 0)),
-          desc: String(it?.desc ?? "").slice(0, 300),
-        }))
-      : [],
+    itens: normalizeItems(r.itens),
     armas: Array.isArray(r.armas)
       ? r.armas.slice(0, 20).map((a: any) => ({
           id: typeof a?.id === "string" ? a.id : uid(),

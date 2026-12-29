@@ -24,6 +24,8 @@ export type CombatApplyInput = {
   operation: CombatOperation;
   amount: number;
   mitigation?: number;
+  /** sistema da ficha: so no Ordem 2 a vida mora em dados.op2 (que sobra na ficha depois de trocar de sistema) */
+  sistema: string | null | undefined;
 };
 
 export type CombatApplyResult = {
@@ -97,9 +99,11 @@ export function rollDiceExpression(input: string): DiceRollResult {
   return { formula, total, summary: details.join(" ").replace(/^\+/, "") || "0", parts };
 }
 
-export function getCombatResource(dados: Record<string, any> | null | undefined, key: CombatResourceKey): CombatResource {
+const OP2 = "ordem_paranormal_2";
+
+export function getCombatResource(dados: Record<string, any> | null | undefined, key: CombatResourceKey, sistema: string | null | undefined): CombatResource {
   const op2Key = key === "vida" ? "pv" : key === "sanidade" ? "pd" : null;
-  const op2Res = op2Key ? dados?.op2?.[op2Key] : null;
+  const op2Res = op2Key && sistema === OP2 ? dados?.op2?.[op2Key] : null;
   const resource = (op2Res && Number(op2Res.max) > 0 ? op2Res : null) ?? dados?.status?.[key] ?? DEFAULT_RESOURCE;
   const max = Math.max(0, Number(resource.max ?? 0));
   const atual = clampNumber(Number(resource.atual ?? max), 0, max);
@@ -120,7 +124,7 @@ export function applyCombatResourceChange(dados: Record<string, any> | null | un
   const amount = normalizeCombatAmount(input.amount);
   const mitigation = input.operation === "damage" ? normalizeCombatAmount(input.mitigation ?? 0) : 0;
   const applied = input.operation === "damage" ? Math.max(0, amount - mitigation) : amount;
-  const current = getCombatResource(baseDados, input.target);
+  const current = getCombatResource(baseDados, input.target, input.sistema);
   const delta = input.operation === "damage" ? -applied : applied;
   const after = clampNumber(current.atual + delta, 0, current.max);
   const nextResource = { ...current, atual: after };
@@ -131,7 +135,7 @@ export function applyCombatResourceChange(dados: Record<string, any> | null | un
       ...nextResource,
     },
   };
-  const nextVida = input.target === "vida" ? nextResource : getCombatResource({ ...baseDados, status: nextStatus }, "vida");
+  const nextVida = input.target === "vida" ? nextResource : getCombatResource({ ...baseDados, status: nextStatus }, "vida", input.sistema);
   const state = getVitalState(nextVida);
   const entry: CombatLogEntry = {
     id: uid(),
@@ -150,7 +154,7 @@ export function applyCombatResourceChange(dados: Record<string, any> | null | un
   // Ordem 2: a ficha le PV/PD de dados.op2 e reescreve status a partir dele;
   // sem isto o dano da mesa sumia no proximo salvamento da ficha
   const op2Key = input.target === "vida" ? "pv" : input.target === "sanidade" ? "pd" : null;
-  const op2 = baseDados.op2 && typeof baseDados.op2 === "object" ? (baseDados.op2 as Record<string, any>) : null;
+  const op2 = input.sistema === OP2 && baseDados.op2 && typeof baseDados.op2 === "object" ? (baseDados.op2 as Record<string, any>) : null;
   const nextOp2 = op2 && op2Key ? { ...op2, [op2Key]: { ...(op2[op2Key] ?? {}), atual: after, max: current.max } } : op2;
 
   return {
