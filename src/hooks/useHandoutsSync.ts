@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase, withFreshSession } from "@/src/lib/supabase";
 import { Handout } from "@/src/lib/types";
+import { onResync } from "@/src/lib/resync";
 
 export function useHandoutsSync(salaId: string | null | undefined, cenaId: string | null | undefined) {
   const [handouts, setHandouts] = useState<Handout[]>([]);
@@ -38,6 +39,7 @@ export function useHandoutsSync(salaId: string | null | undefined, cenaId: strin
     // arquivo escondido some do banco para o jogador sem nenhum aviso: o mestre avisa pelo canal da mesa
     const onChanged = () => void loadHandouts();
     window.addEventListener("aq:files-changed", onChanged);
+    const offResync = onResync(onChanged);
 
     const channel = supabase
       .channel(`handouts_${salaId}_${cenaId ?? "all"}`)
@@ -46,6 +48,7 @@ export function useHandoutsSync(salaId: string | null | undefined, cenaId: strin
 
     return () => {
       active = false;
+      offResync();
       window.removeEventListener("aq:files-changed", onChanged);
       supabase.removeChannel(channel);
     };

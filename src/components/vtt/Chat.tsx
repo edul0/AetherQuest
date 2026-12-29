@@ -75,6 +75,7 @@ export function rollDiceFormula(input: string) {
 export type { DiceRollEvent as DiceFxPayload } from "./DiceRoll3D";
 import type { DiceRollEvent, RolledDie } from "./DiceRoll3D";
 import { rollOp2Test, type Die } from "@/src/lib/op2";
+import { onResync } from "@/src/lib/resync";
 
 const DIE_TYPES = [4, 6, 8, 10, 12, 20, 100] as const;
 
@@ -137,11 +138,12 @@ export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecre
 
   useEffect(() => {
     const carregarMensagens = async () => {
-      const { data } = await supabase.from("messages").select("*").eq("sala_id", salaId).order("id", { ascending: false }).limit(30);
+      const { data } = await supabase.from("messages").select("*").eq("sala_id", salaId).order("created_at", { ascending: false }).limit(30);
       setMessages((data ?? []) as ChatMessage[]);
     };
 
     carregarMensagens();
+    const offResync = onResync(() => void carregarMensagens());
 
     const channel = supabase
       .channel(`chat_rpg_${salaId}`)
@@ -158,6 +160,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecre
       .subscribe();
 
     return () => {
+      offResync();
       supabase.removeChannel(channel);
     };
   }, [salaId]);

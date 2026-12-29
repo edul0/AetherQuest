@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { bodyFont as inter } from "@/src/lib/fonts";
 import { Map, Plus } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
+import { onResync } from "@/src/lib/resync";
 
 
 export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = true }: any) {
@@ -23,6 +24,7 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = 
     };
 
     carregarCenas();
+    const offResync = onResync(() => void carregarCenas());
 
     const channel = supabase
       .channel(`cenas_realtime_${salaId}`)
@@ -34,6 +36,7 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = 
       .subscribe();
 
     return () => {
+      offResync();
       supabase.removeChannel(channel);
     };
   }, [cenaAtivaId, onSelectCena, salaId]);

@@ -12,6 +12,7 @@ import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
 import type { BoardHandout } from "./VTTCanvas";
 import HandoutImg from "./HandoutImg";
 import { removeBackground } from "@/src/lib/cutout";
+import { onResync } from "@/src/lib/resync";
 
 type Point = { x: number; y: number };
 type Camera = { x: number; y: number; zoom: number };
@@ -321,6 +322,15 @@ export default function PixiVTTCanvas({
     };
     window.addEventListener("aq:place-handout", onPlace);
     return () => window.removeEventListener("aq:place-handout", onPlace);
+  }, [screenToWorld]);
+
+  // a mesa pergunta onde a camera esta olhando (para por alguem na cena)
+  useEffect(() => {
+    const onAsk = (event: Event) => {
+      (event as CustomEvent<{ reply?: (p: Point) => void }>).detail?.reply?.(screenToWorld({ x: sizeRef.current.width / 2, y: sizeRef.current.height / 2 }));
+    };
+    window.addEventListener("aq:view-center", onAsk);
+    return () => window.removeEventListener("aq:view-center", onAsk);
   }, [screenToWorld]);
 
   // camera alvo; renderCam persegue no ticker. So o zoom (raro) toca o React p/ o HUD.
@@ -1289,6 +1299,7 @@ export default function PixiVTTCanvas({
       setTokens(((data ?? []) as Token[]).filter(visibleForMe));
     };
     void loadTokens();
+    const offResync = onResync(() => void loadTokens());
     const channel = supabase
       .channel(`pixi_vtt_tokens_${cenaId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tokens", filter: `cena_id=eq.${cenaId}` }, (payload) => {
@@ -1331,6 +1342,7 @@ export default function PixiVTTCanvas({
     window.addEventListener("aq:remote-token-move", onRemoteMove);
     return () => {
       active = false;
+      offResync();
       supabase.removeChannel(channel);
       window.removeEventListener("aq-token-hidden", onHidden as EventListener);
       window.removeEventListener("aq:remote-token-move", onRemoteMove);

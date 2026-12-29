@@ -15,6 +15,8 @@ import { cutoutExt, removeBackground } from "@/src/lib/cutout";
 import casaVarela from "@/src/lib/adventures/casaVarela";
 import { criarAventura } from "@/src/lib/adventures/criar";
 import { ROTEIRO_TIPO } from "@/src/lib/adventures/types";
+import { onResync, useConnection } from "@/src/lib/resync";
+import { montarPersonagem, PERSONAGENS_PRONTOS, type PersonagemPronto } from "@/src/lib/personagensProntos";
 import { applyToSheet } from "@/src/lib/sheetCombat";
 import HealTarget, { type HealOption } from "@/src/components/vtt/HealTarget";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
@@ -492,6 +494,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }, [handouts, role]);
   const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
   useWakeLock(activeMesa);
+  const conectado = useConnection(activeMesa);
   // nunca deixa a tela presa no carregamento: depois de 12s mostra o lobby com aviso
   useEffect(() => {
     if (!loading) return;
@@ -705,13 +708,16 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     // quem acabou de entrar pode chegar antes de virar membro: tenta o privado
     // algumas vezes antes de cair no publico (senao ficaria separado da mesa)
     const subscribe = (ch: ReturnType<typeof build>, isPrivate: boolean) =>
-      ch.subscribe((status) => {
+      ch.subscribe((status, error) => {
         if (!isPrivate || disposed || fellBack) return;
         if (status === "SUBSCRIBED") {
           attempts = 0;
           return;
         }
         if (status !== "CHANNEL_ERROR" && status !== "TIMED_OUT") return;
+        // internet caiu: o canal entra de novo sozinho. So recusa de permissao conta;
+        // sem isto, 9 s fora do ar mandavam a pessoa para um canal separado do da mesa
+        if (!/unauthorized|permission/i.test(error?.message ?? "")) return;
         attempts += 1;
         void supabase.removeChannel(ch);
         if (attempts < 4) {
@@ -834,7 +840,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       if (state) setCombat((current) => (state.updatedAt >= current.updatedAt ? state : current));
     };
 
-    void (async () => {
+    const loadCombat = async () => {
       const { data, error } = await supabase.from("combat_states").select("*").eq("sala_id", salaId).maybeSingle();
       if (!alive) return;
       combatDbOkRef.current = !error;
@@ -846,7 +852,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           onRow(data);
         }
       }
-    })();
+    };
+    void loadCombat();
+    const offResync = onResync(() => void loadCombat());
 
     const channel = supabase
       .channel(`combat-state:${salaId}`)
@@ -855,6 +863,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
 
     return () => {
       alive = false;
+      offResync();
       supabase.removeChannel(channel);
     };
   }, [activeMesa, salaAtiva?.id]);
@@ -2354,13 +2363,33 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     return () => window.removeEventListener("aq:ficha-decision", onDecision);
   }, [fichaEscolhidaId, role, salaAtiva?.id]);
 
+  // perto do grupo; sem grupo ainda, onde o mestre esta olhando. Sempre numa casa livre
+  const lugarParaEntrar = () => {
+    const g = scenePreferences.gridSize || 50;
+    const grupo = tokens.filter((t) => t.ficha_id && t.visible_to_players !== false && fichasMap[t.ficha_id] && fichasMap[t.ficha_id].dados?.tipo_entidade !== "monstro" && fichasMap[t.ficha_id].user_id !== currentUserId);
+    let base = { x: 800, y: 450 };
+    if (grupo.length) base = { x: grupo[grupo.length - 1].x, y: grupo[grupo.length - 1].y };
+    else window.dispatchEvent(new CustomEvent("aq:view-center", { detail: { reply: (p: { x: number; y: number }) => { base = p; } } }));
+    const snap = { x: Math.round(base.x / g) * g, y: Math.round(base.y / g) * g };
+    for (let ring = 0; ring < 8; ring += 1) {
+      for (let dx = -ring; dx <= ring; dx += 1) {
+        for (let dy = -ring; dy <= ring; dy += 1) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+          const p = { x: snap.x + dx * g, y: snap.y + dy * g };
+          if (!tokens.some((t) => Math.abs(t.x - p.x) < g * 0.9 && Math.abs(t.y - p.y) < g * 0.9)) return p;
+        }
+      }
+    }
+    return snap;
+  };
+
   // mestre aceita: coloca o personagem na cena ativa e avisa o jogador
   const decideFichaRequest = async (request: { id: string; fichaId: string; nome: string }, accept: boolean) => {
     setFichaRequests((current) => current.filter((r) => r.id !== request.id));
     if (accept && salaAtiva?.id && cenaAtiva?.id && !tokens.some((t) => t.ficha_id === request.fichaId)) {
-      const offset = tokens.length * 42;
+      const lugar = lugarParaEntrar();
       const { error } = await runFresh(() =>
-        supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: request.fichaId, nome: request.nome, x: 160 + offset, y: 160 + offset, cor: "#e0b15a" }]),
+        supabase.from("tokens").insert([{ cena_id: cenaAtiva.id, sala: salaAtiva.id, ficha_id: request.fichaId, nome: request.nome, ...lugar, cor: "#e0b15a" }]),
       );
       if (error) {
         alert(`Não foi possível colocar ${request.nome} na cena: ${error.message}`);
@@ -2368,6 +2397,25 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       }
     }
     void combatChannelRef.current?.send({ type: "broadcast", event: "ficha_decision", payload: { fichaId: request.fichaId, accepted: accept } });
+  };
+
+  const [criandoPronto, setCriandoPronto] = useState("");
+  const usarPersonagemPronto = async (pronto: PersonagemPronto) => {
+    if (criandoPronto) return;
+    setCriandoPronto(pronto.id);
+    try {
+      const session = await ensureSession();
+      const { data, error } = await runFresh<FichaListItem>(() => supabase.from("fichas").insert([montarPersonagem(pronto, session.user.id, salaAtiva?.id ?? null)]).select("id, user_id, nome_personagem, sistema_preset").single());
+      if (error || !data) throw error ?? new Error("o banco não devolveu a ficha");
+      setFichas((current) => [data as FichaListItem, ...current]);
+      setFichaEscolhidaId((data as FichaListItem).id);
+      await requestFichaEntry((data as FichaListItem).id);
+    } catch (error: any) {
+      alert(`Não foi possível criar ${pronto.nome}: ${error?.message ?? "erro desconhecido"}`);
+      if (isJwtExpired(error)) redirectLogin();
+    } finally {
+      setCriandoPronto("");
+    }
   };
 
   const criarFichaJogadorRapida = async () => {
@@ -2582,6 +2630,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               </aside>
             </div>
           ) : null}
+          {!conectado ? <div className="aq-offline" role="status">Sem conexão. Voltando à mesa…</div> : null}
           {role === "jogador" && !myFichaId && !shellOpen ? (
             <div className="aq-enter-hint" role="status">
               {fichaRequestState === "pending" ? (
@@ -3286,6 +3335,19 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                         </Button>
                       )}
                     </div>
+                    {fichaRequestState !== "pending" && fichaRequestState !== "accepted" ? (
+                      <div className="aq-prontos">
+                        <h4>Primeira vez? Pegue um personagem pronto</h4>
+                        {PERSONAGENS_PRONTOS.map((p) => (
+                          <button key={p.id} type="button" className="aq-pronto" onClick={() => void usarPersonagemPronto(p)} disabled={Boolean(criandoPronto)}>
+                            <strong>{p.nome}</strong>
+                            <em>{criandoPronto === p.id ? "Preparando…" : p.papel}</em>
+                            <span>{p.frase}</span>
+                          </button>
+                        ))}
+                        <p>São de Ordem Paranormal. A ficha fica sua e você pode mudar o que quiser.</p>
+                      </div>
+                    ) : null}
                   </CardContent>
                 </Card>
               ) : null}
