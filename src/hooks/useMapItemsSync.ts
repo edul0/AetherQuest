@@ -102,6 +102,11 @@ export function useMapItemsSync(cenaId: string, handlers: {
     [flushPendingMove],
   );
 
+  // quem chama passa um objeto novo a cada desenho da tela: guardado numa ref,
+  // senao o canal era refeito (e os itens recarregados) sem parar
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
+
   useEffect(() => {
     let active = true;
 
@@ -112,7 +117,7 @@ export function useMapItemsSync(cenaId: string, handlers: {
         console.error("[useMapItemsSync] erro ao carregar itens:", error);
         return;
       }
-      handlers.onLoad((data ?? []) as MapItem[]);
+      handlersRef.current.onLoad((data ?? []) as MapItem[]);
     };
 
     void loadItems();
@@ -126,16 +131,16 @@ export function useMapItemsSync(cenaId: string, handlers: {
       .on("broadcast", { event: "map_item_move" }, ({ payload }) => {
         const next = payload as ItemMoveBroadcast | null;
         if (!next || next.cenaId !== cenaId || next.clientId === clientIdRef.current) return;
-        handlers.onMoveBroadcast(next);
+        handlersRef.current.onMoveBroadcast(next);
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "map_items", filter: `cena_id=eq.${cenaId}` }, (payload) => {
-        handlers.onInsert(payload.new as MapItem);
+        handlersRef.current.onInsert(payload.new as MapItem);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "map_items", filter: `cena_id=eq.${cenaId}` }, (payload) => {
-        handlers.onUpdate(payload.new as MapItem);
+        handlersRef.current.onUpdate(payload.new as MapItem);
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "map_items", filter: `cena_id=eq.${cenaId}` }, (payload) => {
-        handlers.onDelete(payload.old.id);
+        handlersRef.current.onDelete(payload.old.id);
       })
       .subscribe();
 
@@ -151,7 +156,7 @@ export function useMapItemsSync(cenaId: string, handlers: {
       throttleRef.current.pending = null;
       supabase.removeChannel(channel);
     };
-  }, [cenaId, handlers]);
+  }, [cenaId]);
 
   return {
     broadcastMove,

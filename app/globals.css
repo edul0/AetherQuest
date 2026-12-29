@@ -6621,3 +6621,7 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 .aq-heal-name { overflow: hidden; text-overflow: ellipsis; }
 .aq-heal-hp { text-align: right; font-size: 12px; white-space: nowrap; }
 .aq-damage-request strong[data-heal] { color: #7fe0a0; }
+
+/* jogador sem personagem na cena: diz o que fazer */
+.aq-enter-hint { position: fixed; z-index: 56; left: 50%; bottom: calc(6.2rem + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 12px 14px; background: #e9dfc6; color: #23180d; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55); font-family: var(--font-osd), ui-monospace, monospace; font-size: 13px; }
+.aq-enter-hint button { min-height: 40px; padding: 0 14px; background: #7a1d18; color: #f3e9d2; white-space: nowrap; }
