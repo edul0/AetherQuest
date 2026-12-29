@@ -1716,12 +1716,29 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     entrandoRef.current = false;
   };
 
+  // o banco acha a sala pelo codigo e registra o membro; bancos sem essa funcao usam a lista
+  const entrarPorCodigo = async (code: string): Promise<boolean> => {
+    const { data, error } = await supabase.rpc("aq_join_room", { p_codigo: code });
+    let sala = (data as Sala[] | null)?.[0] ?? null;
+    if (error) {
+      const { data: lista } = await supabase.from("salas").select("*");
+      sala = findSalaByCode((lista ?? []) as Sala[], code);
+    }
+    if (!sala) return false;
+    setSalas((current) => (current.some((entry) => entry.id === sala.id) ? current : [sala, ...current]));
+    await entrarNaMesa(sala);
+    return true;
+  };
+
+  const inviteTriedRef = useRef(false);
   useEffect(() => {
-    if (!inviteCode || !salas.length || joinedAsPlayer) return;
-    const matched = findSalaByCode(salas, inviteCode);
-    if (!matched) return;
-    void entrarNaMesa(matched);
-  }, [inviteCode, joinedAsPlayer, salas]);
+    if (!inviteCode || !hasSession || loading || joinedAsPlayer || inviteTriedRef.current) return;
+    inviteTriedRef.current = true;
+    void entrarPorCodigo(inviteCode).then((ok) => {
+      if (!ok) setJoinError("Este convite não abriu nenhuma sessão. Confira o código com o mestre.");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasSession, inviteCode, joinedAsPlayer, loading]);
 
   useEffect(() => {
     if (!salaAtiva?.id || !hasSession) {
@@ -2188,13 +2205,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       router.push(`/login?next=${encodeURIComponent(`/mesa?convite=${normalizeCode(joinCode)}`)}`);
       return;
     }
-    const matched = findSalaByCode(salas, joinCode);
-    if (!matched) {
-      setJoinError("Não encontramos uma sala com esse código.");
-      return;
-    }
-    setJoinError("");
-    void entrarNaMesa(matched);
+    setJoinError((await entrarPorCodigo(joinCode)) ? "" : "Não encontramos uma sala com esse código.");
   };
 
   // jogador: liga a ficha a sala (so o dono consegue) e pede ao mestre para entrar com ela
@@ -2692,7 +2703,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                       <button
                         type="button"
                         className="aq-case-open"
-                        onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); void entrarNaMesa(matched); } else { setJoinError("Essa sessão recente não esta mais em curso."); } }}
+                        onClick={() => { setJoinCode(session.codigo); void entrarPorCodigo(session.codigo).then((ok) => setJoinError(ok ? "" : "Essa sessão recente não está mais em curso.")); }}
                       >
                         <span className="aq-case-name">{session.nome_sala}</span>
                         <span className="aq-case-line">Código {session.codigo}</span>
@@ -3117,7 +3128,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                   <div className="aq-kicker">Sessões recentes</div>
                   <div className="mt-3 grid gap-1.5">
                     {recentSessions.map((session) => (
-                      <button key={session.id} onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); void entrarNaMesa(matched); } }} className="flex items-center justify-between border border-white/10 bg-stone-950/70 px-3 py-2 text-left transition hover:border-amber-300/30 hover:bg-amber-400/10">
+                      <button key={session.id} onClick={() => { setJoinCode(session.codigo); void entrarPorCodigo(session.codigo).then((ok) => setJoinError(ok ? "" : "Essa sessão recente não está mais em curso.")); }} className="flex items-center justify-between border border-white/10 bg-stone-950/70 px-3 py-2 text-left transition hover:border-amber-300/30 hover:bg-amber-400/10">
                         <span className="min-w-0">
                           <span className="block truncate text-[11px] font-black uppercase tracking-[0.14em] text-[var(--aq-title)]">{session.nome_sala}</span>
                           <span className="mt-1 block font-mono text-[10px] font-black tracking-[0.2em] text-amber-300">{session.codigo}</span>
