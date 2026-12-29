@@ -6633,3 +6633,10 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 @keyframes aq-inspect-in { from { opacity: 0; translate: 0 40px; rotate: y -38deg; } to { opacity: 1; translate: 0 0; rotate: y 0deg; } }
 @media (max-width: 767px) { .aq-inspect-controls button { min-height: 44px; min-width: 44px; justify-content: center; } }
 @media (orientation: landscape) and (max-height: 500px) { .aq-inspect-stage { height: 84svh !important; margin-bottom: 0; } .aq-inspect-caption { display: none; } }
+
+.aq-tp-note, .aq-tp-heal p { margin: 0 0 8px; color: #c0aa84; font-size: 11px; line-height: 1.5; }
+.aq-tp-note b { color: #f3dfb2; }
+.aq-tp-heal { display: grid; gap: 8px; }
+.aq-tp-heal p { margin: 0; }
+.aq-tp-heal button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 1px solid rgba(80, 180, 120, 0.4); border-radius: 8px; background: rgba(40, 130, 80, 0.18); color: #a9ebc3; font-size: 12px; font-weight: 800; }
+.aq-heal header p { margin: 4px 0 0; font-size: 11px; color: #6b5636; }

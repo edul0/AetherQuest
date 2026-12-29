@@ -1135,12 +1135,12 @@ export default function FichaPersonagemPage() {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [embedded]);
-  const escolherAlvo = (nome: string, recurso: string) =>
+  const escolherAlvo = (nome: string, recurso: string, texto: string) =>
     new Promise<AlvoCura | null>((resolve) => {
       if (!embedded) return resolve({ self: true });
       const reqId = `h-${Date.now()}`;
       alvoPendenteRef.current = { reqId, resolve };
-      window.parent.postMessage({ type: "aq:heal-target", reqId, nome, recurso }, window.location.origin);
+      window.parent.postMessage({ type: "aq:heal-target", reqId, nome, recurso, texto }, window.location.origin);
     });
 
   // cura de item ou de magia: escolhe o alvo, cobra o custo, rola, salva e avisa a mesa
@@ -1153,6 +1153,8 @@ export default function FichaPersonagemPage() {
     falta: (dados: Record<string, any>) => string | null;
     gastar: (dados: Record<string, any>) => Record<string, any>;
     custoTexto: string;
+    /** descricao, de onde sai o alcance */
+    texto: string;
     magia?: string;
   }) => {
     if (!ficha || !id || curandoRef.current) return;
@@ -1164,7 +1166,7 @@ export default function FichaPersonagemPage() {
     }
     curandoRef.current = true;
     try {
-      const alvo = await escolherAlvo(nome, recurso);
+      const alvo = await escolherAlvo(nome, recurso, cura.texto);
       if (!alvo) return;
       // a vida pode ter mudado na mesa agora ha pouco: parte da do banco, se ninguem mexeu nela aqui
       let base = ficha.dados;
@@ -1245,6 +1247,7 @@ export default function FichaPersonagemPage() {
         const itens = lista(dados).map((x) => (x.id === item.id ? { ...x, qtd: Math.max(0, x.qtd - 1) } : x));
         return op2 ? { ...dados, op2: { ...dados.op2, itens } } : { ...dados, itens };
       },
+      texto: item.desc,
       custoTexto: `Restam ${Math.max(0, item.qtd - 1)}.`,
     });
   };
@@ -1267,6 +1270,7 @@ export default function FichaPersonagemPage() {
       },
       custoTexto: custo > 0 ? `Custou ${custo} ${sigla}.` : "",
       magia: desc,
+      texto: desc,
     });
   };
 

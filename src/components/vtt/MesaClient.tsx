@@ -8,7 +8,7 @@ import SessionReport from "@/src/components/vtt/SessionReport";
 import GmNotes from "@/src/components/vtt/GmNotes";
 import { ELEMENTS, sanitizeSpellCast, type SpellCast } from "@/src/lib/elements";
 import { withFreshSession } from "@/src/lib/supabase";
-import { endTurnTags, gameConditions, sameTags, startTurnTags } from "@/src/lib/combatConditions";
+import { actionsForSystem, conditionTags, endTurnTags, gameConditions, healRangeMeters, sameTags, startTurnTags, toggleAction, tokenDistanceMeters, usedActions } from "@/src/lib/combatConditions";
 import TurnStrip from "@/src/components/vtt/TurnStrip";
 import { getCombatResource, type CombatResourceKey } from "@/src/lib/combat";
 import { applyToSheet } from "@/src/lib/sheetCombat";
@@ -1216,10 +1216,11 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   };
 
   // cura pedida pela ficha aberta: escolhe quem recebe e aplica (ou pede ao mestre)
-  const [healPick, setHealPick] = useState<{ reqId: string; nome: string; recurso: CombatResourceKey; reply: (target: unknown) => void } | null>(null);
+  const [healPick, setHealPick] = useState<{ reqId: string; nome: string; recurso: CombatResourceKey; alcance: number | null; acao: string; reply: (target: unknown) => void } | null>(null);
   const healOptions = (): HealOption[] => {
     if (!healPick) return [];
     const list: HealOption[] = [];
+    const caster = tokens.find((t) => t.ficha_id && t.ficha_id === fichaDrawerIdRef.current);
     for (const token of tokens) {
       const ficha = token.ficha_id ? fichasMap[token.ficha_id] : null;
       if (!ficha) continue;
@@ -1227,19 +1228,58 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       if (self && list.some((o) => o.self)) continue;
       if (role !== "mestre" && !self && (token.visible_to_players === false || ficha.dados?.tipo_entidade === "monstro")) continue;
       const res = getCombatResource(ficha.dados, healPick.recurso, ficha.sistema_preset);
-      list.push({ tokenId: token.id, nome: ficha.nome_personagem || token.nome || "Personagem", avatar: ficha.avatar_url || null, atual: res.atual, max: res.max, self });
+      // em combate a distancia conta; fora dele, da tempo de chegar perto
+      const dist = !self && caster && healPick.alcance !== null ? tokenDistanceMeters(caster, token, scenePreferences.gridSize) : 0;
+      const bloqueio = healPick.alcance !== null && dist > healPick.alcance ? `longe: ${String(dist).replace(".", ",")} m` : undefined;
+      list.push({ tokenId: token.id, nome: ficha.nome_personagem || token.nome || "Personagem", avatar: ficha.avatar_url || null, atual: res.atual, max: res.max, self, bloqueio });
     }
     return list.sort((a, b) => Number(b.self) - Number(a.self));
   };
   const openHealPick = (data: Record<string, unknown>, reply: (message: Record<string, unknown>) => void) => {
     if (typeof data.reqId !== "string") return;
     const reqId = data.reqId;
+    // em combate, curar segue o turno: so na vez, de pe e com a acao livre
+    const caster = tokensRef.current.find((t) => t.ficha_id && t.ficha_id === fichaDrawerIdRef.current);
+    const ficha = caster?.ficha_id ? fichasMap[caster.ficha_id] : null;
+    const emCombate = combatRef.current.active && Boolean(caster && ficha);
+    const acao = actionsForSystem(ficha?.sistema_preset)[0];
+    if (emCombate && caster && ficha) {
+      const quem = ficha.nome_personagem || caster.nome || "Este personagem";
+      const vida = getCombatResource(ficha.dados, "vida", ficha.sistema_preset);
+      const impede =
+        combatRef.current.turnTokenId !== caster.id
+          ? `Ainda não é a vez de ${quem}. Curar gasta a ação do turno.`
+          : vida.max > 0 && vida.atual <= 0
+            ? `${quem} está a 0 de vida e não consegue agir. Outra pessoa precisa curar.`
+            : usedActions(caster.conditions).has(acao.key)
+              ? `${quem} já gastou a ação "${acao.label}" neste turno.`
+              : null;
+      if (impede) {
+        reply({ type: "aq:heal-target-reply", reqId, target: null });
+        reply({ type: "aq:heal-result", text: `${impede} Nada foi gasto.`, erro: true });
+        return;
+      }
+    }
     setHealPick({
+      alcance: emCombate ? healRangeMeters(typeof data.texto === "string" ? data.texto.slice(0, 600) : "") : null,
+      acao: emCombate ? acao.label : "",
       reqId,
       nome: String(data.nome ?? "Cura").slice(0, 60),
       recurso: data.recurso === "sanidade" || data.recurso === "pe" ? data.recurso : "vida",
       reply: (target) => reply({ type: "aq:heal-target-reply", reqId, target }),
     });
+  };
+  /** atacar ou curar em combate gasta a acao principal; ataques extras seguem liberados */
+  const mainActionTags = (token: Token, tags: string[]) => {
+    if (!combatRef.current.active || combatRef.current.turnTokenId !== token.id) return tags;
+    const key = actionsForSystem(token.ficha_id ? fichasMap[token.ficha_id]?.sistema_preset : null)[0].key;
+    return usedActions(tags).has(key) ? tags : toggleAction(tags, key);
+  };
+  const spendMainAction = (tokenId: string) => {
+    const token = tokensRef.current.find((t) => t.id === tokenId);
+    if (!token) return;
+    const tags = mainActionTags(token, conditionTags(token.conditions));
+    if (!sameTags(token.conditions, tags)) patchTokenConditionsRef.current?.(token.id, tags);
   };
   const applyHeal = async (data: Record<string, unknown>, reply: (message: Record<string, unknown>) => void) => {
     const token = tokensRef.current.find((t) => t.id === data.tokenId);
@@ -1250,6 +1290,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       reply({ type: "aq:heal-result", text: "O alvo saiu da cena; a cura não foi aplicada.", erro: true });
       return;
     }
+    const casterToken = tokensRef.current.find((t) => t.ficha_id && t.ficha_id === fichaDrawerIdRef.current);
+    if (casterToken) spendMainAction(casterToken.id);
     const nome = fichasMap[token.ficha_id]?.nome_personagem || token.nome || "Alvo";
     const change = await applyToSheet(token, { recurso, operation: "heal", amount });
     if (change.ok) {
@@ -1261,8 +1303,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       reply({ type: "aq:heal-result", text: change.message, erro: true });
     }
   };
-  const healRef = useRef({ openHealPick, applyHeal });
-  healRef.current = { openHealPick, applyHeal };
+  const healRef = useRef({ openHealPick, applyHeal, mainActionTags });
+  healRef.current = { openHealPick, applyHeal, mainActionTags };
 
   // dano automatico: cada pedido com alvo na cena e aplicado assim que chega
   // o pedido vem por broadcast (nao prova quem mandou): o automatico so vale
@@ -1394,11 +1436,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         const token = tokensRef.current.find((t) => t.ficha_id && t.ficha_id === fichaDrawerIdRef.current);
         if (!token || typeof heal.amount !== "number" || !Number.isFinite(heal.amount)) return;
         window.dispatchEvent(new CustomEvent("aq-combat-float", { detail: { tokenId: token.id, text: `+${Math.max(0, Math.min(9999, Math.floor(heal.amount)))}`, tone: "heal" } }));
-        if (heal.revived === true) {
-          const tags = Array.isArray(token.conditions) ? token.conditions : [];
-          const up = tags.filter((c) => !/^caido(@\d+)?$/i.test(c));
-          if (up.length !== tags.length) patchTokenConditionsRef.current?.(token.id, up);
-        }
+        const tags = conditionTags(token.conditions);
+        const next = healRef.current.mainActionTags(token, heal.revived === true ? tags.filter((c) => !/^caido(@\d+)?$/i.test(c)) : tags);
+        if (!sameTags(tags, next)) patchTokenConditionsRef.current?.(token.id, next);
       } else if (data.type === "aq:close-ficha") {
         setFichaDrawerId(null);
       }
@@ -2374,7 +2414,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           <VTTCanvas salaId={salaAtiva?.id} handouts={handouts} cenaId={cenaAtiva.id} mapaUrl={cenaAtiva.mapa_url ?? undefined} selectedTokenId={selectedToken?.id ?? null} onSelectToken={selectOrTarget} onInspectHandout={openHandoutById} onFichasMapChange={setFichasMap} onTokensChange={setTokens} scenePreferences={scenePreferences} canEditScene={role === "mestre"} canOpenFicha={canOpenFicha} />
           <SceneNav salaId={salaAtiva.id} onSelectCena={setCenaAtiva} cenaAtivaId={cenaAtiva.id} canEdit={role === "mestre"} />
           {role === "mestre" ? <VTTControls cenaId={cenaAtiva.id} salaId={salaAtiva.id} preferences={scenePreferences} onPreferencesChange={updateScenePreferences} onMapUrlChange={updateCenaMapaLocal} /> : null}
-          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} gridSize={scenePreferences.gridSize} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={publishCombatFx} onDamageRequest={sendDamageRequest} isMaster={role === "mestre"} />
+          <TokenPanel token={selectedToken} fichaData={fichaSelecionada} salaId={salaAtiva.id} combatTargets={combatTargets} gridSize={scenePreferences.gridSize} onClose={() => setSelectedToken(null)} onTokenUpdate={setSelectedToken} onCinematicCombat={(event) => { publishCombatFx(event); spendMainAction(event.attackerTokenId); }} onDamageRequest={sendDamageRequest} isMaster={role === "mestre"} />
           {role === "mestre" && testOpen ? (
             <TestComposer skills={testSkills} players={testPlayers} active={testActive} results={testResults} onSend={sendTestRequest} onClose={() => setTestOpen(false)} />
           ) : null}
@@ -2511,6 +2551,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           {healPick && fichaDrawerId ? (
             <HealTarget
               title={healPick.nome}
+              note={healPick.alcance !== null ? `Alcance ${String(healPick.alcance).replace(".", ",")} m · gasta a ação ${healPick.acao}` : undefined}
               resource={healPick.recurso === "vida" ? "PV" : healPick.recurso === "pe" ? "PE" : "mente"}
               options={healOptions()}
               onPick={(o) => { healPick.reply(o.self ? { self: true } : { tokenId: o.tokenId, nome: o.nome }); setHealPick(null); }}
