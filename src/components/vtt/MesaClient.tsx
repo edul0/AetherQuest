@@ -1702,15 +1702,25 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     };
   }, [authReady, hasSession]);
 
+  // primeiro vira membro, depois abre a mesa: antes disso o banco nao mostra as cenas,
+  // e quem entrava pela primeira vez ficava parado na lista de sessoes
+  const entrandoRef = useRef(false);
+  const entrarNaMesa = async (sala: Sala) => {
+    if (entrandoRef.current) return;
+    entrandoRef.current = true;
+    setRole("jogador");
+    await ensureMembership(sala.id, "jogador");
+    setSalaAtiva(sala);
+    setJoinedAsPlayer(true);
+    rememberRecentSession(sala);
+    entrandoRef.current = false;
+  };
+
   useEffect(() => {
     if (!inviteCode || !salas.length || joinedAsPlayer) return;
     const matched = findSalaByCode(salas, inviteCode);
     if (!matched) return;
-    setRole("jogador");
-    setSalaAtiva(matched);
-    setJoinedAsPlayer(true);
-    rememberRecentSession(matched);
-    void ensureMembership(matched.id, "jogador");
+    void entrarNaMesa(matched);
   }, [inviteCode, joinedAsPlayer, salas]);
 
   useEffect(() => {
@@ -2184,11 +2194,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       return;
     }
     setJoinError("");
-    setRole("jogador");
-    setSalaAtiva(matched);
-    setJoinedAsPlayer(true);
-    rememberRecentSession(matched);
-    void ensureMembership(matched.id, "jogador");
+    void entrarNaMesa(matched);
   };
 
   // jogador: liga a ficha a sala (so o dono consegue) e pede ao mestre para entrar com ela
@@ -2479,6 +2485,18 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               </aside>
             </div>
           ) : null}
+          {role === "jogador" && !myFichaId && !shellOpen ? (
+            <div className="aq-enter-hint" role="status">
+              {fichaRequestState === "pending" ? (
+                <span>Aguardando o mestre aceitar sua ficha…</span>
+              ) : (
+                <>
+                  <span>Você ainda não tem personagem nesta cena.</span>
+                  <button type="button" onClick={() => setShellOpen(true)}>Escolher ficha</button>
+                </>
+              )}
+            </div>
+          ) : null}
           {healPick && fichaDrawerId ? (
             <HealTarget
               title={healPick.nome}
@@ -2674,7 +2692,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                       <button
                         type="button"
                         className="aq-case-open"
-                        onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } else { setJoinError("Essa sessão recente não esta mais em curso."); } }}
+                        onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); void entrarNaMesa(matched); } else { setJoinError("Essa sessão recente não esta mais em curso."); } }}
                       >
                         <span className="aq-case-name">{session.nome_sala}</span>
                         <span className="aq-case-line">Código {session.codigo}</span>
@@ -3099,7 +3117,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                   <div className="aq-kicker">Sessões recentes</div>
                   <div className="mt-3 grid gap-1.5">
                     {recentSessions.map((session) => (
-                      <button key={session.id} onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); setRole("jogador"); setSalaAtiva(matched); setJoinedAsPlayer(true); rememberRecentSession(matched); void ensureMembership(matched.id, "jogador"); } }} className="flex items-center justify-between border border-white/10 bg-stone-950/70 px-3 py-2 text-left transition hover:border-amber-300/30 hover:bg-amber-400/10">
+                      <button key={session.id} onClick={() => { setJoinCode(session.codigo); const matched = findSalaByCode(salas, session.codigo); if (matched) { setJoinError(""); void entrarNaMesa(matched); } }} className="flex items-center justify-between border border-white/10 bg-stone-950/70 px-3 py-2 text-left transition hover:border-amber-300/30 hover:bg-amber-400/10">
                         <span className="min-w-0">
                           <span className="block truncate text-[11px] font-black uppercase tracking-[0.14em] text-[var(--aq-title)]">{session.nome_sala}</span>
                           <span className="mt-1 block font-mono text-[10px] font-black tracking-[0.2em] text-amber-300">{session.codigo}</span>
