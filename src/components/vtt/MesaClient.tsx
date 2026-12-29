@@ -17,6 +17,8 @@ import { criarAventura } from "@/src/lib/adventures/criar";
 import { ROTEIRO_TIPO } from "@/src/lib/adventures/types";
 import { onResync, useConnection } from "@/src/lib/resync";
 import { montarPersonagem, PERSONAGENS_PRONTOS, type PersonagemPronto } from "@/src/lib/personagensProntos";
+import SomPanel from "@/src/components/vtt/SomPanel";
+import { useTrilha } from "@/src/hooks/useTrilha";
 import { applyToSheet } from "@/src/lib/sheetCombat";
 import HealTarget, { type HealOption } from "@/src/components/vtt/HealTarget";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
@@ -513,6 +515,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     };
   }, [activeMesa]);
   useAmbientAudio(scenePreferences.ambiance, soundOn && activeMesa);
+  const [somOpen, setSomOpen] = useState(false);
+  const som = useTrilha({ salaId: activeMesa ? salaAtiva?.id ?? null : null, mestre: role === "mestre", ligado: soundOn, combate: combat.active });
 
   useEffect(() => {
     const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -2643,6 +2647,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               )}
             </div>
           ) : null}
+          {somOpen ? <SomPanel som={som} mestre={role === "mestre"} ligado={soundOn} onLigado={setSoundOn} onClose={() => setSomOpen(false)} /> : null}
           {healPick && fichaDrawerId ? (
             <HealTarget
               title={healPick.nome}
@@ -2708,7 +2713,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           <div className="aq-hud-brand">
             <div className="truncate text-[9px] font-black uppercase tracking-[0.18em] text-[var(--aq-title)]">{salaAtiva?.nome || (role === "mestre" ? "Mesa do mestre" : "Mesa do jogador")}</div>
           </div>
-          <button onClick={() => setSoundOn((current) => !current)} className="aq-hud-icon" aria-label="Som da mesa" aria-pressed={soundOn} title={soundOn ? "Silenciar som da mesa" : "Ligar som da mesa"}>{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
+          <button onClick={() => setSomOpen((current) => !current)} className="aq-hud-icon" aria-label="Som da mesa" aria-expanded={somOpen} title="Som e música">{soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
           {role === "mestre" ? <button onClick={() => setInitiativeOpen((current) => !current)} className="aq-hud-icon" aria-label="Iniciativa" aria-pressed={initiativeOpen} title="Ordem de combate"><Swords size={16} /></button> : null}
           {handouts.length > 0 || role === "mestre" ? (
             <button type="button" onClick={() => setHandoutShelfOpen((current) => !current)} className="aq-hud-icon aq-files-btn" aria-expanded={handoutShelfOpen} aria-label={`Arquivos da mesa (${handouts.length})`} title="Arquivos">

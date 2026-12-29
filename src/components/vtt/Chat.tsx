@@ -137,9 +137,20 @@ export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecre
   panelOpenRef.current = panelOpen;
 
   useEffect(() => {
+    let alive = true;
+    setMessages([]);
     const carregarMensagens = async () => {
-      const { data } = await supabase.from("messages").select("*").eq("sala_id", salaId).order("created_at", { ascending: false }).limit(30);
-      setMessages((data ?? []) as ChatMessage[]);
+      const { data, error } = await supabase.from("messages").select("*").eq("sala_id", salaId).order("created_at", { ascending: false }).limit(30);
+      if (!alive || error) return;
+      const doBanco = (data ?? []) as ChatMessage[];
+      // junta em vez de trocar: uma mensagem que chegou durante a leitura (ou uma
+      // rolagem oculta, que so existe neste aparelho) nao pode sumir da lista
+      setMessages((prev) => {
+        const ids = new Set(doBanco.map((m) => m.id));
+        return [...prev.filter((m) => !ids.has(m.id)), ...doBanco]
+          .sort((a, b) => Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? "") || 0)
+          .slice(0, 40);
+      });
     };
 
     carregarMensagens();
@@ -151,7 +162,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecre
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `sala_id=eq.${salaId}` },
         (payload) => {
-          setMessages((prev) => [payload.new as ChatMessage, ...prev].slice(0, 40));
+          const nova = payload.new as ChatMessage;
+          setMessages((prev) => (prev.some((m) => m.id === nova.id) ? prev : [nova, ...prev].slice(0, 40)));
           // a mesa mostra a fala num balao sobre o token de quem escreveu
           window.dispatchEvent(new CustomEvent("aq:chat-insert", { detail: payload.new }));
           if (!panelOpenRef.current) setUnseenCount((count) => Math.min(count + 1, 99));
@@ -160,6 +172,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecre
       .subscribe();
 
     return () => {
+      alive = false;
       offResync();
       supabase.removeChannel(channel);
     };
