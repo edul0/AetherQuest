@@ -89,7 +89,8 @@ export default function VTTCanvas(props: VTTCanvasProps) {
   const { broadcastMove, persistMove } = useMapItemsSync(props.cenaId, {
     onLoad: (rows) => setItems(rows),
     onInsert: (row) => setItems((cur) => (cur.some((i) => i.id === row.id) ? cur : [...cur, row])),
-    onUpdate: (row) => setItems((cur) => cur.map((i) => (i.id === row.id ? { ...i, ...row } : i))),
+    // papel recem-liberado chega como mudanca de algo que este jogador nunca viu: entra na lista
+    onUpdate: (row) => setItems((cur) => (cur.some((i) => i.id === row.id) ? cur.map((i) => (i.id === row.id ? { ...i, ...row } : i)) : [...cur, row])),
     onDelete: (id) => setItems((cur) => cur.filter((i) => i.id !== id)),
     onMoveBroadcast: (move) => setItems((cur) => cur.map((i) => (i.id === move.id ? { ...i, x: move.x, y: move.y } : i))),
   });

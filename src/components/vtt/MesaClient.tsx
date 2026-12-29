@@ -12,6 +12,9 @@ import { actionsForSystem, conditionTags, endTurnTags, gameConditions, healRange
 import TurnStrip from "@/src/components/vtt/TurnStrip";
 import { getCombatResource, type CombatResourceKey } from "@/src/lib/combat";
 import { cutoutExt, removeBackground } from "@/src/lib/cutout";
+import casaVarela from "@/src/lib/adventures/casaVarela";
+import { criarAventura } from "@/src/lib/adventures/criar";
+import { ROTEIRO_TIPO } from "@/src/lib/adventures/types";
 import { applyToSheet } from "@/src/lib/sheetCombat";
 import HealTarget, { type HealOption } from "@/src/components/vtt/HealTarget";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
@@ -483,6 +486,10 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const lastPersistedRef = useRef("");
   const combatChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const handouts = useHandoutsSync(salaAtiva?.id, cenaAtiva?.id);
+  // o mestre escondeu ou apagou o arquivo que estava aberto: fecha
+  useEffect(() => {
+    if (role === "jogador") setSelectedHandout((current) => (current && !handouts.some((h) => h.id === current.id) ? null : current));
+  }, [handouts, role]);
   const activeMesa = Boolean(role && salaAtiva && cenaAtiva && (role === "mestre" || joinedAsPlayer));
   useWakeLock(activeMesa);
   // nunca deixa a tela presa no carregamento: depois de 12s mostra o lobby com aviso
@@ -671,6 +678,10 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       .on("broadcast", { event: "ficha_decision" }, ({ payload }) => {
         const d = (payload ?? {}) as { fichaId?: unknown; accepted?: unknown };
         if (typeof d.fichaId === "string" && typeof d.accepted === "boolean") window.dispatchEvent(new CustomEvent("aq:ficha-decision", { detail: { fichaId: d.fichaId, accepted: d.accepted } }));
+      })
+      .on("broadcast", { event: "files_changed" }, () => {
+        // so um "releia": o que cada um ve continua vindo do banco
+        window.dispatchEvent(new CustomEvent("aq:files-changed"));
       })
       .on("broadcast", { event: "damage_request" }, ({ payload }) => {
         // so o mestre recebe; nada e aplicado sem o clique dele
@@ -1861,6 +1872,30 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     }
   };
 
+  // aventura pronta: sessao com mapa, criaturas escondidas, pistas e roteiro
+  const [montandoAventura, setMontandoAventura] = useState(false);
+  const abrirAventura = async () => {
+    if (montandoAventura) return;
+    setMontandoAventura(true);
+    try {
+      const session = await ensureSession();
+      const criada = await criarAventura(casaVarela, session.user.id, (salaId, nome, modelo) => buildCreatureFichaPayload(session.user.id, salaId, nome, modelo));
+      const { data, error } = await runFresh<Sala>(() => supabase.from("salas").select("*").eq("id", criada.id).single());
+      if (error || !data) throw error ?? new Error("a sessão foi criada, mas não abriu; recarregue a página");
+      setSalas((current) => (current.some((entry) => entry.id === criada.id) ? current : [data as Sala, ...current]));
+      setRole("mestre");
+      setSalaAtiva(data as Sala);
+    } catch (error: any) {
+      if (errorMessage(error) === "NO_SESSION" || isJwtExpired(error)) {
+        redirectLogin();
+        return;
+      }
+      alert(`Não foi possível montar a aventura: ${error?.message ?? "erro desconhecido"}`);
+    } finally {
+      setMontandoAventura(false);
+    }
+  };
+
   const ensurePrimeiraCena = async (salaId: string) => {
     const { data, error } = await runFresh<Cena[]>(() => supabase.from("cenas").select("*").eq("sala_id", salaId).limit(1));
     if (error) throw error;
@@ -1973,7 +2008,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
 
   // mostrar/esconder um arquivo: vale para a estante e para o papel no mapa
   const alternarHandoutVisivel = async (handout: Handout) => {
-    if (role !== "mestre") return;
+    if (role !== "mestre" || handout.tipo === ROTEIRO_TIPO) return;
     const next = !handout.visible_to_players;
     const { error } = await runFresh(() => supabase.from("handouts").update({ visible_to_players: next }).eq("id", handout.id));
     if (error) {
@@ -1983,6 +2018,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     // a leitura das pecas de arquivo ja segue o proprio arquivo; esta coluna e so para o mestre ver
     const { error: itemsError } = await runFresh(() => supabase.from("map_items").update({ visible_to_players: next }).filter("payload->>handout_id", "eq", handout.id));
     if (itemsError) console.error("[mesa] papel no mapa nao acompanhou a visibilidade:", itemsError.message);
+    void combatChannelRef.current?.send({ type: "broadcast", event: "files_changed", payload: {} });
   };
 
   const prenderHandoutNoMapa = (handout: { id: string; titulo: string; visible_to_players?: boolean | null }) => {
@@ -2044,6 +2080,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     }
 
     if (selectedHandout?.id === handout.id) setSelectedHandout(null);
+    void combatChannelRef.current?.send({ type: "broadcast", event: "files_changed", payload: {} });
   };
 
   const finalizarSala = async (sala: Sala) => {
@@ -2679,6 +2716,17 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                     </label>
                     <button type="button" className="aq-case-stampbtn" onClick={() => void criarSala()}>
                       <Plus size={15} /> Abrir sessão
+                    </button>
+                  </div>
+                </div>
+
+                <div className="aq-case aq-case-adv" style={{ "--r": "1.1deg", "--i": 1 } as React.CSSProperties}>
+                  <span className="aq-case-tab">Aventura pronta</span>
+                  <div className="aq-case-body">
+                    <h3 className="aq-case-name">{casaVarela.titulo}</h3>
+                    <p className="aq-case-adv-text">{casaVarela.chamada}</p>
+                    <button type="button" className="aq-case-stampbtn" onClick={() => void abrirAventura()} disabled={montandoAventura}>
+                      <ScrollText size={15} /> {montandoAventura ? "Montando a mesa…" : "Montar e abrir"}
                     </button>
                   </div>
                 </div>
@@ -3339,7 +3387,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
                     </div>
                   </button>
                   {role === "mestre" ? (
-                    <div className="aq-handout-actions">
+                    <div className="aq-handout-actions" hidden={handout.tipo === ROTEIRO_TIPO}>
                       <button type="button" onClick={() => void alternarHandoutVisivel(handout)} className="aq-handout-act" data-on={Boolean(handout.visible_to_players)} aria-label={handout.visible_to_players ? `Esconder ${handout.titulo} dos jogadores` : `Mostrar ${handout.titulo} aos jogadores`} title={handout.visible_to_players ? "Esconder dos jogadores" : "Mostrar aos jogadores"}>
                         {handout.visible_to_players ? <Eye size={13} /> : <EyeOff size={13} />}
                       </button>

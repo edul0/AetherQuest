@@ -6651,3 +6651,10 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 .aq-arte button:disabled { opacity: 0.6; }
 .aq-arte-wrap { position: relative; z-index: 1; width: min(100% - 1.5rem, 1240px); margin: 0 auto -8px; }
 @media (max-width: 640px) { .aq-arte { gap: 10px; } .aq-arte-thumb { width: 44px; height: 54px; } }
+
+/* aventura pronta na lista de sessoes */
+.aq-case-adv .aq-case-body { background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), transparent 40%), #b98f56; }
+.aq-case-adv .aq-case-tab { background: #b98f56; }
+.aq-case-adv h3 { margin: 0; color: #5d1410; font-size: 1.15rem; }
+.aq-case-adv-text { margin: 6px 0 12px; color: #2a1d10; font-size: 0.82rem; line-height: 1.5; }
+.aq-handout-actions[hidden] { display: none; }
