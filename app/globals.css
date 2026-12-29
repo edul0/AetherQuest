@@ -6497,13 +6497,6 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
   .aq-scene::after { top: calc(100% - 3px); background-position: 0 100%; }
 }
 
-/* deitar a tela (so em aparelho de toque) */
-.aq-rotate { display: none; position: relative; }
-@media (pointer: coarse) { .aq-rotate { display: inline-flex; } }
-.aq-rotate-osd { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.8rem; border: 1px solid rgba(224, 177, 90, 0.35); background: rgba(6, 4, 8, 0.75); color: #efe6d4; font-family: var(--font-osd, monospace); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
-.aq-rotate-home { position: fixed; z-index: 55; left: 50%; top: calc(0.5rem + env(safe-area-inset-top)); translate: -50% 0; }
-.aq-rotate-msg { position: fixed; z-index: 120; left: 50%; top: calc(4.5rem + env(safe-area-inset-top)); translate: -50% 0; width: max-content; max-width: min(88vw, 22rem); padding: 0.7rem 0.9rem; border: 1px solid rgba(224, 177, 90, 0.4); background: rgba(6, 4, 8, 0.95); color: #efe6d4; font-size: 0.82rem; line-height: 1.4; text-align: center; }
-
 /* celular deitado: barra estreita a esquerda, abaixo do topo; nada se cobre */
 @media (orientation: landscape) and (max-height: 500px) {
   .aq-mobile-dock {
@@ -6543,3 +6536,33 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 /* rolar ataque fixo no rodape: apagado sem ficar transparente; alvo na linha toda */
 .aq-atk [data-aq-atk-roll]:disabled { opacity: 1 !important; color: rgba(253, 230, 190, 0.4) !important; }
 .aq-atk .aq-atk-alvo { grid-column: 1 / -1 !important; }
+
+.aq-home-fichas { display: none; }
+@media (max-width: 767px) and (orientation: portrait) {
+  /* atalho para o quadro de fichas, no lugar vazio entre o REC e o relogio */
+  .aq-home-fichas {
+    display: inline-flex; align-items: center; justify-content: center; position: fixed; z-index: 55; left: 50%; translate: -50% 0;
+    top: calc(0.75rem + env(safe-area-inset-top)); min-height: 44px; padding: 0 1.1rem; rotate: -1.5deg;
+    background: #e9dfc6; color: #2a2118; font-size: 0.82rem; letter-spacing: 0.18em; text-transform: uppercase; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+  }
+  .aq-home-fichas::before { content: ""; width: 9px; height: 9px; margin-right: 0.55rem; border-radius: 50%; background: #b3261e; box-shadow: 0 2px 2px rgba(0, 0, 0, 0.4); }
+
+  /* elenco: todos cabem sem arrastar; mais de 6 quebram em outra linha */
+  .aq-roster-dock { left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important; transform: none !important; }
+  .aq-roster-dock > div { flex-wrap: wrap; justify-content: center; gap: 5px !important; overflow-x: hidden !important; overflow-y: auto !important; max-height: 176px; padding: 6px 2px 2px !important; }
+  .aq-roster-dock .aq-dossier { flex: 0 1 calc((100% - 25px) / 6) !important; width: auto !important; min-width: 0 !important; max-width: 70px; padding: 7px 3px 5px !important; }
+  .aq-roster-dock .aq-dossier-ring { width: 36px !important; height: 36px !important; }
+  .aq-roster-dock .aq-dossier-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.5rem !important; letter-spacing: 0.02em !important; }
+  /* duas linhas de elenco: sobe o que fica logo acima */
+  body:has(.aq-roster-dock .aq-dossier:nth-child(7)) .aq-zoom-dock-v2 { bottom: calc(262px + env(safe-area-inset-bottom)) !important; }
+  body:has(.aq-roster-dock .aq-dossier:nth-child(7)) .aq-handout-dock:not([data-open="true"]) { bottom: calc(400px + env(safe-area-inset-bottom)) !important; }
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+  .aq-roster-dock { height: auto !important; max-height: none !important; overflow: visible !important; }
+  .aq-roster-dock > div { height: auto !important; max-height: min(200px, 26svh) !important; }
+  .aq-zoom-dock-v2 { bottom: calc(178px + env(safe-area-inset-bottom)) !important; }
+  .aq-handout-dock:not([data-open="true"]) { bottom: calc(312px + env(safe-area-inset-bottom)) !important; }
+}
+/* no quadro, a dica nao cobre o botao Voltar */
+@media (max-width: 767px) { body:has(.aq-room[data-look="board"]) .aq-narration { bottom: calc(150px + env(safe-area-inset-bottom)); } }
