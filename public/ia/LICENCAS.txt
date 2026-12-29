@@ -1,0 +1,6 @@
+Recorte de fundo, executado no aparelho de quem envia a imagem.
+
+u2netp.onnx - U^2-Net (Xuebin Qin e outros), Apache License 2.0
+  https://github.com/xuebinqin/U-2-Net  -  convertido para ONNX pelo projeto rembg
+ort.wasm.min.js, ort-wasm-simd-threaded.* - ONNX Runtime Web 1.20.1 (Microsoft), licenca MIT
+  https://github.com/microsoft/onnxruntime

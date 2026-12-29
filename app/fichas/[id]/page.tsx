@@ -1,6 +1,7 @@
 "use client";
 import { SigilLoader } from "@/src/components/ui/Sigil";
 import { applyCombatResourceChange, getCombatResource, rollDiceExpression as rollFormula } from "@/src/lib/combat";
+import { cutoutExt, removeBackground, type CutoutKind } from "@/src/lib/cutout";
 import { healOf, healOfAbility, normalizeItems, type CarriedItem } from "@/src/lib/healing";
 import { resetDeathTests, resourceName } from "@/src/lib/sheetCombat";
 import ItemList from "@/src/components/ficha/ItemList";
@@ -91,6 +92,9 @@ function rollDiceExpression(formula: string) {
 }
 
 // recursos que a mesa muda (dano, cura, estado de combate)
+/** arte do personagem: a enviada e a sem fundo; `usar` diz qual vai para o mapa */
+type ArteFicha = { original: string; recorte: string | null; fundo: CutoutKind; usar: "original" | "recorte" };
+
 function vitalsOf(dados: Record<string, any> | null | undefined) {
   return {
     status: dados?.status ?? null,
@@ -353,6 +357,7 @@ export default function FichaPersonagemPage() {
   const router = useRouter();
   const id = params?.id as string | undefined;
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [recortando, setRecortando] = useState(false);
 
   const [ficha, setFicha] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -1372,19 +1377,53 @@ export default function FichaPersonagemPage() {
 
       const { data } = supabase.storage.from("avatares").getPublicUrl(path);
       const publicUrl = data.publicUrl;
-      // uma foto so por personagem: vale no Ordem 1, no Ordem 2 e na mesa
-      const nextDados = { ...ficha.dados, sheet_art: publicUrl, avatar_url: publicUrl };
-      setFicha((current: any) => ({ ...current, avatar_url: nextDados.avatar_url, dados: { ...current.dados, ...nextDados } }));
-      const { error: saveError } = await supabase.from("fichas").update({ dados: nextDados, avatar_url: nextDados.avatar_url }).eq("id", id);
-      if (saveError) {
-        throw saveError;
-      }
-      // tokens desta ficha passam a usar a mesma foto na mesa (falha aqui nao desfaz o envio)
-      await supabase.from("tokens").update({ avatar_url: publicUrl }).eq("ficha_id", id);
+      // uma foto so por personagem: inteira na ficha e, se tiver fundo, recortada no mapa
+      const recorte = await enviarRecorte(file);
+      await salvarArte({ original: publicUrl, recorte: recorte.url, fundo: recorte.kind, usar: recorte.url ? "recorte" : "original" });
+      if (recorte.url) setAvisoCura("Fundo removido para o mapa.");
     } catch (error: any) {
       alert(`Falha ao enviar a imagem: ${error?.message ?? "erro desconhecido"}`);
     } finally {
       setUploading(false);
+    }
+  };
+
+  // tira o fundo no proprio aparelho e guarda a versao recortada; null = nao tinha fundo ou nao deu
+  const enviarRecorte = async (source: File | string): Promise<{ url: string | null; kind: CutoutKind }> => {
+    setRecortando(true);
+    try {
+      const { kind, blob } = await removeBackground(source);
+      if (!blob) return { url: null, kind };
+      const path = `retratos/${id}-${Date.now()}-recorte.${cutoutExt(blob)}`;
+      const { error } = await supabase.storage.from("avatares").upload(path, blob, { upsert: true, contentType: blob.type });
+      if (error) throw error;
+      return { url: supabase.storage.from("avatares").getPublicUrl(path).data.publicUrl, kind };
+    } finally {
+      setRecortando(false);
+    }
+  };
+  const salvarArte = async (arte: ArteFicha) => {
+    const noMapa = arte.usar === "recorte" && arte.recorte ? arte.recorte : arte.original;
+    const extra = { arte, sheet_art: arte.original, avatar_url: noMapa };
+    const nextDados = { ...ficha.dados, ...extra };
+    const { error: saveError } = await supabase.from("fichas").update({ dados: nextDados, avatar_url: noMapa }).eq("id", id);
+    if (saveError) throw saveError;
+    setFicha((current: any) => ({ ...current, avatar_url: noMapa, dados: { ...current.dados, ...extra } }));
+    // tokens desta ficha passam a usar a mesma arte na mesa (falha aqui nao desfaz o envio)
+    await supabase.from("tokens").update({ avatar_url: noMapa }).eq("ficha_id", id);
+  };
+  const trocarArte = async () => {
+    const original = ficha.dados?.arte?.original || ficha.dados?.sheet_art || ficha.dados?.avatar_url || ficha.avatar_url;
+    if (!original || recortando) return;
+    const atual: ArteFicha = ficha.dados?.arte?.original === original ? ficha.dados.arte : { original, recorte: null, fundo: "nada", usar: "original" };
+    try {
+      if (atual.usar === "recorte") return void (await salvarArte({ ...atual, usar: "original" }));
+      if (atual.recorte) return void (await salvarArte({ ...atual, usar: "recorte" }));
+      const { url, kind } = await enviarRecorte(original);
+      if (url) await salvarArte({ original, recorte: url, fundo: kind, usar: "recorte" });
+      else setAvisoFicha(kind === "transparente" ? "Esta imagem já vem sem fundo." : "Não consegui separar o personagem do fundo com segurança. A imagem ficou como estava.");
+    } catch (error: any) {
+      setAvisoFicha(`Não deu para trocar a arte: ${error?.message ?? "erro desconhecido"}.`);
     }
   };
 
@@ -1451,6 +1490,22 @@ export default function FichaPersonagemPage() {
       </header>
 
       <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={handleAvatarUpload} className="hidden" />
+      {ficha.dados?.avatar_url || ficha.dados?.sheet_art || ficha.avatar_url ? (
+        <div className="aq-arte-wrap">
+          <div className="aq-arte">
+            <span className="aq-arte-thumb"><img src={ficha.dados?.avatar_url || ficha.avatar_url || ficha.dados?.sheet_art} alt="" /></span>
+            <span className="aq-arte-text">
+              <strong>Arte no mapa</strong>
+              {recortando ? "Tirando o fundo… na primeira vez demora um pouco mais." : ficha.dados?.arte?.usar === "recorte" ? "Sem fundo. A ficha continua com a imagem inteira." : ficha.dados?.arte?.fundo === "transparente" ? "A imagem já veio sem fundo." : "Imagem inteira, como foi enviada."}
+            </span>
+            {ficha.dados?.arte?.fundo === "transparente" ? null : (
+              <button type="button" onClick={() => void trocarArte()} disabled={recortando || uploading}>
+                {recortando ? "Recortando…" : ficha.dados?.arte?.usar === "recorte" ? "Voltar o fundo" : "Tirar o fundo"}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : null}
       {isOp2 ? (
         <div className="aq-shell mt-6 px-2 md:mt-8 md:px-4 xl:px-6">
           <Op2Sheet
