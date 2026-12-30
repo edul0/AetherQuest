@@ -199,7 +199,7 @@ export default function VTTControls({ cenaId, salaId, preferences, onPreferences
       <div className={`${panelOpen ? "block" : "hidden"} aq-scrollbar aq-tools-panel fixed inset-x-3 bottom-[96px] z-50 max-h-[64vh] overflow-y-auto rounded-3xl border border-[var(--aq-border-strong)] bg-[rgba(17,12,19,0.96)] p-4 shadow-[0_0_28px_rgba(0,0,0,0.48)] backdrop-blur-md md:inset-x-auto md:bottom-20 md:right-4 md:max-h-[72vh] md:w-[340px]`}>
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="aq-kicker">Tactical Deck</div>
+            <div className="aq-kicker">Mestre</div>
             <div className="mt-1 text-sm font-black uppercase tracking-[0.16em] text-[var(--aq-title)]">Ferramentas da Cena</div>
           </div>
           <div className="flex items-center gap-2">

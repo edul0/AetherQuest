@@ -521,6 +521,15 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     };
   }, [activeMesa]);
   useAmbientAudio(scenePreferences.ambiance, soundOn && activeMesa);
+  // com a tela coberta, o tabuleiro quase para de desenhar
+  const coberto = quadroOpen || Boolean(selectedHandout);
+  useEffect(() => {
+    if (!coberto) return;
+    document.body.dataset.aqCovered = "1";
+    return () => {
+      delete document.body.dataset.aqCovered;
+    };
+  }, [coberto]);
   const [somOpen, setSomOpen] = useState(false);
   const segredos = useSegredos(activeMesa ? salaAtiva?.id ?? null : null, currentUserId);
   const [efeitosMente, setEfeitosMente] = useState(true);

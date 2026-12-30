@@ -6798,3 +6798,8 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 .aq-test-shake { font-weight: 700; }
 /* sete itens na barra do mestre em celular pequeno */
 @media (max-width: 420px) { .aq-mobile-dock button { padding-inline: 0 !important; font-size: 0.5rem !important; letter-spacing: 0.04em !important; min-width: 0; } }
+/* arquivos no celular: a lista usa a altura que ha, e o fundo nao deixa o mapa atrapalhar a leitura */
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
+  .aq-handout-dock[data-open="true"] { background: #150d17 !important; }
+  .aq-handout-dock[data-open="true"] .aq-handout-list { max-height: none !important; overflow: visible !important; }
+}
