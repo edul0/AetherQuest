@@ -34,6 +34,8 @@ mande o convite e aceite as fichas.
 - **Som da mesa** (alto-falante no topo): cada um ajusta o seu volume. O mestre envia músicas e a que ele tocar toca para todos; a marcada com as espadas entra sozinha no combate.
 - **Segredos** (aba do Chat): o mestre escreve para um jogador só, e o jogador escreve só para o mestre. Com **Visão** marcada, a mensagem toma a tela de quem recebe.
 - A tela do jogador reage à Sanidade do personagem. Dá para desligar no alto-falante.
+- **Quadro** (barra de baixo): cortiça de todos. Prenda notas e pistas, arraste e ligue com fio vermelho. Pista que o mestre prendeu sem revelar aparece virada.
+- Quando o mestre pede um teste, dá para **chacoalhar o celular** em vez de tocar em Rolar (Android).
 
 ## Combate
 

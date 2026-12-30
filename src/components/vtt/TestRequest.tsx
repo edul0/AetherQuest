@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Dices, Send, X } from "lucide-react";
 import type { SkillOption, TestRequest, TestResult } from "@/src/lib/skillTest";
+import { useShake } from "@/src/hooks/useShake";
 
 type Player = { fichaId: string; nome: string };
 
@@ -112,11 +113,13 @@ type PromptProps = {
 
 /** Jogador: o pedido do mestre chega como um cartao com um botao de rolar. */
 export function TestPrompt({ request, onRoll, onDismiss }: PromptProps) {
+  const chacoalha = useShake(onRoll);
   return (
     <div className="aq-test-prompt" role="alertdialog" aria-label={`O mestre pede um teste de ${request.skill}`}>
       <span className="aq-kicker">O mestre pede um teste</span>
       <strong>{request.skill}{request.dt !== null ? <small>DT {request.dt}</small> : null}</strong>
       {request.note ? <p>{request.note}</p> : null}
+      {chacoalha ? <p className="aq-test-shake">Chacoalhe o celular para rolar</p> : null}
       <div>
         <button type="button" className="aq-test-roll" onClick={onRoll}><Dices size={16} /> Rolar</button>
         <button type="button" onClick={onDismiss} aria-label="Dispensar"><X size={14} /></button>

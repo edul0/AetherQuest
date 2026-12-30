@@ -6756,3 +6756,45 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 .aq-chat-panel > div:first-child > button { flex: none; }
 .aq-chat-tabs { flex: 1; min-width: 0; justify-content: center; }
 .aq-chat-tabs button { padding-left: 0.6rem !important; padding-right: 0.6rem !important; }
+
+/* quadro do caso */
+.aq-quadro { position: fixed; inset: 0; z-index: 85; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; background: #0b0709; color: #efe6d4; font-family: var(--font-osd), ui-monospace, monospace; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.aq-quadro header { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; }
+.aq-quadro h2 { margin: 0; font-size: 18px; color: #f3dfb2; }
+.aq-quadro header > div { display: flex; gap: 6px; }
+.aq-quadro-btn, .aq-quadro-ico { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid rgba(224, 177, 90, 0.35); background: #1a1016; color: #f3dfb2; font-size: 13px; }
+.aq-quadro-btn { padding: 0 13px; }
+.aq-quadro-ico { width: 42px; }
+.aq-quadro-btn:disabled { opacity: 0.45; }
+.aq-quadro button:focus-visible, .aq-quadro-papel:focus-visible { outline: 2px solid #f3d58a; outline-offset: 2px; }
+.aq-quadro-pick { grid-row: 2; display: flex; gap: 8px; overflow-x: auto; padding: 0 14px 10px; }
+.aq-quadro-pick p { margin: 0; font-size: 13px; color: #c0aa84; }
+.aq-quadro-opt { flex: none; min-height: 40px; padding: 0 14px; background: #e6d9bb; color: #23180d; font-size: 13px; }
+.aq-quadro-err { grid-row: 3; margin: 0; padding: 8px 14px; background: #7a1d18; font-size: 13px; }
+.aq-quadro-view { grid-row: 4; overflow: auto; overscroll-behavior: contain; border-block: 6px solid #2c190f; background: #1a0f0a; }
+.aq-quadro-size { position: relative; margin: 0 auto; }
+.aq-quadro-cork { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: url("/home/cork.webp") 0 0 / 288px 288px; image-rendering: pixelated; box-shadow: inset 0 0 160px rgba(20, 6, 0, 0.75); }
+.aq-quadro-cork > svg { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: visible; }
+.aq-quadro-cork path { fill: none; stroke: #b3211b; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.5)); }
+.aq-quadro-papel { position: absolute; left: 0; top: 0; display: grid; align-content: start; gap: 6px; padding: 22px 12px 12px; background: #e9dfc6; color: #23180d; cursor: grab; touch-action: none; user-select: none; box-shadow: 0 8px 14px -4px rgba(0, 0, 0, 0.65); transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+.aq-quadro-papel[data-tipo="nota"] { background: #e3c96b; }
+.aq-quadro-papel[data-drag] { z-index: 2; cursor: grabbing; transition: none; box-shadow: 0 22px 26px -8px rgba(0, 0, 0, 0.7); }
+.aq-quadro-papel[data-sel] { z-index: 1; outline: 3px solid #8b1a1a; }
+.aq-quadro-papel[data-alvo] { outline: 2px dashed #f3d58a; }
+.aq-quadro-papel > i { position: absolute; left: 50%; top: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a7a, #a3150f 60%); box-shadow: 0 3px 3px rgba(0, 0, 0, 0.5); }
+.aq-quadro-papel p { margin: 0; font-size: 15px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+.aq-quadro-papel strong { font-size: 14px; color: #8b1a1a; }
+.aq-quadro-papel .aq-quadro-trecho { font-size: 12px; color: #4a3a28; }
+.aq-quadro-papel .aq-quadro-virado { color: #6b5636; font-size: 13px; }
+.aq-quadro-foto { display: block; height: 96px; background: #1a1418; }
+.aq-quadro-foto img { width: 100%; height: 100%; object-fit: cover; object-position: top; pointer-events: none; }
+.aq-quadro .aq-quadro-edit { width: 100%; padding: 0; border: 0; background: transparent; color: #23180d; font: inherit; font-size: 16px; line-height: 1.35; resize: none; outline: none; touch-action: auto; user-select: text; }
+.aq-quadro-edit::placeholder { color: rgba(60, 40, 20, 0.6); }
+.aq-quadro footer { grid-row: 5; min-height: 62px; display: grid; place-items: center; padding: 8px 14px; }
+.aq-quadro footer p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 0; font-size: 13px; color: #c0aa84; text-align: center; }
+.aq-quadro-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+@media (max-width: 640px) { .aq-quadro h2 { font-size: 15px; } .aq-quadro header { padding: 8px 10px; } .aq-quadro-btn { padding: 0 10px; } }
+@media (prefers-reduced-motion: reduce) { .aq-quadro-papel { transition: none; } }
+.aq-test-shake { font-weight: 700; }
+/* sete itens na barra do mestre em celular pequeno */
+@media (max-width: 420px) { .aq-mobile-dock button { padding-inline: 0 !important; font-size: 0.5rem !important; letter-spacing: 0.04em !important; min-width: 0; } }
