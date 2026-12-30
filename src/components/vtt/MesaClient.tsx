@@ -21,6 +21,7 @@ import SomPanel from "@/src/components/vtt/SomPanel";
 import { useTrilha } from "@/src/hooks/useTrilha";
 import MenteFx from "@/src/components/fx/MenteFx";
 import SussurroOverlay from "@/src/components/fx/SussurroOverlay";
+import QuadroCaso from "@/src/components/vtt/QuadroCaso";
 import SegredosTab from "@/src/components/vtt/SegredosTab";
 import { useSegredos } from "@/src/hooks/useSegredos";
 import { applyToSheet } from "@/src/lib/sheetCombat";
@@ -35,7 +36,7 @@ import HandoutImg from "@/src/components/vtt/HandoutImg";
 import { HANDOUT_IMAGE_PREFIX } from "@/src/lib/handoutImage";
 import HandoutForm, { type HandoutDraft } from "@/src/components/vtt/HandoutForm";
 import { displayFont as cinzel, bodyFont as inter, osdFont } from "@/src/lib/fonts";
-import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin, Dices, NotebookPen } from "lucide-react";
+import { Archive, ArrowLeft, Copy, Crosshair, Eye, KeyRound, Layers3, Maximize2, Menu, Minimize2, Pencil, Plus, ScrollText, Skull, Sparkles, Swords, Trash2, Users, Volume2, VolumeX, X, MessageSquare, SlidersHorizontal, EyeOff, MapPin, Dices, NotebookPen, Waypoints } from "lucide-react";
 import { TestComposer, TestPrompt } from "@/src/components/vtt/TestRequest";
 import { rollSkillTest, sanitizeTestRequest, sanitizeTestResult, skillsForSystems, type TestRequest, type TestResult } from "@/src/lib/skillTest";
 import { getSessionWithTimeout, supabase } from "@/src/lib/supabase";
@@ -478,6 +479,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   const [spellFx, setSpellFx] = useState<SpellCast | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [quadroOpen, setQuadroOpen] = useState(false);
   const lastSpellAtRef = useRef(0);
   roleRef.current = role;
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -1213,7 +1215,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }, []);
 
   // barra do celular: abrir um painel fecha os outros (nada empilhado)
-  const closeOtherPanels = (keep: "chat" | "ficha" | "turno" | "cena" | "menu" | "teste" | "notas") => {
+  const closeOtherPanels = (keep: "chat" | "ficha" | "turno" | "cena" | "menu" | "teste" | "notas" | "quadro") => {
+    if (keep !== "quadro") setQuadroOpen(false);
     if (keep !== "teste") setTestOpen(false);
     if (keep !== "notas") setNotesOpen(false);
     window.dispatchEvent(new CustomEvent("aq:close-panels", { detail: { keep } }));
@@ -2560,6 +2563,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
             <TestComposer skills={testSkills} players={testPlayers} active={testActive} results={testResults} onSend={sendTestRequest} onClose={() => setTestOpen(false)} />
           ) : null}
           {role !== "mestre" && testPrompt ? <TestPrompt request={testPrompt} onRoll={rollTestPrompt} onDismiss={() => setTestPrompt(null)} /> : null}
+          {quadroOpen ? <QuadroCaso salaId={salaAtiva.id} handouts={handouts} onOpenHandout={setSelectedHandout} onClose={() => setQuadroOpen(false)} /> : null}
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
           <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} canRollSecret={role === "mestre"} onSecretRoll={playDiceFx} segredosNovos={segredos.recebidosNovos.length} segredos={currentUserId ? <SegredosTab api={segredos} userId={currentUserId} mestre={role === "mestre"} pessoas={segredoPessoas} /> : null} />
           {role === "jogador" && minhaMente && efeitosMente ? <MenteFx key={minhaMente.fichaId} atual={minhaMente.atual} max={minhaMente.max} /> : null}
@@ -3432,6 +3436,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           {role === "mestre" ? (
             <button type="button" data-active={notesOpen} onClick={() => { closeOtherPanels("notas"); setNotesOpen((current) => !current); }}><NotebookPen size={19} /><span>Notas</span></button>
           ) : null}
+          <button type="button" data-active={quadroOpen} onClick={() => { closeOtherPanels("quadro"); setQuadroOpen((current) => !current); }}><Waypoints size={19} /><span>Quadro</span></button>
           <button type="button" data-active={shellOpen} onClick={() => { closeOtherPanels("menu"); setShellOpen((current) => !current); }}><Menu size={19} /><span>Menu</span></button>
         </nav>
       ) : null}
