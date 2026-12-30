@@ -96,17 +96,26 @@ type ChatProps = {
   /** mestre: rola escondido; os dados aparecem so na tela dele */
   canRollSecret?: boolean;
   onSecretRoll?: (payload: DiceRollEvent) => void;
+  /** aba de segredos (mestre com um jogador) e quantos ainda nao foram vistos */
+  segredos?: React.ReactNode;
+  segredosNovos?: number;
 };
 
-export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecret = false, onSecretRoll }: ChatProps) {
+export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecret = false, onSecretRoll, segredos, segredosNovos = 0 }: ChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [manualMessage, setManualMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [chatTab, setChatTab] = useState<"mensagens" | "dados">("dados");
+  const [chatTab, setChatTab] = useState<"mensagens" | "dados" | "segredos">("dados");
   // a barra inferior do celular abre este painel por evento
   useEffect(() => {
-    const open = () => setPanelOpen((current) => !current);
+    const open = (event: Event) => {
+      const tab = (event as CustomEvent<{ tab?: string }>).detail?.tab;
+      if (tab === "segredos") {
+        setChatTab("segredos");
+        setPanelOpen(true);
+      } else setPanelOpen((current) => !current);
+    };
     // fecha quando outro painel abre (o proprio botao alterna sozinho)
     const close = (event: Event) => { if ((event as CustomEvent<{ keep?: string }>).detail?.keep !== "chat") setPanelOpen(false); };
     window.addEventListener("aq:open-chat", open);
@@ -314,6 +323,7 @@ export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecre
           <div className="aq-chat-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={chatTab === "mensagens"} data-active={chatTab === "mensagens"} onClick={() => setChatTab("mensagens")}>Mensagens</button>
             <button type="button" role="tab" aria-selected={chatTab === "dados"} data-active={chatTab === "dados"} onClick={() => setChatTab("dados")}>Dados</button>
+            {segredos ? <button type="button" role="tab" aria-selected={chatTab === "segredos"} data-active={chatTab === "segredos"} onClick={() => setChatTab("segredos")}>Segredos{segredosNovos ? <b className="aq-seg-badge">{segredosNovos}</b> : null}</button> : null}
           </div>
           <button onClick={() => setPanelOpen(false)} className="rounded-[0.75rem] border border-[var(--aq-border)] p-2 text-[var(--aq-text-muted)]">
             <X size={15} />
@@ -410,6 +420,8 @@ export default function Chat({ salaId, authorName, onCinematicRoll, canRollSecre
 
         </div>
         ) : null}
+
+        {chatTab === "segredos" && panelOpen ? segredos : null}
 
         {chatTab === "mensagens" ? (
         <>

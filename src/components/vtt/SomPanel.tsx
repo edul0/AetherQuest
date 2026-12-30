@@ -10,10 +10,12 @@ type Props = {
   ligado: boolean;
   onLigado: (value: boolean) => void;
   onClose: () => void;
+  /** jogador: a tela reage a sanidade do personagem */
+  efeitos?: { ligado: boolean; onLigado: (value: boolean) => void };
 };
 
 /** Som da mesa: volume de cada um; o mestre tambem escolhe a musica de todos. */
-export default function SomPanel({ som, mestre, ligado, onLigado, onClose }: Props) {
+export default function SomPanel({ som, mestre, ligado, onLigado, onClose, efeitos }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   return (
     <div className="aq-som" role="dialog" aria-label="Som da mesa">
@@ -29,6 +31,12 @@ export default function SomPanel({ som, mestre, ligado, onLigado, onClose }: Pro
         <input type="range" min={0} max={1} step={0.05} value={som.volume} onChange={(e) => som.setVolume(Number(e.target.value))} disabled={!ligado} aria-label="Volume da música" />
       </label>
       <p className="aq-som-now"><Music size={14} aria-hidden="true" /> {som.atual ? som.atual.nome : "Nenhuma música tocando"}{som.bloqueado ? <em>Toque na tela para começar a ouvir.</em> : null}</p>
+
+      {efeitos ? (
+        <label className="aq-som-row">
+          <input type="checkbox" checked={efeitos.ligado} onChange={(e) => efeitos.onLigado(e.target.checked)} /> A tela reage à minha Sanidade
+        </label>
+      ) : null}
 
       {mestre ? (
         <div className="aq-som-lib">

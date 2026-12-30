@@ -6701,3 +6701,58 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
 .aq-som-tip { font-size: 12px; color: #5a4630; }
 .aq-som-err { font-weight: 700; color: #8b1a1a; }
 .aq-som button:focus-visible, .aq-som input:focus-visible { outline: 2px solid #8b1a1a; outline-offset: 2px; }
+
+/* segredos: aba do chat */
+.aq-seg { display: grid; gap: 8px; }
+.aq-seg-who { display: flex; flex-wrap: wrap; gap: 6px; }
+.aq-seg-chip { min-height: 34px; padding: 0 12px; border: 1px solid rgba(224, 177, 90, 0.3); color: #f3dfb2; font-size: 12px; }
+.aq-seg-chip[data-on] { background: #e6d9bb; color: #23180d; }
+.aq-page .aq-vtt-surface .aq-seg textarea.aq-seg-text { width: 100%; padding: 10px !important; border: 0 !important; border-radius: 2px !important; background: #e6d9bb !important; color: #23180d !important; font-family: var(--font-osd), ui-monospace, monospace; font-size: 14px; line-height: 1.45; resize: none; }
+.aq-page .aq-vtt-surface .aq-seg textarea.aq-seg-text::placeholder { color: rgba(60, 40, 20, 0.65) !important; }
+.aq-seg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.aq-seg-vis { display: inline-flex; align-items: center; gap: 6px; color: #f3dfb2; font-size: 12px; background: transparent !important; }
+.aq-seg-send { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; background: #7a1d18; color: #f3e9d2; font-size: 13px; }
+.aq-seg-send:disabled { opacity: 0.5; }
+.aq-seg ul { display: grid; gap: 6px; max-height: 34svh; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.aq-seg li { padding: 8px 10px; border: 1px solid rgba(224, 177, 90, 0.18); color: #efe6d4; font-size: 13px; }
+.aq-seg li[data-mine] { background: rgba(122, 29, 24, 0.22); }
+.aq-seg li b { color: #e0b15a; font-size: 11px; }
+.aq-seg li p { margin: 2px 0 0; white-space: pre-wrap; line-height: 1.45; }
+.aq-seg li em { font-style: normal; font-size: 11px; color: #a3895c; }
+.aq-seg .aq-seg-empty { color: #c0aa84; font-size: 13px; }
+.aq-seg-err { margin: 0; color: #ff9b8c; font-size: 13px; font-weight: 700; }
+.aq-seg-badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 4px; border-radius: 8px; background: #a3231d; color: #fff; font-size: 10px; }
+.aq-seg-aviso { position: fixed; z-index: 96; left: 50%; top: calc(4rem + env(safe-area-inset-top)); transform: translateX(-50%); max-width: calc(100vw - 24px); min-height: 44px; padding: 10px 16px; background: #e6d9bb; color: #23180d; box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.55); font-family: var(--font-osd), ui-monospace, monospace; font-size: 13px; }
+
+/* segredo chegando na tela do jogador */
+.aq-sussurro { position: fixed; inset: 0; z-index: 210; display: grid; place-items: center; padding: 20px; background: rgba(4, 2, 6, 0.72); animation: aq-fade-in 260ms ease both; }
+.aq-sussurro-card { display: grid; gap: 14px; justify-items: center; width: min(26rem, 100%); padding: 26px 22px; background: #e6d9bb; color: #23180d; rotate: -1.2deg; box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.6); font-family: var(--font-osd), ui-monospace, monospace; animation: aq-sussurro-abre 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.aq-sussurro-card span { font-size: 12px; color: #8b1a1a; }
+.aq-sussurro-card p { max-height: 46svh; overflow-y: auto; margin: 0; white-space: pre-wrap; font-size: 18px; line-height: 1.55; text-align: center; }
+.aq-sussurro-ok { min-height: 44px; padding: 0 20px; background: #7a1d18; color: #f3e9d2; font-size: 14px; }
+.aq-sussurro-ok:focus-visible { outline: 2px solid #23180d; outline-offset: 3px; }
+@keyframes aq-sussurro-abre { from { transform: scaleY(0.08); } to { transform: none; } }
+.aq-sussurro[data-tipo="visao"] { background: radial-gradient(circle at 50% 45%, rgba(60, 6, 10, 0.92), #020102 70%); }
+.aq-sussurro[data-tipo="visao"] .aq-sussurro-card { rotate: 0deg; background: none; box-shadow: none; color: #f6e8e0; animation: aq-visao 1500ms ease-out both; }
+.aq-sussurro[data-tipo="visao"] .aq-sussurro-card span { color: #ff8a7a; }
+.aq-sussurro[data-tipo="visao"] .aq-sussurro-card p { font-size: clamp(22px, 6vw, 34px); line-height: 1.4; text-shadow: 2px 0 rgba(255, 40, 40, 0.6), -2px 0 rgba(80, 200, 255, 0.4); }
+@keyframes aq-visao { 0% { opacity: 0; filter: blur(14px); transform: scale(1.25); } 100% { opacity: 1; filter: none; transform: none; } }
+
+/* a tela acompanha a mente do personagem */
+.aq-mente { position: fixed; inset: 0; z-index: 43; pointer-events: none; }
+.aq-mente::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 48%, transparent 52%, rgba(28, 2, 8, var(--mente, 0)) 100%); transition: opacity 1.2s ease; }
+.aq-mente[data-nivel="1"] { --mente: 0.55; }
+.aq-mente[data-nivel="2"] { --mente: 0.82; }
+.aq-mente[data-nivel="3"] { --mente: 0.96; }
+.aq-mente[data-nivel="3"]::before { background: radial-gradient(105% 78% at 50% 48%, transparent 40%, rgba(28, 2, 8, 0.96) 100%); }
+.aq-mente-falha { position: absolute; inset: 0; }
+.aq-mente-falha::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.1) 0 1px, transparent 1px 4px), linear-gradient(180deg, transparent 30%, rgba(160, 20, 30, 0.35) 48%, transparent 52%); mix-blend-mode: screen; animation: aq-mente-falha 800ms steps(9) both; }
+@keyframes aq-mente-falha { 0% { opacity: 0; transform: translateY(-30%); } 15% { opacity: 0.9; } 40% { opacity: 0.25; transform: translateY(12%) skewX(4deg); } 60% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(34%); } }
+.aq-mente-falha p { position: absolute; max-width: 62vw; margin: 0; color: #f3d9cf; font-family: var(--font-osd), ui-monospace, monospace; font-size: 17px; line-height: 1.4; text-shadow: 0 0 10px #000, 2px 0 rgba(255, 40, 40, 0.5); animation: aq-mente-frase 2600ms ease both; }
+@keyframes aq-mente-frase { 0%, 100% { opacity: 0; } 20%, 70% { opacity: 0.92; } }
+@media (prefers-reduced-motion: reduce) { .aq-mente-falha::before { display: none; } .aq-sussurro-card, .aq-sussurro[data-tipo="visao"] .aq-sussurro-card { animation: none; } }
+/* tres abas no chat: o titulo cede espaco e o X nunca sai do painel */
+.aq-chat-panel > div:first-child .aq-kicker { display: none; }
+.aq-chat-panel > div:first-child > button { flex: none; }
+.aq-chat-tabs { flex: 1; min-width: 0; justify-content: center; }
+.aq-chat-tabs button { padding-left: 0.6rem !important; padding-right: 0.6rem !important; }
