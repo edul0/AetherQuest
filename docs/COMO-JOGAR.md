@@ -32,6 +32,8 @@ mande o convite e aceite as fichas.
 - **Arquivos** (mestre): crie documentos e fotos, mostre ou esconda para os jogadores, ou prenda no mapa como papéis. Tocar num papel abre a inspeção: girar, aumentar o brilho e acender a lanterna UV.
 - **Turno** (mestre): role a iniciativa e comece o combate. A câmera segue o personagem da vez.
 - **Som da mesa** (alto-falante no topo): cada um ajusta o seu volume. O mestre envia músicas e a que ele tocar toca para todos; a marcada com as espadas entra sozinha no combate.
+- **Segredos** (aba do Chat): o mestre escreve para um jogador só, e o jogador escreve só para o mestre. Com **Visão** marcada, a mensagem toma a tela de quem recebe.
+- A tela do jogador reage à Sanidade do personagem. Dá para desligar no alto-falante.
 
 ## Combate
 

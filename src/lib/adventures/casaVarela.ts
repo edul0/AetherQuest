@@ -110,6 +110,14 @@ O combate:
 - Cada hóspede chamado pelo nome completo perto do poço: ele perde 5 de vida.
 - Sem o nome da menina ele ainda pode ser vencido, mas volta em um ano. Diga isso ao grupo com a voz dele.
 
+SEGREDOS PARA SUSSURRAR
+No Chat, aba Segredos, só o jogador escolhido lê. "Visão" toma a tela dele.
+- Na sala, para um jogador: "A quarta cadeira está quente."
+- Depois do espelho d'água, como visão: "O seu reflexo piscou antes de você."
+- Para quem perder o nome no poço: "Você ouve os outros chamando alguém. Demora a entender que é você."
+- Para o mais desconfiado do grupo: "Você tem certeza de que eram tantos no carro?"
+A tela de cada jogador também escurece e falha conforme a Sanidade dele cai.
+
 FINAL
 A água apaga. Em algum lugar da casa, uma mulher grita um nome que não dizia há vinte anos.
 Se salvaram Anselmo, ele pede uma caneta e escreve o próprio nome no livro, bem devagar.

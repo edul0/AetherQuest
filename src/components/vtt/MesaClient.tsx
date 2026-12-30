@@ -19,6 +19,10 @@ import { onResync, useConnection } from "@/src/lib/resync";
 import { montarPersonagem, PERSONAGENS_PRONTOS, type PersonagemPronto } from "@/src/lib/personagensProntos";
 import SomPanel from "@/src/components/vtt/SomPanel";
 import { useTrilha } from "@/src/hooks/useTrilha";
+import MenteFx from "@/src/components/fx/MenteFx";
+import SussurroOverlay from "@/src/components/fx/SussurroOverlay";
+import SegredosTab from "@/src/components/vtt/SegredosTab";
+import { useSegredos } from "@/src/hooks/useSegredos";
 import { applyToSheet } from "@/src/lib/sheetCombat";
 import HealTarget, { type HealOption } from "@/src/components/vtt/HealTarget";
 import { BESTIARY_ALL, ORDEM_BESTIARY, monsterImage, type BestiaryMonster } from "@/src/lib/bestiary";
@@ -516,6 +520,23 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }, [activeMesa]);
   useAmbientAudio(scenePreferences.ambiance, soundOn && activeMesa);
   const [somOpen, setSomOpen] = useState(false);
+  const segredos = useSegredos(activeMesa ? salaAtiva?.id ?? null : null, currentUserId);
+  const [efeitosMente, setEfeitosMente] = useState(true);
+  useEffect(() => {
+    try {
+      setEfeitosMente(window.localStorage.getItem("aq:efeitos-mente") !== "0");
+    } catch {
+      /* sem storage: ligado */
+    }
+  }, []);
+  const mudarEfeitosMente = (value: boolean) => {
+    setEfeitosMente(value);
+    try {
+      window.localStorage.setItem("aq:efeitos-mente", value ? "1" : "0");
+    } catch {
+      /* vale so nesta visita */
+    }
+  };
   const som = useTrilha({ salaId: activeMesa ? salaAtiva?.id ?? null : null, mestre: role === "mestre", ligado: soundOn, combate: combat.active });
 
   useEffect(() => {
@@ -1561,6 +1582,28 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     }
     return out;
   }, [roster]);
+  const segredoPessoas = useMemo(() => {
+    if (role !== "mestre") return salaAtiva?.user_id ? [{ userId: salaAtiva.user_id, nome: "Mestre" }] : [];
+    const nomes = new Map<string, string[]>();
+    for (const p of testPlayers) {
+      const dono = fichasMap[p.fichaId]?.user_id;
+      if (dono && dono !== currentUserId) nomes.set(dono, [...(nomes.get(dono) ?? []), p.nome]);
+    }
+    return Array.from(nomes, ([userId, lista]) => ({ userId, nome: lista.join(" e ") }));
+  }, [currentUserId, fichasMap, role, salaAtiva?.user_id, testPlayers]);
+  // mestre: aviso de que um jogador escreveu, sem mostrar o texto na tela
+  const [segredoAviso, setSegredoAviso] = useState<{ id: string; nome: string } | null>(null);
+  const novoSegredo = role === "mestre" ? segredos.recebidosNovos[0] ?? null : null;
+  useEffect(() => {
+    if (!novoSegredo) return setSegredoAviso(null);
+    setSegredoAviso({ id: novoSegredo.id, nome: segredoPessoas.find((p) => p.userId === novoSegredo.autor_id)?.nome ?? "Um jogador" });
+    playSfx("ping");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [novoSegredo?.id]);
+  const minhaMente = useMemo(() => {
+    const ficha = myFichaId ? fichasMap[myFichaId] : null;
+    return ficha && myFichaId ? { fichaId: myFichaId, ...getCombatResource(ficha.dados, "sanidade", ficha.sistema_preset) } : null;
+  }, [fichasMap, myFichaId]);
   const testSkills = useMemo(() => skillsForSystems(Array.from(new Set(testPlayers.map((p) => p.sistema)))), [testPlayers]);
 
   const sendTestRequest = (req: { skill: string; dt: number | null; fichaIds: string[] | null; note: string }) => {
@@ -2518,7 +2561,16 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           ) : null}
           {role !== "mestre" && testPrompt ? <TestPrompt request={testPrompt} onRoll={rollTestPrompt} onDismiss={() => setTestPrompt(null)} /> : null}
           <HandoutViewer handout={selectedHandout} onClose={() => setSelectedHandout(null)} onDelete={role === "mestre" ? excluirHandout : undefined} />
-          <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} canRollSecret={role === "mestre"} onSecretRoll={playDiceFx} />
+          <Chat salaId={salaAtiva.id} authorName={chatAuthor} onCinematicRoll={publishDiceFx} canRollSecret={role === "mestre"} onSecretRoll={playDiceFx} segredosNovos={segredos.recebidosNovos.length} segredos={currentUserId ? <SegredosTab api={segredos} userId={currentUserId} mestre={role === "mestre"} pessoas={segredoPessoas} /> : null} />
+          {role === "jogador" && minhaMente && efeitosMente ? <MenteFx key={minhaMente.fichaId} atual={minhaMente.atual} max={minhaMente.max} /> : null}
+          {role === "jogador" && segredos.recebidosNovos.length ? (
+            <SussurroOverlay segredo={segredos.recebidosNovos[segredos.recebidosNovos.length - 1]} onRead={() => segredos.marcarLido([segredos.recebidosNovos[segredos.recebidosNovos.length - 1].id])} />
+          ) : null}
+          {role === "mestre" && segredoAviso ? (
+            <button type="button" className="aq-seg-aviso" onClick={() => { setSegredoAviso(null); closeOtherPanels("chat"); window.dispatchEvent(new CustomEvent("aq:open-chat", { detail: { tab: "segredos" } })); }}>
+              <b>{segredoAviso.nome}</b> contou um segredo. <u>Ler</u>
+            </button>
+          ) : null}
           <TurnStrip
             combat={combat}
             order={turnOrder}
@@ -2647,7 +2699,7 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
               )}
             </div>
           ) : null}
-          {somOpen ? <SomPanel som={som} mestre={role === "mestre"} ligado={soundOn} onLigado={setSoundOn} onClose={() => setSomOpen(false)} /> : null}
+          {somOpen ? <SomPanel som={som} mestre={role === "mestre"} ligado={soundOn} onLigado={setSoundOn} onClose={() => setSomOpen(false)} efeitos={role === "jogador" ? { ligado: efeitosMente, onLigado: mudarEfeitosMente } : undefined} /> : null}
           {healPick && fichaDrawerId ? (
             <HealTarget
               title={healPick.nome}
