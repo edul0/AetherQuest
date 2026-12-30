@@ -12,6 +12,7 @@ import { useTokenFichaSync } from "@/src/lib/hooks/useTokenFichaSync";
 import type { BoardHandout } from "./VTTCanvas";
 import HandoutImg from "./HandoutImg";
 import { removeBackground } from "@/src/lib/cutout";
+import { createPace, savedResolution } from "@/src/lib/boardPace";
 import { onResync } from "@/src/lib/resync";
 
 type Point = { x: number; y: number };
@@ -332,6 +333,19 @@ export default function PixiVTTCanvas({
     window.addEventListener("aq:view-center", onAsk);
     return () => window.removeEventListener("aq:view-center", onAsk);
   }, [screenToWorld]);
+
+  const paceRef = useRef<ReturnType<typeof createPace> | null>(null);
+  useEffect(() => {
+    const wake = () => paceRef.current?.wake();
+    window.addEventListener("pointerdown", wake, { passive: true });
+    window.addEventListener("wheel", wake, { passive: true });
+    window.addEventListener("keydown", wake);
+    return () => {
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("wheel", wake);
+      window.removeEventListener("keydown", wake);
+    };
+  }, []);
 
   // camera alvo; renderCam persegue no ticker. So o zoom (raro) toca o React p/ o HUD.
   const setCameraTarget = useCallback((next: Camera) => {
@@ -752,7 +766,8 @@ export default function PixiVTTCanvas({
       await app.init({
         resizeTo: hostRef.current,
         backgroundAlpha: 0,
-        antialias: true,
+        // acima de 2x a suavizacao extra nao se ve, e custa caro em celular
+        antialias: (window.devicePixelRatio || 1) < 2,
         autoDensity: true,
         // a mesa e inclinada em 3D por CSS: a perspectiva estica a parte de perto.
         // Renderiza acima da densidade da tela para o mapa continuar nitido ali
@@ -761,8 +776,11 @@ export default function PixiVTTCanvas({
           const dpr = window.devicePixelRatio || 1;
           const host = hostRef.current!.getBoundingClientRect();
           const want = Math.min(dpr * 1.5, 2.5);
-          const budget = Math.sqrt(10_000_000 / Math.max(1, host.width * host.height));
-          return Math.max(dpr, Math.min(want, budget));
+          const touch = window.matchMedia("(pointer: coarse)").matches;
+          const budget = Math.sqrt((touch ? 2_600_000 : 8_000_000) / Math.max(1, host.width * host.height));
+          const best = Math.max(1, Math.min(want, budget));
+          // este aparelho ja mostrou ate onde aguenta
+          return Math.min(best, savedResolution() ?? best);
         })(),
         powerPreference: "high-performance",
       });
@@ -806,8 +824,14 @@ export default function PixiVTTCanvas({
       atmosphereLayerRef.current = atmosphere;
 
       // ── TICKER UNIFICADO: dono unico de toda a animacao por frame ───────
+      const pace = createPace(app as any);
+      paceRef.current = pace;
       app.ticker.add((ticker: any) => {
         const dragging = dragRef.current != null;
+        // algo se mexendo? (camera, boneco, efeito, dedo); senao o ritmo cai
+        let moving = dragging || paperDragRef.current != null || measureLineRef.current != null || lungeRef.current != null || dustRef.current.length > 0 ||
+          floatersRef.current.length > 0 || mapPingsRef.current.length > 0 || ritualsRef.current.length > 0 ||
+          renderCamRef.current.x !== targetCamRef.current.x || renderCamRef.current.y !== targetCamRef.current.y || renderCamRef.current.zoom !== targetCamRef.current.zoom;
         const cam = renderCamRef.current;
         const target = targetCamRef.current;
         const dt = Math.min(2.5, (ticker?.deltaTime ?? 1));
@@ -821,6 +845,19 @@ export default function PixiVTTCanvas({
           vel.y *= 0.9;
           if (Math.abs(vel.x) < 0.01) vel.x = 0;
           if (Math.abs(vel.y) < 0.01) vel.y = 0;
+        }
+
+        // soltou longe demais: o centro da tela volta para dentro do mapa, para ninguem se perder no vazio
+        const borda = mapFrameRef.current;
+        if (borda && !dragging) {
+          const w = sizeRef.current.width / target.zoom;
+          const h = sizeRef.current.height / target.zoom;
+          const mx = borda.width * 0.14;
+          const my = borda.height * 0.14;
+          const cx = clamp(target.x + w / 2, borda.x + mx, borda.x + borda.width - mx);
+          const cy = clamp(target.y + h / 2, borda.y + my, borda.y + borda.height - my);
+          if (Math.abs(cx - w / 2 - target.x) > 0.5) { target.x = cx - w / 2; vel.x = 0; }
+          if (Math.abs(cy - h / 2 - target.y) > 0.5) { target.y = cy - h / 2; vel.y = 0; }
         }
 
         // renderCam persegue o alvo (suavizacao critica, snappy mas fluida)
@@ -926,6 +963,7 @@ export default function PixiVTTCanvas({
             playSfx("drop", { minGapMs: 80 });
           }
           a.squash = Math.max(0, a.squash - 0.06 * dt);
+          if (a.x !== tx || a.y !== ty || a.squash > 0 || a.flash > 0 || Math.abs(a.lift - liftTarget) > 0.01) moving = true;
 
           // passo: pulinhos enquanto anda (mini sendo levada pela mesa)
           const prevStep = Math.floor(a.walk / Math.PI);
@@ -1234,6 +1272,7 @@ export default function PixiVTTCanvas({
         }
 
         // ── atmosfera (particulas em tela cheia) ──────────────────────────
+        pace.frame(moving);
         const parts = particlesRef.current;
         if (parts.length) {
           const W = sizeRef.current.width;
@@ -1257,6 +1296,7 @@ export default function PixiVTTCanvas({
       textureCacheRef.current.clear();
       appRef.current?.destroy(true, { children: true, texture: false });
       appRef.current = null;
+      paceRef.current = null;
       pixiRef.current = null;
     };
   }, []);
