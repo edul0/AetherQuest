@@ -1380,12 +1380,16 @@ export default function PixiVTTCanvas({
       })();
     };
     window.addEventListener("aq:remote-token-move", onRemoteMove);
+    // alguem mudou de cena: a cena de onde saiu nao recebe aviso do banco
+    const onGroupMoved = () => void loadTokens();
+    window.addEventListener("aq:group-moved", onGroupMoved);
     return () => {
       active = false;
       offResync();
       supabase.removeChannel(channel);
       window.removeEventListener("aq-token-hidden", onHidden as EventListener);
       window.removeEventListener("aq:remote-token-move", onRemoteMove);
+      window.removeEventListener("aq:group-moved", onGroupMoved);
     };
   }, [canEditScene, cenaId, visibleForMe]);
 

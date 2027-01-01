@@ -6803,3 +6803,14 @@ body[data-aq-mente="zero"] [data-aq-board] { animation: aq-mind-board-zero 2.6s 
   .aq-handout-dock[data-open="true"] { background: #150d17 !important; }
   .aq-handout-dock[data-open="true"] .aq-handout-list { max-height: none !important; overflow: visible !important; }
 }
+
+/* mestre numa cena sem o grupo */
+.aq-grupo { position: fixed; z-index: 41; left: 50%; top: calc(146px + env(safe-area-inset-top)); transform: translateX(-50%); display: grid; gap: 8px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; background: #e6d9bb; color: #23180d; box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.55); font-family: var(--font-osd), ui-monospace, monospace; font-size: 13px; }
+.aq-grupo p { margin: 0; }
+.aq-grupo > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.aq-grupo-go, .aq-grupo-pick { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; font-size: 13px; }
+.aq-grupo-go { background: #7a1d18; color: #f3e9d2; }
+.aq-grupo-pick { border: 1px solid rgba(60, 40, 20, 0.45); color: #23180d; }
+.aq-grupo button:disabled { opacity: 0.55; }
+.aq-grupo button:focus-visible { outline: 2px solid #23180d; outline-offset: 2px; }
+@media (min-width: 1024px) { .aq-grupo { top: 84px; } }
