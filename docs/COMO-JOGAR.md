@@ -36,6 +36,7 @@ mande o convite e aceite as fichas.
 - A tela do jogador reage à Sanidade do personagem. Dá para desligar no alto-falante.
 - **Quadro** (barra de baixo): cortiça de todos. Prenda notas e pistas, arraste e ligue com fio vermelho. Pista que o mestre prendeu sem revelar aparece virada.
 - Quando o mestre pede um teste, dá para **chacoalhar o celular** em vez de tocar em Rolar (Android).
+- **Trocar de cena**: o mestre abre outra cena em Locais e prepara sozinho; os jogadores continuam onde estão. Em **Trazer todos**, o grupo muda junto. Em **Só alguém**, o grupo se divide, e cada jogador vê a cena do próprio personagem.
 
 ## Combate
 

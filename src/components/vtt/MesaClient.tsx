@@ -21,6 +21,8 @@ import SomPanel from "@/src/components/vtt/SomPanel";
 import { useTrilha } from "@/src/hooks/useTrilha";
 import MenteFx from "@/src/components/fx/MenteFx";
 import SussurroOverlay from "@/src/components/fx/SussurroOverlay";
+import GrupoBar from "@/src/components/vtt/GrupoBar";
+import { cenaLembrada, lembrarCena, lerPersonagens, ordenarCenas, type MembroDoGrupo } from "@/src/lib/cenas";
 import QuadroCaso from "@/src/components/vtt/QuadroCaso";
 import SegredosTab from "@/src/components/vtt/SegredosTab";
 import { useSegredos } from "@/src/hooks/useSegredos";
@@ -717,6 +719,11 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       .on("broadcast", { event: "ficha_decision" }, ({ payload }) => {
         const d = (payload ?? {}) as { fichaId?: unknown; accepted?: unknown };
         if (typeof d.fichaId === "string" && typeof d.accepted === "boolean") window.dispatchEvent(new CustomEvent("aq:ficha-decision", { detail: { fichaId: d.fichaId, accepted: d.accepted } }));
+      })
+      .on("broadcast", { event: "group_moved" }, ({ payload }) => {
+        // so uma dica: a cena de cada um sai do proprio token, lido no banco
+        const cenaId = (payload as { cenaId?: unknown } | null)?.cenaId;
+        window.dispatchEvent(new CustomEvent("aq:group-moved", { detail: { cenaId: typeof cenaId === "string" ? cenaId.slice(0, 80) : null } }));
       })
       .on("broadcast", { event: "files_changed" }, () => {
         // so um "releia": o que cada um ve continua vindo do banco
@@ -1736,14 +1743,28 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
     }
   };
 
+  // a cena do jogador e a do token dele. Com copias em mais de uma cena, vale a dica do mestre, depois onde ja estava
+  const cenaDoMeuPersonagem = async (salaId: string, dica?: string | null) => {
+    const { data: auth } = await supabase.auth.getSession();
+    const eu = auth.session?.user.id;
+    const todos = eu ? await lerPersonagens(salaId) : null;
+    const minhas = (todos ?? []).filter((m) => m.userId === eu).map((m) => m.cenaId);
+    if (!minhas.length) return null;
+    const escolha = [dica, cenaLembrada(salaId)].find((id) => id && minhas.includes(id)) ?? minhas[0];
+    lembrarCena(salaId, escolha);
+    return escolha;
+  };
+
   const loadCenas = async (salaId: string) => {
     try {
       const { data, error } = await runFresh<Cena[]>(() => supabase.from("cenas").select("*").eq("sala_id", salaId));
       if (error) throw error;
-      const next = (data ?? []) as Cena[];
+      const next = ordenarCenas((data ?? []) as Cena[]);
+      // jogador abre onde o personagem dele esta
+      const minha = role === "mestre" ? null : await cenaDoMeuPersonagem(salaId);
       setMesaError("");
       setCenas(next);
-      setCenaAtiva((current) => (current && next.some((cena) => cena.id === current.id) ? next.find((cena) => cena.id === current.id) ?? null : next[0] ?? null));
+      setCenaAtiva((current) => next.find((cena) => cena.id === (minha ?? current?.id)) ?? next.find((cena) => cena.id === current?.id) ?? next[0] ?? null);
     } catch (error) {
       console.error("Erro ao carregar cenas:", error);
       setMesaError(errorMessage(error) || "Não foi possível carregar cenas desta sessão.");
@@ -1965,9 +1986,11 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   };
 
   const ensurePrimeiraCena = async (salaId: string) => {
-    const { data, error } = await runFresh<Cena[]>(() => supabase.from("cenas").select("*").eq("sala_id", salaId).limit(1));
+    const { data, error } = await runFresh<Cena[]>(() => supabase.from("cenas").select("*").eq("sala_id", salaId));
     if (error) throw error;
-    const existing = (data ?? [])[0] as Cena | undefined;
+    const lista = ordenarCenas((data ?? []) as Cena[]);
+    const ultima = cenaLembrada(salaId);
+    const existing = lista.find((cena) => cena.id === ultima) ?? lista[0];
     if (existing) return existing;
 
     const { data: created, error: createError } = await runFresh<Cena>(() =>
@@ -2241,6 +2264,12 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
       alert("Nenhuma imagem válida (PNG, JPG, WEBP ou GIF de até 8 MB).");
       return;
     }
+    // sem a tabela, as imagens subiriam e se perderiam: confere antes
+    const { error: semTabela } = await supabase.from("monster_templates").select("id").limit(1);
+    if (semTabela) {
+      alert(/monster_templates/.test(semTabela.message) ? "Falta rodar o SQL dos seus monstros no Supabase (aetherquest_meus_monstros.sql). Nada foi enviado." : `Não foi possível abrir o seu bestiário: ${semTabela.message}`);
+      return;
+    }
     setImportingMonsters({ done: 0, total: files.length });
     const created: MonsterTemplate[] = [];
     let failed = 0;
@@ -2415,6 +2444,8 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
         if (d.accepted && !placed) return;
         if (!d.accepted && placed) return;
         setFichaRequestState(placed ? "accepted" : "refused");
+        // entrou na cena em que o mestre esta, que pode nao ser a que o jogador via
+        if (placed) window.dispatchEvent(new CustomEvent("aq:group-moved", { detail: { cenaId: null } }));
         if (placed) setShellOpen(false);
       })();
     };
@@ -2423,19 +2454,22 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   }, [fichaEscolhidaId, role, salaAtiva?.id]);
 
   // perto do grupo; sem grupo ainda, onde o mestre esta olhando. Sempre numa casa livre
-  const lugarParaEntrar = () => {
+  const lugarParaEntrar = (jaPostos: Array<{ x: number; y: number }> = []) => {
     const g = scenePreferences.gridSize || 50;
     const grupo = tokens.filter((t) => t.ficha_id && t.visible_to_players !== false && fichasMap[t.ficha_id] && fichasMap[t.ficha_id].dados?.tipo_entidade !== "monstro" && fichasMap[t.ficha_id].user_id !== currentUserId);
     let base = { x: 800, y: 450 };
-    if (grupo.length) base = { x: grupo[grupo.length - 1].x, y: grupo[grupo.length - 1].y };
+    if (jaPostos.length) base = jaPostos[0];
+    else if (grupo.length) base = { x: grupo[grupo.length - 1].x, y: grupo[grupo.length - 1].y };
     else window.dispatchEvent(new CustomEvent("aq:view-center", { detail: { reply: (p: { x: number; y: number }) => { base = p; } } }));
+    // o boneco ocupa mais que uma casa pequena: pula casas para ninguem ficar em cima de ninguem
+    const passo = g * Math.max(1, Math.ceil(100 / g));
     const snap = { x: Math.round(base.x / g) * g, y: Math.round(base.y / g) * g };
     for (let ring = 0; ring < 8; ring += 1) {
       for (let dx = -ring; dx <= ring; dx += 1) {
         for (let dy = -ring; dy <= ring; dy += 1) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
-          const p = { x: snap.x + dx * g, y: snap.y + dy * g };
-          if (!tokens.some((t) => Math.abs(t.x - p.x) < g * 0.9 && Math.abs(t.y - p.y) < g * 0.9)) return p;
+          const p = { x: snap.x + dx * passo, y: snap.y + dy * passo };
+          if (![...tokens, ...jaPostos].some((t) => Math.abs(t.x - p.x) < passo * 0.9 && Math.abs(t.y - p.y) < passo * 0.9)) return p;
         }
       }
     }
@@ -2443,6 +2477,81 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
   };
 
   // mestre aceita: coloca o personagem na cena ativa e avisa o jogador
+  const cenaAtivaIdRef = useRef<string | null>(null);
+  cenaAtivaIdRef.current = cenaAtiva?.id ?? null;
+  // ── cenas: o jogador segue o proprio token; o mestre passeia sozinho e traz o grupo quando quer ──
+  useEffect(() => {
+    if (role === "mestre" && salaAtiva?.id && cenaAtiva?.id) lembrarCena(salaAtiva.id, cenaAtiva.id);
+  }, [cenaAtiva?.id, role, salaAtiva?.id]);
+
+  useEffect(() => {
+    if (role === "mestre" || !salaAtiva?.id) return;
+    const salaId = salaAtiva.id;
+    let alive = true;
+    const seguir = async (dica: string | null) => {
+      const minha = await cenaDoMeuPersonagem(salaId, dica);
+      if (!alive || !minha) return;
+      const { data } = await supabase.from("cenas").select("*").eq("id", minha).maybeSingle();
+      if (!alive || !data) return;
+      if (cenaAtivaIdRef.current === minha) return;
+      setSelectedToken(null);
+      setCenaAtiva(data as Cena);
+    };
+    const onMoved = (event: Event) => void seguir((event as CustomEvent<{ cenaId?: string | null }>).detail?.cenaId ?? null);
+    window.addEventListener("aq:group-moved", onMoved);
+    // perdeu o aviso enquanto estava fora do ar: confere ao voltar
+    const off = onResync(() => void seguir(null));
+    return () => {
+      alive = false;
+      off();
+      window.removeEventListener("aq:group-moved", onMoved);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role, salaAtiva?.id]);
+
+  const [grupo, setGrupo] = useState<MembroDoGrupo[]>([]);
+  const [levando, setLevando] = useState(false);
+  const fichasAqui = tokens.map((t) => t.ficha_id ?? "").sort().join();
+  useEffect(() => {
+    if (role !== "mestre" || !activeMesa || !salaAtiva?.id) return setGrupo([]);
+    let alive = true;
+    void lerPersonagens(salaAtiva.id).then((lista) => {
+      if (alive && lista) setGrupo(lista.filter((m) => m.userId !== currentUserId));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [activeMesa, cenaAtiva?.id, currentUserId, fichasAqui, role, salaAtiva?.id]);
+  // quem ja tem token nesta cena nao conta como "fora"
+  const grupoFora = useMemo(() => {
+    const aqui = new Set(grupo.filter((m) => m.cenaId === cenaAtiva?.id).map((m) => m.fichaId));
+    return grupo.filter((m, i) => m.cenaId !== cenaAtiva?.id && !aqui.has(m.fichaId) && grupo.findIndex((o) => o.fichaId === m.fichaId && o.cenaId !== cenaAtiva?.id) === i);
+  }, [cenaAtiva?.id, grupo]);
+
+  const levarGrupo = async (quem: MembroDoGrupo[]) => {
+    if (!cenaAtiva?.id || levando || !quem.length) return;
+    if (combat.active && !window.confirm("Há um combate em andamento. Quem mudar de cena sai da ordem de turnos. Trazer mesmo assim?")) return;
+    setLevando(true);
+    const cenaId = cenaAtiva.id;
+    const postos: Array<{ x: number; y: number }> = [];
+    const falhas: string[] = [];
+    for (const m of quem) {
+      const lugar = lugarParaEntrar(postos);
+      const { data, error } = await runFresh<Array<{ id: string }>>(() => supabase.from("tokens").update({ cena_id: cenaId, ...lugar }).eq("id", m.tokenId).select("id"));
+      if (error || !data?.length) falhas.push(m.nome);
+      else {
+        postos.push(lugar);
+        setGrupo((current) => current.map((o) => (o.tokenId === m.tokenId ? { ...o, cenaId } : o)));
+      }
+    }
+    setLevando(false);
+    if (postos.length) {
+      window.dispatchEvent(new CustomEvent("aq:group-moved", { detail: { cenaId } }));
+      void combatChannelRef.current?.send({ type: "broadcast", event: "group_moved", payload: { cenaId } });
+    }
+    if (falhas.length) alert(`Não foi possível trazer: ${falhas.join(", ")}.`);
+  };
+
   const decideFichaRequest = async (request: { id: string; fichaId: string; nome: string }, accept: boolean) => {
     setFichaRequests((current) => current.filter((r) => r.id !== request.id));
     if (accept && salaAtiva?.id && cenaAtiva?.id && !tokens.some((t) => t.ficha_id === request.fichaId)) {
@@ -2578,6 +2687,9 @@ export default function MesaClient({ inviteCode, initialRole }: MesaClientProps)
           {role === "jogador" && minhaMente && efeitosMente ? <MenteFx key={minhaMente.fichaId} atual={minhaMente.atual} max={minhaMente.max} /> : null}
           {role === "jogador" && segredos.recebidosNovos.length ? (
             <SussurroOverlay segredo={segredos.recebidosNovos[segredos.recebidosNovos.length - 1]} onRead={() => segredos.marcarLido([segredos.recebidosNovos[segredos.recebidosNovos.length - 1].id])} />
+          ) : null}
+          {role === "mestre" && grupoFora.length ? (
+            <GrupoBar key={cenaAtiva.id} fora={grupoFora} nomeDaCena={(id) => cenas.find((c) => c.id === id)?.nome ?? "outra cena"} levando={levando} onLevar={(quem) => void levarGrupo(quem)} />
           ) : null}
           {role === "mestre" && segredoAviso ? (
             <button type="button" className="aq-seg-aviso" onClick={() => { setSegredoAviso(null); closeOtherPanels("chat"); window.dispatchEvent(new CustomEvent("aq:open-chat", { detail: { tab: "segredos" } })); }}>

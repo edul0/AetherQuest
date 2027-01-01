@@ -5,6 +5,7 @@ import { bodyFont as inter } from "@/src/lib/fonts";
 import { Map, Plus } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 import { onResync } from "@/src/lib/resync";
+import { ordenarCenas } from "@/src/lib/cenas";
 
 
 export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = true }: any) {
@@ -14,10 +15,7 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = 
     const carregarCenas = async () => {
       const { data } = await supabase.from("cenas").select("*").eq("sala_id", salaId);
       if (data && data.length > 0) {
-        setCenas(data);
-        if (!cenaAtivaId) {
-          onSelectCena(data[0]);
-        }
+        setCenas(ordenarCenas(data as Array<{ id: string; nome?: string | null }>));
       } else {
         setCenas([]);
       }
@@ -39,7 +37,7 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = 
       offResync();
       supabase.removeChannel(channel);
     };
-  }, [cenaAtivaId, onSelectCena, salaId]);
+  }, [salaId]);
 
   const criarNovaCena = async () => {
     const usados = new Set(cenas.map((cena) => cena.nome));
@@ -56,10 +54,11 @@ export default function SceneNav({ salaId, onSelectCena, cenaAtivaId, canEdit = 
       </div>
 
       <div className={`aq-scrollbar flex items-center gap-2 overflow-x-auto px-1 ${inter.className}`}>
-        {cenas.map((cena) => (
+        {/* jogador ve so onde esta: o nome das outras cenas entregaria a historia */}
+        {cenas.filter((cena) => canEdit || cena.id === cenaAtivaId).map((cena) => (
           <button
             key={cena.id}
-            onClick={() => onSelectCena(cena)}
+            onClick={() => canEdit && onSelectCena(cena)}
             data-active={cenaAtivaId === cena.id}
             className="aq-vtt-chip h-10 whitespace-nowrap px-4 py-0"
           >
